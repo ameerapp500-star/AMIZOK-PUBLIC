@@ -761,8 +761,8 @@ export default {
       const videos = await env.AMIZOK_DB.prepare(`
         SELECT v.id,v.caption,'/videos/' || v.id || '/media' AS media_url,v.media_type,v.duration_ms,v.created_at,
           u.handle,u.display_name,
-          (SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
-            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1) AS sound_title,
+          COALESCE((SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
+            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1),'الصوت الأصلي') AS sound_title,
           (SELECT COUNT(*) FROM likes l WHERE l.video_id=v.id) AS like_count,
           (SELECT COUNT(*) FROM comments c WHERE c.video_id=v.id) AS comment_count,
           (SELECT COUNT(*) FROM video_shares vs WHERE vs.video_id=v.id) AS share_count
@@ -782,8 +782,8 @@ export default {
       const rows = await env.AMIZOK_DB.prepare(`
         SELECT v.id,v.caption,'/videos/' || v.id || '/media' AS media_url,v.media_type,v.duration_ms,v.created_at,
           u.handle,u.display_name,
-          (SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
-            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1) AS sound_title,
+          COALESCE((SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
+            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1),'الصوت الأصلي') AS sound_title,
           (SELECT COUNT(*) FROM likes l WHERE l.video_id=v.id) AS like_count,
           (SELECT COUNT(*) FROM comments c WHERE c.video_id=v.id) AS comment_count,
           (SELECT COUNT(*) FROM video_shares vs WHERE vs.video_id=v.id) AS share_count
@@ -807,8 +807,8 @@ export default {
       const rows = await env.AMIZOK_DB.prepare(`
         SELECT v.id,v.caption,'/videos/' || v.id || '/media' AS media_url,v.media_type,v.duration_ms,v.created_at,
           u.id AS user_id,u.handle,u.display_name,
-          (SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
-            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1) AS sound_title,
+          COALESCE((SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
+            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1),'الصوت الأصلي') AS sound_title,
           (SELECT COUNT(*) FROM likes l WHERE l.video_id=v.id) AS like_count,
           (SELECT COUNT(*) FROM comments c WHERE c.video_id=v.id) AS comment_count,
           (SELECT COUNT(*) FROM video_shares vs WHERE vs.video_id=v.id) AS share_count,
@@ -1537,8 +1537,8 @@ export default {
       const rows = await env.AMIZOK_DB.prepare(`
         SELECT v.id,v.caption,'/videos/' || v.id || '/media' AS media_url,v.media_type,v.duration_ms,v.created_at,
           u.handle,u.display_name,
-          (SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
-            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1) AS sound_title,
+          COALESCE((SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
+            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1),'الصوت الأصلي') AS sound_title,
           (SELECT COUNT(*) FROM likes x WHERE x.video_id=v.id) AS like_count,
           (SELECT COUNT(*) FROM comments x WHERE x.video_id=v.id) AS comment_count,
           (SELECT COUNT(*) FROM video_shares x WHERE x.video_id=v.id) AS share_count,
