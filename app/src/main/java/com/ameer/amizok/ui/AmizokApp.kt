@@ -698,6 +698,9 @@ fun AmizokApp() {
     }
 
     pendingVideoUri?.let { selectedUri ->
+        val hasPendingEdits = muteOriginalAudio || backgroundAudioUri != null ||
+            rotationDegrees != 0 || videoZoom > 1.001f || videoFilter != "none" ||
+            trimStartSeconds > 0f || trimEndSeconds < videoDurationMs / 1000f - 0.5f
         AlertDialog(
             onDismissRequest = { if (!isPublishing) pendingVideoUri = null },
             title = { Text("تفاصيل الفيديو") },
@@ -887,13 +890,20 @@ fun AmizokApp() {
                         else "تم اختيار موسيقى خلفية. يمكنك إبقاء الصوت الأصلي أو كتمه قبل الدمج.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    if (hasPendingEdits) {
+                        Text(
+                            "طبّق التعديلات أولاً حتى يتم دمج الموسيقى والقص والفلاتر في نسخة الفيديو قبل النشر.",
+                            color = Color(0xFFFFC66D),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
             },
             confirmButton = {
                 TextButton(
-                    enabled = !isPublishing && !isTrimming,
+                    enabled = !isPublishing && !isTrimming && !hasPendingEdits,
                     onClick = {
-                        if (isPublishing || isTrimming) return@TextButton
+                        if (isPublishing || isTrimming || hasPendingEdits) return@TextButton
                         isPublishing = true
                         val caption = publishCaption.trim()
                         scope.launch {
@@ -942,7 +952,7 @@ fun AmizokApp() {
                             }
                         }
                     }
-                ) { Text(if (isPublishing) "جارٍ النشر..." else "نشر الفيديو") }
+                ) { Text(if (isPublishing) "جارٍ النشر..." else if (hasPendingEdits) "طبّق التعديلات أولاً" else "نشر الفيديو") }
             },
             dismissButton = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
