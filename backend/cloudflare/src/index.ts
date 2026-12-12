@@ -1293,6 +1293,15 @@ export default {
       if (!["public","followers","private"].includes(visibility)) return reply({ error: "VISIBILITY_INVALID" }, 400);
       const caption = (url.searchParams.get("caption") ?? "").slice(0,2000);
       const durationMs = isImage ? 0 : Math.max(0,Math.min(600000,Number(url.searchParams.get("duration_ms") ?? 0) || 0));
+      const remixSourceId = String(url.searchParams.get("remix_of") ?? "").trim();
+      const remixType = String(url.searchParams.get("remix_type") ?? "").trim();
+      if ((remixSourceId && !["duet","stitch"].includes(remixType)) ||
+          (!remixSourceId && remixType) || (remixSourceId && isImage)) {
+        return reply({ error:"REMIX_METADATA_INVALID" },400);
+      }
+      if (remixSourceId && !(await canViewVideo(env,me,remixSourceId))) {
+        return reply({ error:"REMIX_SOURCE_UNAVAILABLE" },404);
+      }
       const usage = await env.AMIZOK_DB.prepare("SELECT COALESCE(SUM(size_bytes),0) AS total FROM videos WHERE status<>'removed'").first<any>();
       if (Number(usage?.total ?? 0) + size > 900 * 1024 * 1024) {
         return reply({ error: "FREE_STORAGE_LIMIT_REACHED", message: "تم الوصول إلى حد التخزين المجاني المخصص للتطبيق؛ أوقف الرفع واحذف فيديوهات غير لازمة قبل المتابعة" }, 413);
@@ -1312,8 +1321,8 @@ export default {
         });
         if (!stored.ok) throw new Error("SUPABASE_MEDIA_UPLOAD_FAILED:" + stored.status);
         await env.AMIZOK_DB.prepare(
-          "INSERT INTO videos (id,user_id,caption,media_key,media_type,duration_ms,visibility,status,size_bytes) VALUES (?,?,?,?,?,?,?,?,?)"
-        ).bind(videoId,me,caption,mediaKey,isImage ? "image" : "video",durationMs,visibility,"published",size).run();
+          "INSERT INTO videos (id,user_id,caption,media_key,media_type,duration_ms,visibility,status,size_bytes,remix_of_video_id,remix_type) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
+        ).bind(videoId,me,caption,mediaKey,isImage ? "image" : "video",durationMs,visibility,"published",size,remixSourceId || null,remixType || null).run();
       } catch {
         await deleteMediaObjects(env, [mediaKey]).catch(()=>{});
         return reply({ error: "VIDEO_UPLOAD_FAILED" }, 500);
