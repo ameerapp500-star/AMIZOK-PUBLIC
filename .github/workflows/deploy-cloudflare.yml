@@ -135,6 +135,14 @@ jobs:
           HEALTH="$(curl --connect-timeout 10 --max-time 20 -fsS "$WORKER_URL/health")"
           printf '%s' "$HEALTH" | jq -e '.ok == true and .database == "connected" and .media == "configured"' >/dev/null
           echo "AMIZOK API health, D1, and media storage are configured."
+      - name: Smoke-test creator sound catalog
+        env:
+          WORKER_URL: ${{ steps.deploy.outputs.worker_url }}
+        run: |
+          set -euo pipefail
+          SOUNDS="$(curl --connect-timeout 10 --max-time 20 -fsS "$WORKER_URL/sounds?q=")"
+          printf '%s' "$SOUNDS" | jq -e '.sounds | type == "array"' >/dev/null
+          echo "AMIZOK sound catalog endpoint responded successfully."
       - name: Smoke-test Google nonce endpoint
         env:
           WORKER_URL: ${{ steps.deploy.outputs.worker_url }}
