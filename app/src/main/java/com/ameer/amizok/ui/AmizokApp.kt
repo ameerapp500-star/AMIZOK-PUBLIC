@@ -886,8 +886,11 @@ fun AmizokApp() {
                         }
                     }
                     Text(
-                        if(backgroundAudioUri==null) "يمكنك إضافة ملف صوتي تملك حق استخدامه؛ سيستمر تلقائياً حتى نهاية الفيديو."
-                        else "تم اختيار موسيقى خلفية. يمكنك إبقاء الصوت الأصلي أو كتمه قبل الدمج.",
+                        when {
+                            backgroundAudioUri != null -> "تم اختيار موسيقى خلفية. اضغط تطبيق التعديلات لدمجها مع الفيديو."
+                            selectedSoundId != null -> "تم دمج صوت مكتبة AMIZOK في نسخة الفيديو."
+                            else -> "يمكنك إضافة ملف صوتي تملك حق استخدامه؛ سيستمر تلقائياً حتى نهاية الفيديو."
+                        },
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (hasPendingEdits) {
