@@ -21,7 +21,7 @@ The deployment workflow checks all five names before it performs any provisionin
 1. Confirm that the Cloudflare and Supabase projects are dedicated to AMIZOK.
 2. Keep both services on free tiers. Stop if a dashboard asks to enable billing or upgrade.
 3. Open **Actions → AMIZOK Cloudflare Deploy** and run it on `final-release-bundle`.
-4. The workflow provisions or reuses the AMIZOK D1 database, applies every migration, sets encrypted Worker secrets, deploys the Worker, and checks the Google nonce endpoint.
+4. The workflow provisions or reuses the AMIZOK D1 database, creates or verifies the private Supabase `amizok-media` bucket, applies every migration, sets encrypted Worker secrets, deploys the Worker, and checks API health, the sound catalog, and the Google nonce endpoint.
 5. Only after the deployment smoke test succeeds does the workflow dispatch the Android build with the deployed API URL.
 
 ## Release checks
