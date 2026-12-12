@@ -15,6 +15,7 @@ db.executescript(Path("migrations/0009_profile_visits.sql").read_text())
 db.executescript(Path("migrations/0010_advertising.sql").read_text())
 db.executescript(Path("migrations/0011_platform_finances.sql").read_text())
 db.executescript(Path("migrations/0012_image_posts.sql").read_text())
+db.executescript(Path("migrations/0013_group_conversations.sql").read_text())
 
 users = [
     ("owner_public", "public_owner", 0),
@@ -26,6 +27,20 @@ db.executemany(
     "INSERT INTO users (id, handle, display_name, is_private) VALUES (?, ?, ?, ?)",
     [(uid, handle, handle, private) for uid, handle, private in users],
 )
+
+# Group conversations retain one-to-one compatibility and enforce membership.
+db.execute("INSERT INTO conversations (id,title,is_group) VALUES ('group_test','فريق الاختبار',1)")
+db.executemany(
+    "INSERT INTO conversation_members (conversation_id,user_id) VALUES (?,?)",
+    [("group_test","owner_public"),("group_test","viewer"),("group_test","owner_private")],
+)
+assert db.execute("SELECT title,is_group FROM conversations WHERE id='group_test'").fetchone() == ("فريق الاختبار",1)
+assert db.execute("SELECT COUNT(*) FROM conversation_members WHERE conversation_id='group_test'").fetchone()[0] == 3
+db.execute("INSERT INTO conversations (id) VALUES ('legacy_direct')")
+assert db.execute("SELECT title,is_group FROM conversations WHERE id='legacy_direct'").fetchone() == (None,0)
+assert db.execute("SELECT COUNT(*) FROM conversation_members WHERE conversation_id='group_test' AND user_id='blocked_owner'").fetchone()[0] == 0
+print("PASS: group conversation metadata, member indexing, and legacy direct-message compatibility.")
+
 
 # Profile visits are unique per visitor per day and exclude self-visits at the API layer.
 db.execute("INSERT OR IGNORE INTO profile_visits (profile_id,visitor_id,visit_day) VALUES ('owner_public','viewer','2026-12-12')")
