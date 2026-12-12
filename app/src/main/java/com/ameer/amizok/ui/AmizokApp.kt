@@ -1021,34 +1021,36 @@ fun AmizokApp() {
                         } else if (api.isConfigured) showAuth = true
                         else notice = "تحتاج إلى تسجيل الدخول لإعادة النشر."
                     }) { Text("إعادة نشر الفيديو") }
-                    TextButton(onClick = {
-                        val video = moreVideo
-                        if (video != null && api.isConfigured && api.isSignedIn) {
-                            remixSourceVideo = video
-                            remixSourceId = null
-                            remixType = null
-                            remixMode = "duet"
-                            showMore = false
-                            remixPicker.launch(arrayOf("video/*"))
-                        } else {
-                            showMore = false
-                            showAuth = true
-                        }
-                    }) { Text("إنشاء Duet — فيديو جنباً إلى جنب") }
-                    TextButton(onClick = {
-                        val video = moreVideo
-                        if (video != null && api.isConfigured && api.isSignedIn) {
-                            remixSourceVideo = video
-                            remixSourceId = null
-                            remixType = null
-                            remixMode = "stitch"
-                            showMore = false
-                            remixPicker.launch(arrayOf("video/*"))
-                        } else {
-                            showMore = false
-                            showAuth = true
-                        }
-                    }) { Text("إنشاء Stitch — إلحاق مقطع") }
+                    if (moreVideo?.mediaType == "video") {
+                        TextButton(onClick = {
+                            val video = moreVideo
+                            if (video != null && api.isConfigured && api.isSignedIn) {
+                                remixSourceVideo = video
+                                remixSourceId = null
+                                remixType = null
+                                remixMode = "duet"
+                                showMore = false
+                                remixPicker.launch(arrayOf("video/*"))
+                            } else {
+                                showMore = false
+                                showAuth = true
+                            }
+                        }) { Text("إنشاء Duet — فيديو جنباً إلى جنب") }
+                        TextButton(onClick = {
+                            val video = moreVideo
+                            if (video != null && api.isConfigured && api.isSignedIn) {
+                                remixSourceVideo = video
+                                remixSourceId = null
+                                remixType = null
+                                remixMode = "stitch"
+                                showMore = false
+                                remixPicker.launch(arrayOf("video/*"))
+                            } else {
+                                showMore = false
+                                showAuth = true
+                            }
+                        }) { Text("إنشاء Stitch — إلحاق مقطع") }
+                    }
                     TextButton(onClick = {
                         val video = moreVideo
                         showMore = false
