@@ -1,3 +1,4 @@
+-- Reference schema mirrors the numbered D1 migrations, including sound rights and auth rate limits.
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS users (
