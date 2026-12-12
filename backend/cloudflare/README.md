@@ -7,6 +7,7 @@ The Worker API uses Cloudflare D1 for application metadata and the dedicated **A
 - Supabase project: `AMIZOK` (separate from all other apps).
 - Bucket: `amizok-media`, private.
 - Maximum individual video: 50 MB.
+- Four seeded Audionautix instrumental tracks are listed under CC BY 3.0 with source and attribution metadata; their media is streamed from the allowlisted Wikimedia upload host.
 - Creator-contributed sound uploads: MP3, M4A, AAC, OGG, or WAV up to 15 MB; each uploader must attest to their rights to share the audio.
 - Allowed video types: MP4, WebM, MOV.
 - Main-feed image posts: JPG, PNG, or WebP, up to 10 MB; stored in the same private media bucket and served through the same privacy-checked media route.
