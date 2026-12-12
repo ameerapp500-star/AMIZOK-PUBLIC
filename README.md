@@ -36,7 +36,7 @@ Deployment remains configuration-dependent: the dedicated Cloudflare D1 database
 ## Release integration boundaries
 
 - Authentication endpoints use hashed IP/identity rate-limit buckets to slow repeated registration and sign-in attempts.
-- The sound library accepts creator-contributed audio only after the uploader confirms they own the sound or have permission to share it. This is a user attestation, not independent verification or a blanket commercial music license; AMIZOK must remove infringing uploads when reported. External commercial music catalogs require a separate written license before integration. 
+- The sound library accepts creator-contributed audio only after the uploader confirms they own the sound or have permission to share it. This is a user attestation, not independent verification or a blanket commercial music license. The current catalog does not yet provide independent rights verification or a dedicated sound-report review queue, so it must not be marketed as a fully licensed commercial music catalog. External commercial music catalogs require a separate written license before integration. 
 - The app refreshes its in-app inbox and messages while those screens are open. Remote push delivery is not claimed as enabled until Firebase Cloud Messaging credentials and device-token registration are configured.
 - Live video broadcasting requires a configured real-time media provider and server-side credentials; no fake live stream is exposed.
 - Creator coin balances are internal application records. Real cash-out, wallet top-ups, and subscription charging remain disabled until a payment provider and verified payout process are configured.
