@@ -477,49 +477,100 @@ fun AmizokApp() {
     }
 
     if (showCreateOptions) {
-        AlertDialog(
+        Dialog(
             onDismissRequest = { showCreateOptions = false },
-            title = { Text("شنو تريد تنشر؟") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = {
-                        showCreateOptions = false
-                        if (hasSavedDraft && pendingVideoUri == null) {
-                            val prefs = context.getSharedPreferences("amizok_publish_draft", Context.MODE_PRIVATE)
-                            val savedUri = prefs.getString("video_uri", null)
-                            if (!savedUri.isNullOrBlank()) {
-                                scope.launch {
-                                    runCatching {
-                                        val restoredUri = Uri.parse(savedUri)
-                                        pendingVideoUri = restoredUri
-                                        videoDurationMs = withContext(Dispatchers.IO) { readVideoDurationMs(context, restoredUri) }
-                                        trimStartSeconds = 0f
-                                        trimEndSeconds = (videoDurationMs / 1000f).coerceAtLeast(1f)
-                                        publishCaption = prefs.getString("caption", "") ?: ""
-                                        publishVisibility = prefs.getString("visibility", "public") ?: "public"
-                                        muteOriginalAudio = prefs.getBoolean("mute_original_audio", false)
-                                        rotationDegrees = prefs.getInt("rotation_degrees", 0)
-                                        videoZoom = prefs.getFloat("video_zoom", 1f).coerceIn(1f, 2f)
-                                    }.onFailure { notice = "تعذر استرجاع المسودة المحفوظة." }
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = Color(0xFF070B10),
+                shape = RoundedCornerShape(0.dp)
+            ) {
+                Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AmizokBrandMark(Modifier.size(38.dp))
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("استوديو أميزوك", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                            Text("حوّل فكرتك إلى محتوى يستحق المشاهدة", color = Color(0xFF9CB2C1), fontSize = 11.sp)
+                        }
+                        TextButton(onClick = { showCreateOptions = false }) { Text("إغلاق", color = Color.LightGray) }
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Box(
+                        Modifier.fillMaxWidth().weight(1f)
+                            .background(
+                                Brush.linearGradient(listOf(Color(0xFF102D43), Color(0xFF101B25), Color(0xFF12372F))),
+                                RoundedCornerShape(28.dp)
+                            )
+                            .border(1.dp, Color(0x5535D6A2), RoundedCornerShape(28.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(
+                                Modifier.size(104.dp).background(Color(0x332D9DCE), CircleShape)
+                                    .border(1.dp, Color(0xFF35D6A2), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) { Text("▶", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Black) }
+                            Text("مساحة الإبداع", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Text("اختار نوع المحتوى وابدأ من جهازك", color = Color(0xFFB8C6D2), fontSize = 13.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("فيديو عمودي", "صورة", "قصة").forEach { label ->
+                                    Surface(color = Color(0x332D9DCE), shape = RoundedCornerShape(20.dp)) {
+                                        Text(label, color = Color.White, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp))
+                                    }
                                 }
-                            } else {
-                                hasSavedDraft = false
-                                picker.launch(arrayOf("video/*"))
                             }
-                        } else picker.launch(arrayOf("video/*"))
-                    }, modifier = Modifier.fillMaxWidth()) { Text("نشر فيديو") }
-                    OutlinedButton(onClick = {
-                        showCreateOptions = false
-                        imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
-                    }, modifier = Modifier.fillMaxWidth()) { Text("نشر صورة في الصفحة الرئيسية") }
-                    OutlinedButton(onClick = {
-                        showCreateOptions = false
-                        storyUploadPicker.launch(arrayOf("image/*", "video/*"))
-                    }, modifier = Modifier.fillMaxWidth()) { Text("نشر قصة صورة أو فيديو") }
+                        }
+                    }
+                    Spacer(Modifier.height(18.dp))
+                    Text("شنو تحب تنشر اليوم؟", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("اختار أحد المسارات التالية، وتكمل أدوات التحرير والنشر بعدها.", color = Color(0xFF9CB2C1), fontSize = 11.sp)
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            showCreateOptions = false
+                            if (hasSavedDraft && pendingVideoUri == null) {
+                                val prefs = context.getSharedPreferences("amizok_publish_draft", Context.MODE_PRIVATE)
+                                val savedUri = prefs.getString("video_uri", null)
+                                if (!savedUri.isNullOrBlank()) {
+                                    scope.launch {
+                                        runCatching {
+                                            val restoredUri = Uri.parse(savedUri)
+                                            pendingVideoUri = restoredUri
+                                            videoDurationMs = withContext(Dispatchers.IO) { readVideoDurationMs(context, restoredUri) }
+                                            trimStartSeconds = 0f
+                                            trimEndSeconds = (videoDurationMs / 1000f).coerceAtLeast(1f)
+                                            publishCaption = prefs.getString("caption", "") ?: ""
+                                            publishVisibility = prefs.getString("visibility", "public") ?: "public"
+                                            muteOriginalAudio = prefs.getBoolean("mute_original_audio", false)
+                                            rotationDegrees = prefs.getInt("rotation_degrees", 0)
+                                            videoZoom = prefs.getFloat("video_zoom", 1f).coerceIn(1f, 2f)
+                                        }.onFailure { notice = "تعذر استرجاع المسودة المحفوظة." }
+                                    }
+                                } else {
+                                    hasSavedDraft = false
+                                    picker.launch(arrayOf("video/*"))
+                                }
+                            } else picker.launch(arrayOf("video/*"))
+                        },
+                        modifier = Modifier.fillMaxWidth().height(54.dp),
+                        shape = RoundedCornerShape(16.dp)
+                    ) { Text("اختيار فيديو وتحريره", fontWeight = FontWeight.Bold) }
+                    OutlinedButton(
+                        onClick = { showCreateOptions = false; imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(16.dp)
+                    ) { Text("نشر صورة في الصفحة الرئيسية") }
+                    OutlinedButton(
+                        onClick = { showCreateOptions = false; storyUploadPicker.launch(arrayOf("image/*", "video/*")) },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(16.dp)
+                    ) { Text("نشر قصة صورة أو فيديو") }
+                    Text("AMIZOK • اصنعها بطريقتك", color = Color(0xFF35D6A2), fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
                 }
-            },
-            confirmButton = { TextButton(onClick = { showCreateOptions = false }) { Text("إلغاء") } }
-        )
+            }
+        }
     }
 
     pendingVideoUri?.let { selectedUri ->
@@ -1319,6 +1370,20 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
             placeholder = { Text("ابحث عن صديق بالاسم أو اسم المستخدم") },
             leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true
         )
+        Spacer(Modifier.height(12.dp))
+        Text("استكشف حسب اهتمامك", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("الكل", "طبخ", "سفر", "تقنية", "رياضة", "ألعاب", "فن").forEachIndexed { index, category ->
+                Surface(
+                    onClick = { query = if (index == 0) "" else category },
+                    color = if ((index == 0 && query.isBlank()) || query == category) Color(0xFF123F35) else Color(0xFF14232C),
+                    shape = RoundedCornerShape(18.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if ((index == 0 && query.isBlank()) || query == category) Color(0xFF35D6A2) else Color(0x334B7185))
+                ) {
+                    Text(category, color = Color.White, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp), fontSize = 12.sp)
+                }
+            }
+        }
         if (query.isBlank() && trendingTags.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
             Text("هاشتاغات رائجة", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
@@ -1385,13 +1450,28 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                     HorizontalDivider(color=Color.DarkGray)
                 }
             }
-            items(displayVideos, key = { it.id }) { video ->
-                Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                    Text(video.creator + "  " + video.handle, color = Color(0xFF35D6A2), fontWeight = FontWeight.Bold)
-                    Text(video.caption, color = Color.White)
-                    Text("#ترند  #AMIZOK", color = Color.LightGray, fontSize = 12.sp)
+            items(displayVideos.chunked(2), key = { row -> row.firstOrNull()?.id ?: "empty" }) { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { video ->
+                        Column(
+                            Modifier.weight(1f).padding(vertical = 7.dp)
+                                .background(Color(0xFF111F2A), RoundedCornerShape(16.dp))
+                                .border(1.dp, Color(0x332D9DCE), RoundedCornerShape(16.dp))
+                                .padding(12.dp)
+                        ) {
+                            Box(
+                                Modifier.fillMaxWidth().height(92.dp)
+                                    .background(Brush.linearGradient(listOf(Color(video.backgroundStart), Color(video.backgroundEnd))), RoundedCornerShape(11.dp)),
+                                contentAlignment = Alignment.Center
+                            ) { Text("▶", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
+                            Spacer(Modifier.height(8.dp))
+                            Text(video.creator, color = Color(0xFF35D6A2), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                            Text(video.caption, color = Color.White, fontSize = 11.sp, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
+                            Text(video.handle, color = Color(0xFF9CB2C1), fontSize = 10.sp, modifier = Modifier.padding(top = 5.dp))
+                        }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
-                HorizontalDivider(color = Color.DarkGray)
             }
         }
     }
