@@ -37,7 +37,7 @@ Open **Actions → AMIZOK Cloudflare Deploy → Run workflow**. The workflow:
 2. Installs Wrangler and provisions or reuses the dedicated free-tier D1 database `amizok-db` and the `workers.dev` subdomain.
 3. Applies all versioned D1 migrations, including video-remix attribution, creator sounds, CC BY music metadata, and authentication rate limits.
 4. Stores the session, Supabase Storage, and admin allowlist values as encrypted Worker secrets.
-5. Creates or verifies the private Supabase `amizok-media` bucket with the supported video, image, and audio MIME types.
+5. Creates or updates the private Supabase `amizok-media` bucket with the supported video, image, and audio MIME types.
 6. Deploys the Worker.
 7. Smoke-tests `/health`, the creator sound catalog, and the Google nonce endpoint. Only after those checks pass does it pass the deployed Worker URL directly as the Android workflow input and trigger an APK build from the same branch that was deployed; the URL is embedded at build time, not committed to the repository.
 
