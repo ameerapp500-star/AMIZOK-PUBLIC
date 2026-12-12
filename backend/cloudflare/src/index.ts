@@ -591,7 +591,7 @@ export default {
       const email = b.email ? String(b.email).trim().toLowerCase() : null;
       const password = String(b.password ?? "");
       if (!handleOk(handle) || !displayName || password.length < 8 || password.length > 128) return reply({ error: "INPUT_INVALID", message: "اسم المستخدم 2-24 حرفاً وكلمة المرور 8 أحرف على الأقل" }, 400);
-      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply({ error: "EMAIL_INVALID" }, 400);
+      if (email && (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) return reply({ error: "EMAIL_INVALID" }, 400);
       const userId = id();
       let passwordHash: string;
       try {
