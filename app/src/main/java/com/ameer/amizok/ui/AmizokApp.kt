@@ -1576,6 +1576,8 @@ private fun InboxPage(
     var notifications by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var conversations by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var handle by remember { mutableStateOf("") }
+    var groupTitle by remember { mutableStateOf("") }
+    var groupHandles by remember { mutableStateOf("") }
     var activeConversation by remember { mutableStateOf<JSONObject?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var isRefreshing by remember { mutableStateOf(false) }
@@ -1665,6 +1667,38 @@ private fun InboxPage(
                     }
                 }) { Icon(Icons.Default.Send,null,tint=Color(0xFFFF3158)) }
             }
+            Column(Modifier.fillMaxWidth().padding(top=8.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                Text("إنشاء مجموعة", color=Color.White, fontWeight=FontWeight.Bold)
+                OutlinedTextField(
+                    value=groupTitle, onValueChange={groupTitle=it.take(60)},
+                    modifier=Modifier.fillMaxWidth(), singleLine=true,
+                    placeholder={Text("اسم المجموعة")}
+                )
+                OutlinedTextField(
+                    value=groupHandles, onValueChange={groupHandles=it.take(600)},
+                    modifier=Modifier.fillMaxWidth(), minLines=2, maxLines=3,
+                    placeholder={Text("أسماء المستخدمين مفصولة بفواصل")}
+                )
+                Button(
+                    enabled=groupTitle.trim().length>=2 && groupHandles.split(',', ' ', '\n', '\t').count { it.trim().isNotBlank() }>=2,
+                    onClick={
+                        val members=groupHandles.split(',', ' ', '\n', '\t').map { it.trim().removePrefix("@") }.filter { it.isNotBlank() }.distinct()
+                        scope.launch {
+                            runCatching {
+                                val result=api.createGroupConversation(groupTitle,members)
+                                activeConversation=JSONObject()
+                                    .put("id",result.optString("conversationId"))
+                                    .put("title",result.optString("title",groupTitle))
+                                    .put("is_group",1)
+                                groupTitle=""
+                                groupHandles=""
+                                refreshInbox()
+                            }.onFailure { error=it.message ?: "تعذر إنشاء المجموعة." }
+                        }
+                    },
+                    modifier=Modifier.fillMaxWidth()
+                ) { Text("إنشاء المجموعة") }
+            }
             error?.let { Text(it,color=MaterialTheme.colorScheme.error,fontSize=12.sp) }
             LazyColumn(Modifier.weight(1f).padding(top=12.dp)) {
                 item { Text("الإشعارات",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp) }
@@ -1716,7 +1750,12 @@ private fun InboxPage(
                 }
                 items(conversations,key={it.optString("id")}) { item ->
                     Column(Modifier.fillMaxWidth().clickable { activeConversation = item }.padding(vertical=12.dp)) {
-                        Text("@"+item.optString("other_handle"),color=Color(0xFFFF6B87),fontWeight=FontWeight.Bold)
+                        val isGroup=item.optInt("is_group")==1
+                        Text(
+                            if(isGroup) item.optString("title","مجموعة") else "@"+item.optString("other_handle"),
+                            color=Color(0xFFFF6B87),fontWeight=FontWeight.Bold
+                        )
+                        if(isGroup) Text(item.optInt("member_count").toString()+" أعضاء",color=Color.Gray,fontSize=10.sp)
                         Text(item.optString("last_message","ابدأ المحادثة"),color=Color.LightGray,maxLines=1)
                     }
                     HorizontalDivider(color=Color.DarkGray)
@@ -1758,7 +1797,12 @@ private fun ConversationDialog(
     Dialog(onDismissRequest=onDismiss) {
         Surface(shape=RoundedCornerShape(20.dp),color=Color(0xFF171923),modifier=Modifier.fillMaxWidth().heightIn(max=600.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text("@"+conversation.optString("other_handle","محادثة"),color=Color.White,fontWeight=FontWeight.Bold,fontSize=19.sp)
+                Text(
+                    if(conversation.optInt("is_group")==1 || conversation.optString("title").isNotBlank())
+                        conversation.optString("title","مجموعة")
+                    else "@"+conversation.optString("other_handle","محادثة"),
+                    color=Color.White,fontWeight=FontWeight.Bold,fontSize=19.sp
+                )
                 LazyColumn(Modifier.weight(1f,fill=false).padding(vertical=12.dp)) {
                     items(messages,key={it.optString("id")}) { message ->
                         Column(Modifier.fillMaxWidth().padding(vertical=6.dp)) {
