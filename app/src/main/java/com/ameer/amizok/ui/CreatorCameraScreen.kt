@@ -10,6 +10,7 @@ import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.camera.video.FileOutputOptions
+import androidx.camera.video.ExperimentalVideo
 import androidx.camera.view.video.AudioConfig
 import androidx.camera.video.VideoRecordEvent
 import androidx.compose.foundation.background
@@ -38,7 +39,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
 
-@OptIn(androidx.camera.view.video.ExperimentalVideo::class)
+@OptIn(ExperimentalVideo::class)
 @Composable
 internal fun CreatorCameraScreen(
     onClose: () -> Unit,
@@ -94,7 +95,8 @@ internal fun CreatorCameraScreen(
                         scaleType = PreviewView.ScaleType.FILL_CENTER
                         implementationMode = PreviewView.ImplementationMode.COMPATIBLE
                         this.controller = controller
-                    },
+                    }
+                },
                 },
                 update = { it.controller = controller },
                 modifier = Modifier.fillMaxSize()
