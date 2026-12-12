@@ -184,6 +184,8 @@ fun AmizokApp() {
     var videoZoom by remember { mutableFloatStateOf(1f) }
     var videoFilter by remember { mutableStateOf("none") }
     var backgroundAudioUri by remember { mutableStateOf<Uri?>(null) }
+    var selectedSoundId by remember { mutableStateOf<String?>(null) }
+    var showMusicLibrary by remember { mutableStateOf(false) }
     var videoDurationMs by remember { mutableLongStateOf(0L) }
     var trimStartSeconds by remember { mutableFloatStateOf(0f) }
     var trimEndSeconds by remember { mutableFloatStateOf(0f) }
@@ -207,6 +209,7 @@ fun AmizokApp() {
                 remixSourceId = prefs.getString("remix_source_id", null)
                 remixType = prefs.getString("remix_type", null)
                 backgroundAudioUri = prefs.getString("audio_uri", null)?.let(Uri::parse)
+                selectedSoundId = prefs.getString("sound_id", null)
                 hasSavedDraft = true
             }
         }
@@ -252,6 +255,7 @@ fun AmizokApp() {
         uri?.let { selectedAudio ->
             runCatching { context.contentResolver.takePersistableUriPermission(selectedAudio, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             backgroundAudioUri = selectedAudio
+            selectedSoundId = null
             notice = "تم اختيار الملف الصوتي. سيُدمج مع الفيديو عند تطبيق التعديلات."
         }
     }
@@ -271,6 +275,7 @@ fun AmizokApp() {
                 videoZoom = 1f
                 videoFilter = "none"
                 backgroundAudioUri = null
+                selectedSoundId = null
                 remixSourceVideo = null
                 remixSourceId = null
                 remixType = null
@@ -675,6 +680,19 @@ fun AmizokApp() {
         )
     }
 
+    if (showMusicLibrary) {
+        MusicLibraryDialog(
+            api = api,
+            onDismiss = { showMusicLibrary = false },
+            onSoundSelected = { uri, soundId, title ->
+                backgroundAudioUri = uri
+                selectedSoundId = soundId
+                showMusicLibrary = false
+                notice = "تم اختيار الصوت: $title. سيُدمج مع الفيديو عند تطبيق التعديلات."
+            }
+        )
+    }
+
     pendingVideoUri?.let { selectedUri ->
         AlertDialog(
             onDismissRequest = { if (!isPublishing) pendingVideoUri = null },
@@ -850,7 +868,10 @@ fun AmizokApp() {
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(enabled=!isTrimming && !isPublishing, onClick={audioPicker.launch(arrayOf("audio/*"))}) {
-                            Text(if(backgroundAudioUri==null) "اختيار موسيقى من الهاتف" else "تغيير الموسيقى")
+                            Text(if(backgroundAudioUri==null) "اختيار ملف من الهاتف" else "تغيير الملف")
+                        }
+                        OutlinedButton(enabled=!isTrimming && !isPublishing, onClick={ { showMusicLibrary = true } }) {
+                            Text("مكتبة موسيقى AMIZOK")
                         }
                         if(backgroundAudioUri!=null) {
                             TextButton(enabled=!isTrimming && !isPublishing, onClick={backgroundAudioUri=null}) { Text("إزالة") }
@@ -873,7 +894,7 @@ fun AmizokApp() {
                         scope.launch {
                             try {
                                 if (api.isConfigured) {
-                                    api.uploadVideo(selectedUri, caption, publishVisibility, videoDurationMs, remixSourceId, remixType)
+                                    api.uploadVideo(selectedUri, caption, publishVisibility, videoDurationMs, remixSourceId, remixType, selectedSoundId)
                                     val remote = api.feed(followingOnly)
                                     applyRemoteFeed(remote)
                                 } else {
@@ -892,6 +913,7 @@ fun AmizokApp() {
                                 remixSourceVideo = null
                                 remixSourceId = null
                                 remixType = null
+                                selectedSoundId = null
                                 selectedTab = MainTab.Home
                                 notice = "تم نشر الفيديو على AMIZOK."
                             } catch (error: Exception) {
@@ -906,6 +928,7 @@ fun AmizokApp() {
                                     .putString("remix_source_id", remixSourceId)
                                     .putString("remix_type", remixType)
                                     .putString("audio_uri", backgroundAudioUri?.toString())
+                                    .putString("sound_id", selectedSoundId)
                                     .apply()
                                 hasSavedDraft = true
                                 notice = (error.message ?: "تعذر نشر الفيديو.") + " تم الاحتفاظ بالمسودة حتى لا تفقد الفيديو."
