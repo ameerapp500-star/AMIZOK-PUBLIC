@@ -1328,8 +1328,8 @@ export default {
       const query = (url.searchParams.get("q") ?? "").trim().slice(0,80);
       const pattern = "%" + query + "%";
       const rows = await env.AMIZOK_DB.prepare(
-        "SELECT s.id,s.title,COALESCE(u.display_name,u.handle,s.source_artist,'AMIZOK') AS creator,s.source_artist,s.genre,s.mood,s.license_name,s.license_url,s.attribution_text,s.source_page_url FROM sounds s LEFT JOIN users u ON u.id=s.creator_id WHERE s.rights_confirmed=1 AND (s.media_key IS NOT NULL OR s.source_url IS NOT NULL) AND (s.title LIKE ? OR u.handle LIKE ? OR u.display_name LIKE ? OR s.genre LIKE ? OR s.mood LIKE ?) ORDER BY s.created_at DESC LIMIT 40"
-      ).bind(pattern,pattern,pattern,pattern,pattern).all();
+        "SELECT s.id,s.title,COALESCE(u.display_name,u.handle,s.source_artist,'AMIZOK') AS creator,s.source_artist,s.genre,s.mood,s.license_name,s.license_url,s.attribution_text,s.source_page_url FROM sounds s LEFT JOIN users u ON u.id=s.creator_id WHERE s.rights_confirmed=1 AND (s.media_key IS NOT NULL OR s.source_url IS NOT NULL) AND (s.title LIKE ? OR s.source_artist LIKE ? OR u.handle LIKE ? OR u.display_name LIKE ? OR s.genre LIKE ? OR s.mood LIKE ?) ORDER BY s.created_at DESC LIMIT 40"
+      ).bind(pattern,pattern,pattern,pattern,pattern,pattern).all();
       return reply({ sounds: rows.results ?? [] });
     }
 
