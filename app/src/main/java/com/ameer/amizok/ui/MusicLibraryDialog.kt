@@ -93,9 +93,14 @@ fun MusicLibraryDialog(
                     singleLine = true
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("أصوات أضافها منشئو AMIZOK", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Text("موسيقى مرخصة وأصوات AMIZOK", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     if (loading) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                 }
+                Text(
+                    "المكتبة الحالية تضم مقاطع موسيقية CC BY 3.0 وأصواتاً أصلية من المنشئين. الأغاني التجارية المعروفة تحتاج ترخيصاً منفصلاً.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 if (sounds.isEmpty() && !loading) {
                     Text(
                         "لا توجد أصوات مطابقة حالياً. يمكنك إضافة صوت أصلي تملك حقوق استخدامه.",
