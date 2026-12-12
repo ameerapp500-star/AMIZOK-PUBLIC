@@ -103,6 +103,45 @@ private fun makeProfileQr(value: String): Bitmap? = runCatching {
     Bitmap.createBitmap(pixels, 640, 640, Bitmap.Config.ARGB_8888)
 }.getOrNull()
 
+private fun loadVideoThumbnail(uri: String, token: String?): Bitmap? {
+    if (uri.isBlank()) return null
+    val retriever = MediaMetadataRetriever()
+    return try {
+        val headers = if (token.isNullOrBlank()) emptyMap() else mapOf("Authorization" to "Bearer $token")
+        retriever.setDataSource(uri, headers)
+        retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+    } catch (_: Exception) {
+        null
+    } finally {
+        runCatching { retriever.release() }
+    }
+}
+
+@Composable
+private fun VideoThumbnail(video: VideoItem, api: AmizokApiClient, modifier: Modifier = Modifier) {
+    val token = api.bearerToken()
+    val bitmap by produceState<Bitmap?>(null, video.videoUri, video.mediaType, token) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                if (video.mediaType == "image" && video.videoUri != null) {
+                    api.loadImageBitmap(video.videoUri, token)
+                } else {
+                    loadVideoThumbnail(video.videoUri.orEmpty(), token)
+                }
+            }.getOrNull()
+        }
+    }
+    Box(modifier.background(
+        Brush.linearGradient(listOf(Color(video.backgroundStart), Color(video.backgroundEnd)))
+    ), contentAlignment = Alignment.Center) {
+        if (bitmap != null) {
+            Image(bitmap!!.asImageBitmap(), contentDescription = "معاينة الفيديو", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else {
+            Text("▶", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
 private fun readVideoDurationMs(context: Context, uri: Uri): Long {
     val retriever = MediaMetadataRetriever()
     return try {
@@ -1517,11 +1556,11 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                                 .border(1.dp, Color(0x332D9DCE), RoundedCornerShape(16.dp))
                                 .padding(12.dp)
                         ) {
-                            Box(
-                                Modifier.fillMaxWidth().height(92.dp)
-                                    .background(Brush.linearGradient(listOf(Color(video.backgroundStart), Color(video.backgroundEnd))), RoundedCornerShape(11.dp)),
-                                contentAlignment = Alignment.Center
-                            ) { Text("▶", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold) }
+                            VideoThumbnail(
+                                video = video,
+                                api = api,
+                                modifier = Modifier.fillMaxWidth().aspectRatio(0.72f).clip(RoundedCornerShape(9.dp))
+                            )
                             Spacer(Modifier.height(8.dp))
                             Text(video.creator, color = Color(0xFF35D6A2), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
                             Text(video.caption, color = Color.White, fontSize = 11.sp, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
@@ -2150,11 +2189,11 @@ private fun ProfilePage(
                                 .border(1.dp, Color(0x332D9DCE), RoundedCornerShape(15.dp))
                                 .padding(10.dp)
                         ) {
-                            Box(
-                                Modifier.fillMaxWidth().height(104.dp)
-                                    .background(Brush.linearGradient(listOf(Color(0xFF123A58), Color(0xFF123F35))), RoundedCornerShape(10.dp)),
-                                contentAlignment = Alignment.Center
-                            ) { Text("▶", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold) }
+                            VideoThumbnail(
+                                video = item,
+                                api = api,
+                                modifier = Modifier.fillMaxWidth().aspectRatio(0.72f).clip(RoundedCornerShape(8.dp))
+                            )
                             Text(item.caption.ifBlank { "فيديو بدون وصف" }, color = Color.White, maxLines = 2, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
                             Text("${item.likes} إعجاب • ${item.creator}", color = Color(0xFF9CB2C1), fontSize = 9.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
                             TextButton(
