@@ -922,7 +922,8 @@ export default {
     if (method === "GET" && path === "/conversations") {
       if (!me) return reply({ error: "UNAUTHORIZED" }, 401);
       const rows = await env.AMIZOK_DB.prepare(`
-        SELECT c.id,c.created_at,
+        SELECT c.id,c.created_at,c.title,c.is_group,
+          (SELECT COUNT(*) FROM conversation_members count_members WHERE count_members.conversation_id=c.id) AS member_count,
           (SELECT m.body FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message,
           (SELECT m.created_at FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message_at,
           (SELECT u.handle FROM conversation_members cm JOIN users u ON u.id=cm.user_id
@@ -939,29 +940,55 @@ export default {
     if (method === "POST" && path === "/conversations") {
       if (!me) return reply({ error: "UNAUTHORIZED" }, 401);
       const b = await bodyJson(request);
-      const handle = String(b?.handle ?? "").replace(/^@/, "").toLowerCase();
-      if (!handle) return reply({ error: "HANDLE_REQUIRED" }, 400);
-      const other = await env.AMIZOK_DB.prepare("SELECT id,handle FROM users WHERE lower(handle)=?").bind(handle).first<any>();
-      if (!other || other.id === me) return reply({ error: "USER_UNAVAILABLE" }, 404);
-      const blocked = await env.AMIZOK_DB.prepare(
-        "SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)"
-      ).bind(me,other.id,other.id,me).first();
-      if (blocked) return reply({ error: "MESSAGING_UNAVAILABLE" }, 403);
-      let conversation = await env.AMIZOK_DB.prepare(`
-        SELECT c.id FROM conversations c
-        WHERE EXISTS(SELECT 1 FROM conversation_members a WHERE a.conversation_id=c.id AND a.user_id=?)
-          AND EXISTS(SELECT 1 FROM conversation_members b WHERE b.conversation_id=c.id AND b.user_id=?)
-          AND (SELECT COUNT(*) FROM conversation_members x WHERE x.conversation_id=c.id)=2
-        LIMIT 1
-      `).bind(me,other.id).first<any>();
-      if (!conversation) {
-        const conversationId = id();
-        await env.AMIZOK_DB.prepare("INSERT INTO conversations (id) VALUES (?)").bind(conversationId).run();
-        await env.AMIZOK_DB.prepare("INSERT INTO conversation_members (conversation_id,user_id) VALUES (?,?),(?,?)")
-          .bind(conversationId,me,conversationId,other.id).run();
-        conversation = { id: conversationId };
+      const requestedHandles = Array.isArray(b?.handles)
+        ? b.handles.map((value: unknown) => String(value ?? "").replace(/^@/, "").trim().toLowerCase()).filter(Boolean)
+        : [String(b?.handle ?? "").replace(/^@/, "").trim().toLowerCase()].filter(Boolean);
+      const handles = [...new Set(requestedHandles)];
+      const title = String(b?.title ?? "").trim().slice(0, 60);
+      if (handles.length < 1 || handles.length > 29 || handles.includes("")) return reply({ error: "MEMBERS_INVALID" }, 400);
+      if (handles.length > 1 && title.length < 2) return reply({ error: "GROUP_TITLE_REQUIRED" }, 400);
+      const placeholders = handles.map(() => "?").join(",");
+      const found = await env.AMIZOK_DB.prepare(
+        `SELECT id,handle FROM users WHERE lower(handle) IN (${placeholders})`
+      ).bind(...handles).all<any>();
+      const people = found.results ?? [];
+      if (people.length !== handles.length || people.some((person: any) => person.id === me)) {
+        return reply({ error: "USER_UNAVAILABLE" }, 404);
       }
-      return reply({ conversationId: conversation.id, otherHandle: other.handle }, 201);
+      for (const person of people) {
+        const blocked = await env.AMIZOK_DB.prepare(
+          "SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)"
+        ).bind(me,person.id,person.id,me).first();
+        if (blocked) return reply({ error: "MESSAGING_UNAVAILABLE" }, 403);
+      }
+      if (handles.length === 1) {
+        const other = people[0];
+        let conversation = await env.AMIZOK_DB.prepare(`
+          SELECT c.id FROM conversations c
+          WHERE EXISTS(SELECT 1 FROM conversation_members a WHERE a.conversation_id=c.id AND a.user_id=?)
+            AND EXISTS(SELECT 1 FROM conversation_members b WHERE b.conversation_id=c.id AND b.user_id=?)
+            AND (SELECT COUNT(*) FROM conversation_members x WHERE x.conversation_id=c.id)=2
+          LIMIT 1
+        `).bind(me,other.id).first<any>();
+        if (!conversation) {
+          const conversationId = id();
+          await env.AMIZOK_DB.prepare("INSERT INTO conversations (id,title,is_group) VALUES (?,NULL,0)").bind(conversationId).run();
+          await env.AMIZOK_DB.prepare("INSERT INTO conversation_members (conversation_id,user_id) VALUES (?,?),(?,?)")
+            .bind(conversationId,me,conversationId,other.id).run();
+          conversation = { id: conversationId };
+        }
+        return reply({ conversationId: conversation.id, otherHandle: other.handle, isGroup: false }, 201);
+      }
+      const conversationId = id();
+      await env.AMIZOK_DB.prepare("INSERT INTO conversations (id,title,is_group) VALUES (?,?,1)")
+        .bind(conversationId,title).run();
+      const membershipValues = ["(?,?)", ...people.map(() => "(?,?)")].join(",");
+      const membershipBindings: string[] = [conversationId, me];
+      for (const person of people) membershipBindings.push(conversationId, String(person.id));
+      await env.AMIZOK_DB.prepare(
+        `INSERT INTO conversation_members (conversation_id,user_id) VALUES ${membershipValues}`
+      ).bind(...membershipBindings).run();
+      return reply({ conversationId, title, isGroup: true, memberCount: people.length + 1 }, 201);
     }
 
     const conversationMatch = path.match(/^\/conversations\/([^/]+)\/messages$/);
@@ -972,15 +999,17 @@ export default {
         "SELECT 1 FROM conversation_members WHERE conversation_id=? AND user_id=?"
       ).bind(conversationId,me).first();
       if (!member) return reply({ error: "CONVERSATION_NOT_FOUND" }, 404);
+      const recipientsResult = await env.AMIZOK_DB.prepare(
+        "SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>?"
+      ).bind(conversationId,me).all<any>();
+      const recipients = (recipientsResult.results ?? []).map((row: any) => String(row.user_id));
+      if (!recipients.length) return reply({ error:"RECIPIENT_NOT_FOUND" },404);
+      const blocked = await env.AMIZOK_DB.prepare(
+        `SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id IN (${recipients.map(() => "?").join(",")}))
+          OR (blocked_id=? AND blocker_id IN (${recipients.map(() => "?").join(",")})) LIMIT 1`
+      ).bind(me,...recipients,me,...recipients).first();
+      if (blocked) return reply({ error:"MESSAGING_UNAVAILABLE" },403);
       if (method === "GET") {
-        const recipient = await env.AMIZOK_DB.prepare(
-          "SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>? LIMIT 1"
-        ).bind(conversationId,me).first<any>();
-        if (!recipient) return reply({ error:"RECIPIENT_NOT_FOUND" },404);
-        const blocked = await env.AMIZOK_DB.prepare(
-          "SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)"
-        ).bind(me,recipient.user_id,recipient.user_id,me).first();
-        if (blocked) return reply({ error:"MESSAGING_UNAVAILABLE" },403);
         const limit = Math.min(100,Math.max(1,Number(url.searchParams.get("limit") || 50)));
         const rows = await env.AMIZOK_DB.prepare(
           "SELECT m.id,m.sender_id,m.body,m.created_at,u.handle,u.display_name FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.conversation_id=? ORDER BY m.created_at DESC LIMIT ?"
@@ -990,19 +1019,13 @@ export default {
       const b = await bodyJson(request);
       const messageBody = String(b?.body ?? "").trim();
       if (!messageBody || messageBody.length > 4000) return reply({ error: "MESSAGE_INVALID" }, 400);
-      const recipient = await env.AMIZOK_DB.prepare(
-        "SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>? LIMIT 1"
-      ).bind(conversationId,me).first<any>();
-      if (!recipient) return reply({ error: "RECIPIENT_NOT_FOUND" }, 404);
-      const blocked = await env.AMIZOK_DB.prepare(
-        "SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)"
-      ).bind(me,recipient.user_id,recipient.user_id,me).first();
-      if (blocked) return reply({ error: "MESSAGING_UNAVAILABLE" }, 403);
       const messageId = id();
       await env.AMIZOK_DB.prepare("INSERT INTO messages (id,conversation_id,sender_id,body) VALUES (?,?,?,?)")
         .bind(messageId,conversationId,me,messageBody).run();
-      await env.AMIZOK_DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) VALUES (?,?,?,?,?)")
-        .bind(id(),recipient.user_id,me,"message",conversationId).run();
+      for (const recipientId of recipients) {
+        await env.AMIZOK_DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) VALUES (?,?,?,?,?)")
+          .bind(id(),recipientId,me,"message",conversationId).run();
+      }
       return reply({ ok: true, id: messageId }, 201);
     }
 
