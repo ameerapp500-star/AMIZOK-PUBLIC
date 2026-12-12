@@ -453,14 +453,26 @@ class AmizokApiClient(context: Context) {
         ensureConfigured()
         val builder = Request.Builder().url(soundMediaUrl(soundId)).get()
         preferences.getString("token", null)?.let { builder.header("Authorization", "Bearer $it") }
-        val target = File(appContext.cacheDir, "amizok_sound_${enc(soundId)}.audio")
+        var target: File? = null
         client.newCall(builder.build()).execute().use { response ->
             if (!response.isSuccessful) throw IOException("تعذر تنزيل الصوت من مكتبة AMIZOK.")
+            val mime = response.header("Content-Type")?.substringBefore(";")?.lowercase()
+            val extension = when (mime) {
+                "audio/mpeg" -> "mp3"
+                "audio/mp4" -> "m4a"
+                "audio/aac" -> "aac"
+                "audio/ogg" -> "ogg"
+                "audio/wav", "audio/x-wav" -> "wav"
+                else -> "mp3"
+            }
+            val outputFile = File(appContext.cacheDir, "amizok_sound_${enc(soundId)}.$extension")
             val input = response.body?.byteStream() ?: throw IOException("ملف الصوت فارغ.")
-            input.use { stream -> target.outputStream().use { output -> stream.copyTo(output) } }
+            input.use { stream -> outputFile.outputStream().use { output -> stream.copyTo(output) } }
+            target = outputFile
         }
-        if (!target.exists() || target.length() <= 0L) throw IOException("تعذر تجهيز الصوت.")
-        target
+        val downloaded = target ?: throw IOException("تعذر تجهيز الصوت.")
+        if (!downloaded.exists() || downloaded.length() <= 0L) throw IOException("تعذر تجهيز الصوت.")
+        downloaded
     }
 
     suspend fun uploadVideo(
@@ -531,7 +543,7 @@ class AmizokApiClient(context: Context) {
                 creator = item.optString("display_name", item.optString("handle")),
                 handle = "@" + item.optString("handle"),
                 caption = item.optString("caption"),
-                music = "الصوت الأصلي",
+                music = item.optString("sound_title", "الصوت الأصلي"),
                 likes = item.optLong("like_count").toString(),
                 comments = item.optLong("comment_count").toString(),
                 shares = item.optLong("share_count").toString(),
