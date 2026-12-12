@@ -34,4 +34,4 @@ The deployment workflow checks all five names before it performs any provisionin
 
 ## Music rights
 
-The starter catalog includes four Audionautix instrumental tracks individually marked CC BY 3.0; required creator, source, license, and change attribution is appended to the video caption. The library also accepts creator-contributed audio after a rights attestation, which is not independent verification. This does not provide a blanket license for chart music or other commercial recordings; those require a separate written license.
+The starter catalog includes nine Audionautix instrumental tracks individually marked CC BY 3.0; required creator, source, license, and change attribution is appended to the video caption. The library also accepts creator-contributed audio after a rights attestation, which is not independent verification. This does not provide a blanket license for chart music or other commercial recordings; those require a separate written license.
