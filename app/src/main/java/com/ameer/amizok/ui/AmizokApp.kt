@@ -60,11 +60,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.RgbFilter
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
@@ -181,6 +183,7 @@ fun AmizokApp() {
     var rotationDegrees by remember { mutableIntStateOf(0) }
     var videoZoom by remember { mutableFloatStateOf(1f) }
     var videoFilter by remember { mutableStateOf("none") }
+    var backgroundAudioUri by remember { mutableStateOf<Uri?>(null) }
     var videoDurationMs by remember { mutableLongStateOf(0L) }
     var trimStartSeconds by remember { mutableFloatStateOf(0f) }
     var trimEndSeconds by remember { mutableFloatStateOf(0f) }
@@ -203,6 +206,7 @@ fun AmizokApp() {
                 videoFilter = prefs.getString("video_filter", "none") ?: "none"
                 remixSourceId = prefs.getString("remix_source_id", null)
                 remixType = prefs.getString("remix_type", null)
+                backgroundAudioUri = prefs.getString("audio_uri", null)?.let(Uri::parse)
                 hasSavedDraft = true
             }
         }
@@ -244,6 +248,14 @@ fun AmizokApp() {
         }
     }
 
+    val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri?.let { selectedAudio ->
+            runCatching { context.contentResolver.takePersistableUriPermission(selectedAudio, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            backgroundAudioUri = selectedAudio
+            notice = "تم اختيار الملف الصوتي. سيُدمج مع الفيديو عند تطبيق التعديلات."
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         uri?.let { selectedUri ->
             runCatching { context.contentResolver.takePersistableUriPermission(selectedUri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -258,6 +270,7 @@ fun AmizokApp() {
                 rotationDegrees = 0
                 videoZoom = 1f
                 videoFilter = "none"
+                backgroundAudioUri = null
                 remixSourceVideo = null
                 remixSourceId = null
                 remixType = null
@@ -306,6 +319,7 @@ fun AmizokApp() {
                                         else "Stitch مع @${source.handle.removePrefix("@")} ✨"
                                         remixSourceId = source.id
                                         remixType = mode
+                                        backgroundAudioUri = null
                                         hasSavedDraft = false
                                         isTrimming = false
                                         selectedTab = MainTab.Create
@@ -343,6 +357,7 @@ fun AmizokApp() {
             rotationDegrees = 0
             videoZoom = 1f
             videoFilter = "none"
+            backgroundAudioUri = null
             remixSourceVideo = null
             remixSourceId = null
             remixType = null
@@ -725,7 +740,7 @@ fun AmizokApp() {
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
-                                enabled = !isTrimming && (muteOriginalAudio || rotationDegrees != 0 || videoZoom > 1.001f || videoFilter != "none" || trimStartSeconds > 0f || trimEndSeconds < videoDurationMs / 1000f - 0.5f),
+                                enabled = !isTrimming && (muteOriginalAudio || backgroundAudioUri != null || rotationDegrees != 0 || videoZoom > 1.001f || videoFilter != "none" || trimStartSeconds > 0f || trimEndSeconds < videoDurationMs / 1000f - 0.5f),
                                 onClick = {
                                     isTrimming = true
                                     val startMs = (trimStartSeconds * 1000f).toLong()
@@ -741,7 +756,22 @@ fun AmizokApp() {
                                         )
                                         .build()
                                     runCatching {
-                                        Transformer.Builder(context)
+                                        val editedVideo = EditedMediaItem.Builder(clipped)
+                                            .setRemoveAudio(muteOriginalAudio)
+                                            .setEffects(Effects(emptyList(), buildList<androidx.media3.common.Effect> {
+                                                if (videoFilter == "grayscale") add(RgbFilter.createGrayscaleFilter())
+                                                if (videoFilter == "inverted") add(RgbFilter.createInvertedFilter())
+                                                if (rotationDegrees != 0 || videoZoom > 1.001f) {
+                                                    add(
+                                                        ScaleAndRotateTransformation.Builder()
+                                                            .setRotationDegrees(rotationDegrees.toFloat())
+                                                            .setScale(videoZoom, videoZoom)
+                                                            .build()
+                                                    )
+                                                }
+                                            }))
+                                            .build()
+                                        val transformer = Transformer.Builder(context)
                                             .addListener(object : Transformer.Listener {
                                                 override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                                                     scope.launch {
@@ -753,6 +783,7 @@ fun AmizokApp() {
                                                         rotationDegrees = 0
                                                         videoZoom = 1f
                                                         videoFilter = "none"
+                                                        backgroundAudioUri = null
                                                         isTrimming = false
                                                         notice = "تم تطبيق التعديلات وحفظ النسخة المعدّلة."
                                                     }
@@ -765,24 +796,23 @@ fun AmizokApp() {
                                                 }
                                             })
                                             .build()
-                                             .start(
-                                                EditedMediaItem.Builder(clipped)
-                                                    .setRemoveAudio(muteOriginalAudio)
-                                                    .setEffects(Effects(emptyList(), buildList<androidx.media3.common.Effect> {
-                                                        if (videoFilter == "grayscale") add(RgbFilter.createGrayscaleFilter())
-                                                        if (videoFilter == "inverted") add(RgbFilter.createInvertedFilter())
-                                                        if (rotationDegrees != 0 || videoZoom > 1.001f) {
-                                                            add(
-                                                                ScaleAndRotateTransformation.Builder()
-                                                                    .setRotationDegrees(rotationDegrees.toFloat())
-                                                                    .setScale(videoZoom, videoZoom)
-                                                                    .build()
-                                                            )
-                                                        }
-                                                    }))
-                                                    .build(),
+                                        val musicUri = backgroundAudioUri
+                                        if (musicUri == null) {
+                                            transformer.start(editedVideo, output.absolutePath)
+                                        } else {
+                                            val videoSequence = EditedMediaItemSequence.withAudioAndVideoFrom(listOf(editedVideo))
+                                            val musicItem = EditedMediaItem.Builder(MediaItem.fromUri(musicUri))
+                                                .setRemoveVideo(true)
+                                                .build()
+                                            val musicSequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
+                                                .addItem(musicItem)
+                                                .setIsLooping(true)
+                                                .build()
+                                            transformer.start(
+                                                Composition.Builder(listOf(videoSequence, musicSequence)).build(),
                                                 output.absolutePath
                                             )
+                                        }
                                     }.onFailure {
                                         isTrimming = false
                                         notice = it.message ?: "تعذر بدء محرر الفيديو."
@@ -798,6 +828,7 @@ fun AmizokApp() {
                                     rotationDegrees = 0
                                     videoZoom = 1f
                                     videoFilter = "none"
+                                    backgroundAudioUri = null
                                 }
                             ) { Text("إعادة ضبط") }
                         }
@@ -818,7 +849,19 @@ fun AmizokApp() {
                         }
                         Switch(checked = muteOriginalAudio, onCheckedChange = { muteOriginalAudio = it }, enabled = !isTrimming && !isPublishing)
                     }
-                    Text("الموسيقى الخارجية غير مضافة حالياً؛ لن نستخدم مقاطع غير مرخّصة.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(enabled=!isTrimming && !isPublishing, onClick={audioPicker.launch(arrayOf("audio/*"))}) {
+                            Text(if(backgroundAudioUri==null) "اختيار موسيقى من الهاتف" else "تغيير الموسيقى")
+                        }
+                        if(backgroundAudioUri!=null) {
+                            TextButton(enabled=!isTrimming && !isPublishing, onClick={backgroundAudioUri=null}) { Text("إزالة") }
+                        }
+                    }
+                    Text(
+                        if(backgroundAudioUri==null) "يمكنك إضافة ملف صوتي تملك حق استخدامه؛ سيستمر تلقائياً حتى نهاية الفيديو."
+                        else "تم اختيار موسيقى خلفية. يمكنك إبقاء الصوت الأصلي أو كتمه قبل الدمج.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             },
             confirmButton = {
@@ -884,6 +927,7 @@ fun AmizokApp() {
                             .putString("video_filter", videoFilter)
                             .putString("remix_source_id", remixSourceId)
                             .putString("remix_type", remixType)
+                            .putString("audio_uri", backgroundAudioUri?.toString())
                             .apply()
                         hasSavedDraft = true
                         pendingVideoUri = null
