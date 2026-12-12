@@ -631,7 +631,9 @@ export default {
       if (!consumed.meta.changes) return reply({ error: "GOOGLE_NONCE_EXPIRED", message: "انتهت صلاحية محاولة تسجيل Google. حاول مرة ثانية." }, 401);
 
       let linked = await env.AMIZOK_DB.prepare(
-        "SELECT u.id,u.handle,u.display_name,u.email,u.is_suspended FROM auth_identities a JOIN users u ON u.id=a.user_id WHERE a.provider='google' AND a.provider_subject=?"
+        "SELECT u.id,u.handle,u.display_name,
+          (SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
+            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1) AS sound_title,u.email,u.is_suspended FROM auth_identities a JOIN users u ON u.id=a.user_id WHERE a.provider='google' AND a.provider_subject=?"
       ).bind(google.sub).first<any>();
 
       if (!linked) {
@@ -657,7 +659,9 @@ export default {
           "INSERT OR IGNORE INTO auth_identities (provider,provider_subject,user_id) VALUES ('google',?,?)"
         ).bind(google.sub, user.id).run();
         linked = await env.AMIZOK_DB.prepare(
-          "SELECT u.id,u.handle,u.display_name,u.email,u.is_suspended FROM auth_identities a JOIN users u ON u.id=a.user_id WHERE a.provider='google' AND a.provider_subject=?"
+          "SELECT u.id,u.handle,u.display_name,
+          (SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
+            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1) AS sound_title,u.email,u.is_suspended FROM auth_identities a JOIN users u ON u.id=a.user_id WHERE a.provider='google' AND a.provider_subject=?"
         ).bind(google.sub).first<any>();
         if (!linked || linked.id !== user.id) {
           return reply({ error: "GOOGLE_ACCOUNT_LINK_CONFLICT", message: "حساب Google مرتبط بحساب AMIZOK آخر." }, 409);
@@ -718,6 +722,8 @@ export default {
       const videos = await env.AMIZOK_DB.prepare(`
         SELECT v.id,v.caption,'/videos/' || v.id || '/media' AS media_url,v.media_type,v.duration_ms,v.created_at,
           u.handle,u.display_name,
+          (SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
+            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1) AS sound_title,
           (SELECT COUNT(*) FROM likes l WHERE l.video_id=v.id) AS like_count,
           (SELECT COUNT(*) FROM comments c WHERE c.video_id=v.id) AS comment_count,
           (SELECT COUNT(*) FROM video_shares vs WHERE vs.video_id=v.id) AS share_count
@@ -737,6 +743,8 @@ export default {
       const rows = await env.AMIZOK_DB.prepare(`
         SELECT v.id,v.caption,'/videos/' || v.id || '/media' AS media_url,v.media_type,v.duration_ms,v.created_at,
           u.handle,u.display_name,
+          (SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
+            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1) AS sound_title,
           (SELECT COUNT(*) FROM likes l WHERE l.video_id=v.id) AS like_count,
           (SELECT COUNT(*) FROM comments c WHERE c.video_id=v.id) AS comment_count,
           (SELECT COUNT(*) FROM video_shares vs WHERE vs.video_id=v.id) AS share_count
@@ -760,6 +768,8 @@ export default {
       const rows = await env.AMIZOK_DB.prepare(`
         SELECT v.id,v.caption,'/videos/' || v.id || '/media' AS media_url,v.media_type,v.duration_ms,v.created_at,
           u.id AS user_id,u.handle,u.display_name,
+          (SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
+            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1) AS sound_title,
           (SELECT COUNT(*) FROM likes l WHERE l.video_id=v.id) AS like_count,
           (SELECT COUNT(*) FROM comments c WHERE c.video_id=v.id) AS comment_count,
           (SELECT COUNT(*) FROM video_shares vs WHERE vs.video_id=v.id) AS share_count,
@@ -894,7 +904,9 @@ export default {
     if (method === "GET" && path === "/follow/requests") {
       if (!me) return reply({ error: "UNAUTHORIZED" }, 401);
       const rows = await env.AMIZOK_DB.prepare(
-        "SELECT u.id,u.handle,u.display_name,f.created_at FROM follows f JOIN users u ON u.id=f.follower_id WHERE f.followed_id=? AND f.status='pending' ORDER BY f.created_at DESC LIMIT 100"
+        "SELECT u.id,u.handle,u.display_name,
+          (SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
+            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1) AS sound_title,f.created_at FROM follows f JOIN users u ON u.id=f.follower_id WHERE f.followed_id=? AND f.status='pending' ORDER BY f.created_at DESC LIMIT 100"
       ).bind(me).all();
       return reply({ requests: rows.results ?? [] });
     }
@@ -1035,6 +1047,8 @@ export default {
       const rows = await env.AMIZOK_DB.prepare(`
         SELECT s.id,s.user_id,s.media_key,s.media_type,s.caption,s.created_at,s.expires_at,
           u.handle,u.display_name,
+          (SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
+            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1) AS sound_title,
           (SELECT COUNT(*) FROM story_views sv WHERE sv.story_id=s.id) AS view_count,
           EXISTS(SELECT 1 FROM story_views mine WHERE mine.story_id=s.id AND mine.viewer_id=?) AS viewed
         FROM stories s JOIN users u ON u.id=s.user_id
@@ -1121,7 +1135,9 @@ export default {
       if (action === "views" && method === "GET") {
         if (!me || me !== story.user_id) return reply({error:"FORBIDDEN"},403);
         const rows=await env.AMIZOK_DB.prepare(
-          "SELECT u.handle,u.display_name,sv.viewed_at FROM story_views sv JOIN users u ON u.id=sv.viewer_id WHERE sv.story_id=? ORDER BY sv.viewed_at DESC LIMIT 200"
+          "SELECT u.handle,u.display_name,
+          (SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
+            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1) AS sound_title,sv.viewed_at FROM story_views sv JOIN users u ON u.id=sv.viewer_id WHERE sv.story_id=? ORDER BY sv.viewed_at DESC LIMIT 200"
         ).bind(storyId).all();
         return reply({views:rows.results ?? []});
       }
@@ -1488,6 +1504,8 @@ export default {
       const rows = await env.AMIZOK_DB.prepare(`
         SELECT v.id,v.caption,'/videos/' || v.id || '/media' AS media_url,v.media_type,v.duration_ms,v.created_at,
           u.handle,u.display_name,
+          (SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
+            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1) AS sound_title,
           (SELECT COUNT(*) FROM likes x WHERE x.video_id=v.id) AS like_count,
           (SELECT COUNT(*) FROM comments x WHERE x.video_id=v.id) AS comment_count,
           (SELECT COUNT(*) FROM video_shares x WHERE x.video_id=v.id) AS share_count,
@@ -1534,7 +1552,9 @@ export default {
     if (method === "GET" && path === "/creator/visitors") {
       if (!me) return reply({ error:"UNAUTHORIZED" },401);
       const rows = await env.AMIZOK_DB.prepare(`
-        SELECT u.id,u.handle,u.display_name,MAX(pv.created_at) AS last_visit
+        SELECT u.id,u.handle,u.display_name,
+          (SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
+            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1) AS sound_title,MAX(pv.created_at) AS last_visit
         FROM profile_visits pv JOIN users u ON u.id=pv.visitor_id
         WHERE pv.profile_id=? AND pv.visitor_id<>?
           AND NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=u.id) OR (b.blocker_id=u.id AND b.blocked_id=?))
