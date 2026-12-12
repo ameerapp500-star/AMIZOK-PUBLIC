@@ -38,6 +38,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
 
+@OptIn(androidx.camera.video.ExperimentalVideo::class)
 @Composable
 internal fun CreatorCameraScreen(
     onClose: () -> Unit,
