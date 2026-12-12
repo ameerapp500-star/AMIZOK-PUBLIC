@@ -2083,45 +2083,61 @@ private fun ProfilePage(
         if (profileItems.isEmpty()) {
             Text(when(profileTab) { "private" -> "ما عندك فيديوهات خاصة حالياً."; "reposts" -> "ما أعدت نشر فيديوهات بعد."; "saved" -> "ما عندك فيديوهات محفوظة."; "liked" -> "ما عندك فيديوهات أعجبتك."; else -> "ما نشرت فيديوهات بعد." }, color = Color.LightGray, fontSize = 12.sp, modifier = Modifier.padding(vertical = 12.dp))
         } else {
-            profileItems.take(30).forEach { item ->
-                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(Color(0xFF171923), RoundedCornerShape(10.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(item.caption.ifBlank { "فيديو بدون وصف" }, color = Color.White, maxLines = 2, fontSize = 12.sp)
-                        Text("${item.creator} • ${item.likes} إعجاب", color = Color.LightGray, fontSize = 10.sp)
-                    }
-                    TextButton(enabled = offlineBusyId != item.id, onClick = {
-                        profileScope.launch {
-                            offlineBusyId = item.id
-                            offlineError = null
-                            runCatching {
-                                val source = item.videoUri ?: throw IllegalStateException("رابط الفيديو غير متوفر.")
-                                val safeId = item.id.replace(Regex("[^A-Za-z0-9_-]"), "_")
-                                val file = File(context.filesDir, "offline_${safeId}.mp4")
-                                withContext(Dispatchers.IO) {
-                                    val connection = URL(source).openConnection() as HttpURLConnection
-                                    try {
-                                        api.bearerToken()?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
-                                        connection.connectTimeout = 15000
-                                        connection.readTimeout = 120000
-                                        if (connection.responseCode !in 200..299) throw IllegalStateException("تعذر تنزيل الفيديو.")
-                                        connection.inputStream.use { input -> file.outputStream().use { output -> input.copyTo(output) } }
-                                    } finally { connection.disconnect() }
+            profileItems.take(30).chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEach { item ->
+                        Column(
+                            Modifier.weight(1f).padding(vertical = 6.dp)
+                                .background(Color(0xFF111F2A), RoundedCornerShape(15.dp))
+                                .border(1.dp, Color(0x332D9DCE), RoundedCornerShape(15.dp))
+                                .padding(10.dp)
+                        ) {
+                            Box(
+                                Modifier.fillMaxWidth().height(104.dp)
+                                    .background(Brush.linearGradient(listOf(Color(0xFF123A58), Color(0xFF123F35))), RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) { Text("▶", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold) }
+                            Text(item.caption.ifBlank { "فيديو بدون وصف" }, color = Color.White, maxLines = 2, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+                            Text("${item.likes} إعجاب • ${item.creator}", color = Color(0xFF9CB2C1), fontSize = 9.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                            TextButton(
+                                enabled = offlineBusyId != item.id,
+                                onClick = {
+                                    profileScope.launch {
+                                        offlineBusyId = item.id
+                                        offlineError = null
+                                        runCatching {
+                                            val source = item.videoUri ?: throw IllegalStateException("رابط الفيديو غير متوفر.")
+                                            val safeId = item.id.replace(Regex("[^A-Za-z0-9_-]"), "_")
+                                            val file = File(context.filesDir, "offline_${safeId}.mp4")
+                                            withContext(Dispatchers.IO) {
+                                                val connection = URL(source).openConnection() as HttpURLConnection
+                                                try {
+                                                    api.bearerToken()?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+                                                    connection.connectTimeout = 15000
+                                                    connection.readTimeout = 120000
+                                                    if (connection.responseCode !in 200..299) throw IllegalStateException("تعذر تنزيل الفيديو.")
+                                                    connection.inputStream.use { input -> file.outputStream().use { output -> input.copyTo(output) } }
+                                                } finally { connection.disconnect() }
+                                            }
+                                            val prefs = context.getSharedPreferences("amizok_offline_videos", Context.MODE_PRIVATE)
+                                            val stored = runCatching { JSONArray(prefs.getString("items", "[]")) }.getOrElse { JSONArray() }
+                                            val entry = JSONObject().put("id",item.id).put("file",file.name).put("caption",item.caption)
+                                                .put("creator",item.creator).put("handle",item.handle).put("likes",item.likes)
+                                                .put("comments",item.comments).put("shares",item.shares)
+                                            val next = JSONArray()
+                                            for (i in 0 until stored.length()) if (stored.optJSONObject(i)?.optString("id") != item.id) next.put(stored.getJSONObject(i))
+                                            next.put(entry)
+                                            prefs.edit().putString("items",next.toString()).apply()
+                                            offlineRows = offlineRows.filterNot { it.id == item.id } + item.copy(videoUri = Uri.fromFile(file).toString())
+                                            offlineError = "تم حفظ الفيديو دون إنترنت."
+                                        }.onFailure { offlineError = it.message ?: "تعذر حفظ الفيديو." }
+                                        offlineBusyId = null
+                                    }
                                 }
-                                val prefs = context.getSharedPreferences("amizok_offline_videos", Context.MODE_PRIVATE)
-                                val stored = runCatching { JSONArray(prefs.getString("items", "[]")) }.getOrElse { JSONArray() }
-                                val entry = JSONObject().put("id",item.id).put("file",file.name).put("caption",item.caption)
-                                    .put("creator",item.creator).put("handle",item.handle).put("likes",item.likes)
-                                    .put("comments",item.comments).put("shares",item.shares)
-                                val next = JSONArray()
-                                for (i in 0 until stored.length()) if (stored.optJSONObject(i)?.optString("id") != item.id) next.put(stored.getJSONObject(i))
-                                next.put(entry)
-                                prefs.edit().putString("items",next.toString()).apply()
-                                offlineRows = offlineRows.filterNot { it.id == item.id } + item.copy(videoUri = Uri.fromFile(file).toString())
-                                offlineError = "تم حفظ الفيديو دون إنترنت."
-                            }.onFailure { offlineError = it.message ?: "تعذر حفظ الفيديو." }
-                            offlineBusyId = null
+                            ) { Text(if (offlineBusyId == item.id) "جارٍ التنزيل" else "حفظ دون إنترنت", fontSize = 10.sp) }
                         }
-                    }) { Text(if (offlineBusyId == item.id) "..." else "تنزيل") }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
         }
