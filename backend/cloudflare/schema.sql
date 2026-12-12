@@ -117,6 +117,8 @@ CREATE TABLE IF NOT EXISTS sounds (
   source_url TEXT,
   source_page_url TEXT,
   source_artist TEXT,
+  genre TEXT,
+  mood TEXT,
   license_name TEXT,
   license_url TEXT,
   attribution_text TEXT,
