@@ -62,6 +62,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.MediaItem
 import androidx.media3.effect.ScaleAndRotateTransformation
+import androidx.media3.effect.RgbFilter
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.Effects
@@ -175,6 +176,7 @@ fun AmizokApp() {
     var muteOriginalAudio by remember { mutableStateOf(false) }
     var rotationDegrees by remember { mutableIntStateOf(0) }
     var videoZoom by remember { mutableFloatStateOf(1f) }
+    var videoFilter by remember { mutableStateOf("none") }
     var videoDurationMs by remember { mutableLongStateOf(0L) }
     var trimStartSeconds by remember { mutableFloatStateOf(0f) }
     var trimEndSeconds by remember { mutableFloatStateOf(0f) }
@@ -194,6 +196,7 @@ fun AmizokApp() {
                 muteOriginalAudio = prefs.getBoolean("mute_original_audio", false)
                 rotationDegrees = prefs.getInt("rotation_degrees", 0)
                 videoZoom = prefs.getFloat("video_zoom", 1f).coerceIn(1f, 2f)
+                videoFilter = prefs.getString("video_filter", "none") ?: "none"
                 hasSavedDraft = true
             }
         }
@@ -248,6 +251,7 @@ fun AmizokApp() {
                 muteOriginalAudio = false
                 rotationDegrees = 0
                 videoZoom = 1f
+                videoFilter = "none"
                 scope.launch {
                     videoDurationMs = withContext(Dispatchers.IO) { readVideoDurationMs(context, selectedUri) }
                     trimStartSeconds = 0f
@@ -266,6 +270,7 @@ fun AmizokApp() {
             muteOriginalAudio = false
             rotationDegrees = 0
             videoZoom = 1f
+            videoFilter = "none"
             scope.launch {
                 videoDurationMs = withContext(Dispatchers.IO) { readVideoDurationMs(context, outputUri) }
                 trimStartSeconds = 0f
@@ -523,6 +528,7 @@ fun AmizokApp() {
                                         muteOriginalAudio = prefs.getBoolean("mute_original_audio", false)
                                         rotationDegrees = prefs.getInt("rotation_degrees", 0)
                                         videoZoom = prefs.getFloat("video_zoom", 1f).coerceIn(1f, 2f)
+                                        videoFilter = prefs.getString("video_filter", "none") ?: "none"
                                     }.onFailure { notice = "تعذر استرجاع المسودة المحفوظة." }
                                 }
                             } else {
@@ -631,9 +637,20 @@ fun AmizokApp() {
                         }
                         Text("تكبير الصورة: ${"%.1f".format(videoZoom)}x", color = Color.White, fontSize = 12.sp)
                         Slider(value = videoZoom, onValueChange = { videoZoom = it.coerceIn(1f, 2f) }, valueRange = 1f..2f, enabled = !isTrimming && !isPublishing)
+                        Text("فلاتر الألوان", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            listOf("none" to "أصلي", "grayscale" to "أبيض وأسود", "inverted" to "ألوان معكوسة").forEach { (key,label) ->
+                                FilterChip(
+                                    selected=videoFilter==key,
+                                    onClick={videoFilter=key},
+                                    enabled=!isTrimming && !isPublishing,
+                                    label={Text(label)}
+                                )
+                            }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(
-                                enabled = !isTrimming && (muteOriginalAudio || rotationDegrees != 0 || videoZoom > 1.001f || trimStartSeconds > 0f || trimEndSeconds < videoDurationMs / 1000f - 0.5f),
+                                enabled = !isTrimming && (muteOriginalAudio || rotationDegrees != 0 || videoZoom > 1.001f || videoFilter != "none" || trimStartSeconds > 0f || trimEndSeconds < videoDurationMs / 1000f - 0.5f),
                                 onClick = {
                                     isTrimming = true
                                     val startMs = (trimStartSeconds * 1000f).toLong()
@@ -660,6 +677,7 @@ fun AmizokApp() {
                                                         muteOriginalAudio = false
                                                         rotationDegrees = 0
                                                         videoZoom = 1f
+                                                        videoFilter = "none"
                                                         isTrimming = false
                                                         notice = "تم تطبيق التعديلات وحفظ النسخة المعدّلة."
                                                     }
@@ -675,12 +693,18 @@ fun AmizokApp() {
                                              .start(
                                                 EditedMediaItem.Builder(clipped)
                                                     .setRemoveAudio(muteOriginalAudio)
-                                                    .setEffects(Effects(emptyList(), if (rotationDegrees == 0 && videoZoom <= 1.001f) emptyList() else listOf(
-                                                        ScaleAndRotateTransformation.Builder()
-                                                            .setRotationDegrees(rotationDegrees.toFloat())
-                                                            .setScale(videoZoom, videoZoom)
-                                                            .build()
-                                                    )))
+                                                    .setEffects(Effects(emptyList(), buildList<androidx.media3.common.Effect> {
+                                                        if (videoFilter == "grayscale") add(RgbFilter.createGrayscaleFilter())
+                                                        if (videoFilter == "inverted") add(RgbFilter.createInvertedFilter())
+                                                        if (rotationDegrees != 0 || videoZoom > 1.001f) {
+                                                            add(
+                                                                ScaleAndRotateTransformation.Builder()
+                                                                    .setRotationDegrees(rotationDegrees.toFloat())
+                                                                    .setScale(videoZoom, videoZoom)
+                                                                    .build()
+                                                            )
+                                                        }
+                                                    }))
                                                     .build(),
                                                 output.absolutePath
                                             )
@@ -698,6 +722,7 @@ fun AmizokApp() {
                                     muteOriginalAudio = false
                                     rotationDegrees = 0
                                     videoZoom = 1f
+                                    videoFilter = "none"
                                 }
                             ) { Text("إعادة ضبط") }
                         }
@@ -757,6 +782,7 @@ fun AmizokApp() {
                                     .putBoolean("mute_original_audio", muteOriginalAudio)
                             .putInt("rotation_degrees", rotationDegrees)
                             .putFloat("video_zoom", videoZoom)
+                            .putString("video_filter", videoFilter)
                                     .apply()
                                 hasSavedDraft = true
                                 notice = (error.message ?: "تعذر نشر الفيديو.") + " تم الاحتفاظ بالمسودة حتى لا تفقد الفيديو."
@@ -777,6 +803,7 @@ fun AmizokApp() {
                             .putBoolean("mute_original_audio", muteOriginalAudio)
                             .putInt("rotation_degrees", rotationDegrees)
                             .putFloat("video_zoom", videoZoom)
+                            .putString("video_filter", videoFilter)
                             .apply()
                         hasSavedDraft = true
                         pendingVideoUri = null
