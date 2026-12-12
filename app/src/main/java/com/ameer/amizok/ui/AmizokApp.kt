@@ -1487,7 +1487,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                     HorizontalDivider(color=Color.DarkGray)
                 }
             }
-            items(displayVideos.chunked(2), key = { row -> row.firstOrNull()?.id ?: "empty" }) { row ->
+            items(displayVideos.chunked(3), key = { row -> row.firstOrNull()?.id ?: "empty" }) { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { video ->
                         Column(
@@ -2120,7 +2120,7 @@ private fun ProfilePage(
         if (profileItems.isEmpty()) {
             Text(when(profileTab) { "private" -> "ما عندك فيديوهات خاصة حالياً."; "reposts" -> "ما أعدت نشر فيديوهات بعد."; "saved" -> "ما عندك فيديوهات محفوظة."; "liked" -> "ما عندك فيديوهات أعجبتك."; else -> "ما نشرت فيديوهات بعد." }, color = Color.LightGray, fontSize = 12.sp, modifier = Modifier.padding(vertical = 12.dp))
         } else {
-            profileItems.take(30).chunked(2).forEach { row ->
+            profileItems.take(30).chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { item ->
                         Column(
