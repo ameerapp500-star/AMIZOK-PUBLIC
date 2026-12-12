@@ -116,6 +116,7 @@ CREATE TABLE IF NOT EXISTS sounds (
   size_bytes INTEGER NOT NULL DEFAULT 0 CHECK (size_bytes >= 0),
   source_url TEXT,
   source_page_url TEXT,
+  source_artist TEXT,
   license_name TEXT,
   license_url TEXT,
   attribution_text TEXT,
