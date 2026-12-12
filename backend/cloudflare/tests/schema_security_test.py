@@ -16,6 +16,7 @@ db.executescript(Path("migrations/0010_advertising.sql").read_text())
 db.executescript(Path("migrations/0011_platform_finances.sql").read_text())
 db.executescript(Path("migrations/0012_image_posts.sql").read_text())
 db.executescript(Path("migrations/0013_group_conversations.sql").read_text())
+db.executescript(Path("migrations/0014_video_remixes.sql").read_text())
 
 users = [
     ("owner_public", "public_owner", 0),
@@ -84,6 +85,18 @@ db.executemany(
 db.execute("INSERT INTO videos (id,user_id,caption,media_key,media_type,visibility,status) VALUES ('v_image','owner_public','صورة اختبار','posts/photo.jpg','image','public','hidden')")
 assert db.execute("SELECT media_type FROM videos WHERE id='v_public'").fetchone() == ("video",)
 assert db.execute("SELECT media_type FROM videos WHERE id='v_image'").fetchone() == ("image",)
+db.execute("""INSERT INTO videos
+(id,user_id,caption,media_key,media_type,duration_ms,visibility,status,size_bytes,remix_of_video_id,remix_type)
+VALUES ('v_duet','viewer','Duet test','duet.mp4','video',10000,'public','published',100,'v_public','duet')""")
+assert db.execute("SELECT remix_of_video_id,remix_type FROM videos WHERE id='v_duet'").fetchone() == ("v_public","duet")
+try:
+    db.execute("""INSERT INTO videos
+    (id,user_id,media_key,media_type,remix_of_video_id,remix_type)
+    VALUES ('v_bad_remix','viewer','bad.mp4','video','v_public','unknown')""")
+    raise AssertionError("Remix type must be duet or stitch.")
+except sqlite3.IntegrityError:
+    pass
+print("PASS: duet/stitch source attribution and remix type constraints.")
 try:
     db.execute("INSERT INTO videos (id,user_id,media_key,media_type) VALUES ('v_bad_type','owner_public','bad.bin','audio')")
     raise AssertionError("Unsupported post media types must be rejected.")
