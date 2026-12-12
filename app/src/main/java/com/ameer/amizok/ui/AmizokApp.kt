@@ -1984,6 +1984,10 @@ private fun ProfilePage(
     var offlineBusyId by remember { mutableStateOf<String?>(null) }
     var offlineError by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+    val settingsPreferences = remember { context.getSharedPreferences("amizok_ui_settings", Context.MODE_PRIVATE) }
+    var notificationsEnabled by remember { mutableStateOf(settingsPreferences.getBoolean("notifications_enabled", true)) }
+    var autoplayEnabled by remember { mutableStateOf(settingsPreferences.getBoolean("autoplay_enabled", true)) }
+    var dataSaverEnabled by remember { mutableStateOf(settingsPreferences.getBoolean("data_saver_enabled", false)) }
     val currentHandle = account?.optString("handle").orEmpty()
     var avatarPath by remember(account?.optString("id")) { mutableStateOf(account?.optString("avatar_url").orEmpty().takeUnless { it == "null" } ?: "") }
     val qrBitmap = remember(currentHandle) { makeProfileQr("AMIZOK:@$currentHandle") }
@@ -2701,6 +2705,43 @@ private fun ProfilePage(
                                     }
                                     TextButton(onClick = { showProfileSettings = false; onSignOut() }) {
                                         Text("تسجيل الخروج", color = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            }
+                            Text("تفضيلات التطبيق", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Surface(color = Color(0xFF191919), shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x333F3F3F))) {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 15.dp)) {
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("الإشعارات", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            Text("إظهار تنبيهات التفاعل داخل التطبيق", color = Color(0xFF9A9A9A), fontSize = 10.sp)
+                                        }
+                                        Switch(checked = notificationsEnabled, onCheckedChange = {
+                                            notificationsEnabled = it
+                                            settingsPreferences.edit().putBoolean("notifications_enabled", it).apply()
+                                        })
+                                    }
+                                    HorizontalDivider(color = Color(0x334B4B4B))
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("التشغيل التلقائي للفيديو", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            Text("تشغيل الفيديو عند ظهوره في الخلاصة", color = Color(0xFF9A9A9A), fontSize = 10.sp)
+                                        }
+                                        Switch(checked = autoplayEnabled, onCheckedChange = {
+                                            autoplayEnabled = it
+                                            settingsPreferences.edit().putBoolean("autoplay_enabled", it).apply()
+                                        })
+                                    }
+                                    HorizontalDivider(color = Color(0x334B4B4B))
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("توفير البيانات", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            Text("تفضيل استهلاك أقل للبيانات أثناء التصفح", color = Color(0xFF9A9A9A), fontSize = 10.sp)
+                                        }
+                                        Switch(checked = dataSaverEnabled, onCheckedChange = {
+                                            dataSaverEnabled = it
+                                            settingsPreferences.edit().putBoolean("data_saver_enabled", it).apply()
+                                        })
                                     }
                                 }
                             }
