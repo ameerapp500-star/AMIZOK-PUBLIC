@@ -186,13 +186,14 @@ print("PASS: AMIZOK sound catalog hides unverified uploads and validates rights 
 
 # Seeded third-party tracks carry explicit commercial-use attribution metadata.
 licensed_tracks = db.execute(
-    "SELECT license_name,license_url,source_url,attribution_text FROM sounds WHERE id LIKE 'audionautix-%'"
+    "SELECT source_artist,license_name,license_url,source_url,attribution_text FROM sounds WHERE id LIKE 'audionautix-%'"
 ).fetchall()
 assert len(licensed_tracks) == 4
-assert all(row[0] == "CC BY 3.0" for row in licensed_tracks)
-assert all(row[1] == "https://creativecommons.org/licenses/by/3.0/" for row in licensed_tracks)
-assert all(row[2].startswith("https://upload.wikimedia.org/") for row in licensed_tracks)
-assert all("Audionautix.com" in row[3] and "commons.wikimedia.org" in row[3] for row in licensed_tracks)
+assert all(row[0] == "Jason Shaw / Audionautix.com" for row in licensed_tracks)
+assert all(row[1] == "CC BY 3.0" for row in licensed_tracks)
+assert all(row[2] == "https://creativecommons.org/licenses/by/3.0/" for row in licensed_tracks)
+assert all(row[3].startswith("https://upload.wikimedia.org/") for row in licensed_tracks)
+assert all("Audionautix.com" in row[4] and "commons.wikimedia.org" in row[4] for row in licensed_tracks)
 print("PASS: seeded instrumental tracks include CC BY 3.0 license, source, and attribution metadata.")
 
 # Google identities are provider-scoped, unique, and cascade with their AMIZOK account.
