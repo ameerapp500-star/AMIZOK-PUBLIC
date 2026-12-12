@@ -890,6 +890,20 @@ fun AmizokApp() {
 }
 
 @Composable
+private fun AmizokBrandMark(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(Brush.linearGradient(listOf(Color(0xFFFF477E), Color(0xFF8B5CF6), Color(0xFF35DDE5)))),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("A", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
+        Text("▶", color = Color(0xFFBDFBFA), fontSize = 7.sp,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 5.dp, bottom = 5.dp))
+    }
+}
+
+@Composable
 private fun VideoFeed(
     videos: List<VideoItem>, sponsoredAds: JSONArray, api: AmizokApiClient,
     adProvince: String, onAdProvinceChange: (String) -> Unit,
@@ -954,7 +968,7 @@ private fun VideoFeed(
                 Spacer(Modifier.width(18.dp))
                 Text("رجوع",color=Color.LightGray,modifier=Modifier.clickable { onExitSaved() })
             } else {
-                Text("أميزوك", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) { AmizokBrandMark(Modifier.size(29.dp)); Text("أميزوك", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black) }
                 Spacer(Modifier.width(24.dp))
                 Text("لك", color = if (!followingOnly) Color.White else Color.LightGray,
                     fontWeight = if (!followingOnly) FontWeight.Bold else FontWeight.Normal,
