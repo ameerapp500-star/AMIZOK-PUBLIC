@@ -201,6 +201,16 @@ class AmizokApiClient(context: Context) {
     suspend fun startConversation(handle: String): JSONObject =
         execute("/conversations", "POST", jsonBody(JSONObject().put("handle", handle)))
 
+    suspend fun createGroupConversation(title: String, handles: List<String>): JSONObject {
+        val cleanHandles = handles.map { it.trim().removePrefix("@") }.filter { it.isNotBlank() }.distinct()
+        if (title.trim().length < 2) throw IOException("اكتب اسماً للمجموعة لا يقل عن حرفين.")
+        if (cleanHandles.size < 2) throw IOException("أضف اسمَي مستخدم على الأقل للمجموعة.")
+        if (cleanHandles.size > 29) throw IOException("الحد الأعلى للمجموعة 30 عضواً معك.")
+        return execute("/conversations", "POST", jsonBody(JSONObject()
+            .put("title", title.trim().take(60))
+            .put("handles", JSONArray(cleanHandles))))
+    }
+
     suspend fun messages(conversationId: String): JSONArray =
         execute("/conversations/${enc(conversationId)}/messages").optJSONArray("messages") ?: JSONArray()
 
