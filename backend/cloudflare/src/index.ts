@@ -630,6 +630,7 @@ export default {
         return reply({ error:"RATE_LIMITED", message:"محاولات تسجيل الدخول كثيرة. انتظر قليلاً ثم حاول مجدداً." },429);
       }
       if (!identity || !password) return reply({ error: "INPUT_REQUIRED" }, 400);
+      if (identity.length > 254 || password.length > 128) return reply({ error:"INPUT_INVALID" },400);
       const user = await env.AMIZOK_DB.prepare("SELECT id,handle,display_name,email,password_hash,is_suspended FROM users WHERE lower(handle)=? OR lower(email)=? LIMIT 1")
         .bind(identity.replace(/^@/, ""), identity).first<any>();
       if (!user?.password_hash || !(await checkPassword(password, user.password_hash))) return reply({ error: "LOGIN_FAILED" }, 401);
