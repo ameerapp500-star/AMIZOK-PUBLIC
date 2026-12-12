@@ -1737,6 +1737,14 @@ private fun InboxPage(
             runCatching { refreshInbox() }.onFailure { error = it.message ?: "تعذر تحميل الوارد." }
         }
     }
+    LaunchedEffect(api.isConfigured, api.isSignedIn) {
+        if (api.isConfigured && api.isSignedIn) {
+            while (true) {
+                delay(30_000)
+                runCatching { refreshInbox() }.onFailure { error = it.message ?: "تعذر تحديث الإشعارات." }
+            }
+        }
+    }
 
     Column(modifier.fillMaxSize().background(Color(0xFF08090D)).padding(18.dp)) {
         val unreadCount = notifications.count { it.optInt("is_read") != 1 }
@@ -1927,6 +1935,10 @@ private fun ConversationDialog(
     }
     LaunchedEffect(conversationId) {
         runCatching { refreshMessages() }.onFailure { error = it.message ?: "تعذر تحميل الرسائل." }
+        while (true) {
+            delay(10_000)
+            runCatching { refreshMessages() }.onFailure { error = it.message ?: "تعذر تحديث الرسائل." }
+        }
     }
 
     Dialog(onDismissRequest=onDismiss) {
