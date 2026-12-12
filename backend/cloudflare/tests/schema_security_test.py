@@ -166,7 +166,7 @@ db.execute("""INSERT INTO sounds
 VALUES ('sound_ok','Original loop','owner_public','sounds/owner_public/sound_ok.mp3',1,'audio/mpeg',2048)""")
 db.execute("""INSERT INTO sounds (id,title,creator_id,media_key)
 VALUES ('sound_unverified','Unverified upload','owner_public','sounds/owner_public/unverified.mp3')""")
-assert db.execute("SELECT COUNT(*) FROM sounds WHERE rights_confirmed=1").fetchone()[0] == 1
+assert db.execute("SELECT COUNT(*) FROM sounds WHERE rights_confirmed=1").fetchone()[0] == 10
 assert db.execute("SELECT COUNT(*) FROM sounds WHERE rights_confirmed=0").fetchone()[0] == 1
 try:
     db.execute("""INSERT INTO sounds
