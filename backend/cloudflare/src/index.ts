@@ -1328,7 +1328,7 @@ export default {
       return reply({ ok:true,id:soundId,title,mediaUrl:"/sounds/"+soundId+"/media" },201);
     }
 
-    const soundMediaMatch = path.match(/^\\/sounds\\/([^/]+)\\/media$/);
+    const soundMediaMatch = path.match(/^\/sounds\/([^/]+)\/media$/);
     if (soundMediaMatch && method === "GET") {
       const soundId = decodeURIComponent(soundMediaMatch[1]);
       const sound = await env.AMIZOK_DB.prepare(
