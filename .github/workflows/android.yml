@@ -103,6 +103,20 @@ jobs:
           echo "APK SHA256:      $APK_FP"
           test -n "$KEY_FP" && test -n "$APK_FP"
           test "$KEY_FP" = "$APK_FP"
+      - name: Verify package ID and upgrade version
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -n "$AAPT"
+          EXPECTED_VERSION_CODE=$((280 + GITHUB_RUN_NUMBER))
+          if (( EXPECTED_VERSION_CODE <= 290 )); then
+            echo "::error::The final APK version must be greater than the previously verified version code 290."
+            exit 1
+          fi
+          BADGING="$("$AAPT" dump badging "$APK")"
+          echo "$BADGING" | grep -F "package: name='com.ameer.amizok' versionCode='$EXPECTED_VERSION_CODE' versionName='0.1.$EXPECTED_VERSION_CODE'"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
