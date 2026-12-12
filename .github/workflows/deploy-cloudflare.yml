@@ -127,6 +127,14 @@ jobs:
         run: |
           npx wrangler deploy
           echo "worker_url=https://amizok-api.$WORKERS_SUBDOMAIN.workers.dev" >> "$GITHUB_OUTPUT"
+      - name: Smoke-test deployed API health and media storage
+        env:
+          WORKER_URL: ${{ steps.deploy.outputs.worker_url }}
+        run: |
+          set -euo pipefail
+          HEALTH="$(curl --connect-timeout 10 --max-time 20 -fsS "$WORKER_URL/health")"
+          printf '%s' "$HEALTH" | jq -e '.ok == true and .database == "connected" and .media == "configured"' >/dev/null
+          echo "AMIZOK API health, D1, and media storage are configured."
       - name: Smoke-test Google nonce endpoint
         env:
           WORKER_URL: ${{ steps.deploy.outputs.worker_url }}
