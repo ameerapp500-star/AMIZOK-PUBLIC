@@ -4,14 +4,19 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M54,12 L94,91 L73,91 L54,51 L35,91 L14,91 Z M54,43 L67,70 L41,70 Z" />
-    <path
-        android:fillColor="#FFFF477E"
-        android:pathData="M51,49 L69,60 L51,71 Z" />
-    <path
-        android:fillColor="#FF54E6F2"
-        android:pathData="M51,49 L60,54.5 L51,60 Z" />
+    <!-- Faceted AMIZOK ribbon mark, adapted from the owner's selected logo. -->
+    <path android:fillColor="#13C8F4" android:pathData="M42,18 L66,18 L65,40 L50,31 Z" />
+    <path android:fillColor="#087BEB" android:pathData="M42,18 L50,31 L34,68 L23,56 Z" />
+    <path android:fillColor="#1649D8" android:pathData="M50,31 L56,42 L43,79 L34,68 Z" />
+    <path android:fillColor="#0B2D9B" android:pathData="M50,31 L65,40 L64,59 L56,42 Z" />
+    <path android:fillColor="#7045F4" android:pathData="M34,48 L42,43 L34,68 L23,56 Z" />
+    <path android:fillColor="#9C48E9" android:pathData="M34,48 L42,43 L39,56 L34,68 Z" />
+    <path android:fillColor="#A9E91D" android:pathData="M66,18 L84,48 L70,56 L65,40 Z" />
+    <path android:fillColor="#51E22D" android:pathData="M70,56 L84,48 L84,77 L70,69 Z" />
+    <path android:fillColor="#22C94B" android:pathData="M70,56 L84,77 L70,81 L60,68 Z" />
+    <path android:fillColor="#F6E51B" android:pathData="M42,54 L84,48 L70,63 L37,63 Z" />
+    <path android:fillColor="#C8ED1B" android:pathData="M42,54 L70,63 L60,68 L37,63 Z" />
+    <path android:fillColor="#0874E8" android:pathData="M34,68 L43,79 L60,68 L47,64 Z" />
+    <path android:fillColor="#1450D8" android:pathData="M43,79 L60,68 L70,69 L57,84 Z" />
+    <path android:fillColor="#35D94C" android:pathData="M70,63 L84,48 L84,77 L70,81 Z" />
 </vector>
