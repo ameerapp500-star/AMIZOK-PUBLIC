@@ -1271,7 +1271,17 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
             .sortedByDescending { it.value }.take(12).map { it.key }
     }
     Column(modifier.fillMaxSize().background(Color(0xFF08090D)).padding(16.dp)) {
-        Text("الأصدقاء", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
+            AmizokBrandMark(Modifier.size(42.dp))
+            Column {
+                Text("اكتشف أميزوك", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                Text("محتوى وأشخاص وأفكار جديدة كل يوم", color = Color(0xFF9CB2C1), fontSize = 11.sp)
+            }
+        }
         if (api.isConfigured && api.isSignedIn) {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -1897,7 +1907,14 @@ private fun ProfilePage(
                     Text(if (api.isSignedIn) "عرض الزوار" else "سجّل الدخول", color = Color(0xFF35D6A2), fontSize = 9.sp)
                 }
                 Spacer(Modifier.height(5.dp))
-                Box(Modifier.size(78.dp).background(Color(0xFF168CFF), CircleShape), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.size(82.dp)
+                        .background(Brush.sweepGradient(listOf(Color(0xFF168CFF), Color(0xFF35D6A2), Color(0xFF42E879), Color(0xFF168CFF))), CircleShape)
+                        .padding(3.dp)
+                        .background(Color(0xFF08090D), CircleShape)
+                        .padding(2.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                     if (avatarBitmap != null) {
                         Image(avatarBitmap!!.asImageBitmap(), contentDescription = "صورة الحساب", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
                     } else {
@@ -2600,9 +2617,18 @@ private fun ProfilePage(
 
 @Composable
 private fun ProfileCount(number: String, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(number, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        Text(label, color = Color.LightGray, fontSize = 12.sp)
+    Surface(
+        color = Color(0xFF111F2A),
+        shape = RoundedCornerShape(12.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x332D9DCE))
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(number, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text(label, color = Color(0xFF9CB2C1), fontSize = 11.sp)
+        }
     }
 }
 
@@ -2637,7 +2663,7 @@ private fun AuthDialog(
                     .fillMaxSize()
                     .background(
                         Brush.linearGradient(
-                            listOf(Color(0xFF25102F), Color(0xFF111522), Color(0xFF090A10))
+                            listOf(Color(0xFF09263A), Color(0xFF111820), Color(0xFF090A10))
                         )
                     )
             ) {
