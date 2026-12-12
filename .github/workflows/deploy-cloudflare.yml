@@ -2,6 +2,11 @@ name: AMIZOK Cloudflare Deploy
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ final-release-bundle ]
+    paths:
+      - 'backend/cloudflare/**'
+      - '.github/workflows/deploy-cloudflare.yml'
 
 permissions:
   contents: read
