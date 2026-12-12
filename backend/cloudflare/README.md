@@ -38,8 +38,8 @@ Open **Actions → AMIZOK Cloudflare Deploy → Run workflow**. The workflow:
 3. Configures the existing `workers.dev` subdomain (or creates one if necessary).
 4. Applies the D1 migration.
 5. Sets the Worker session, Supabase Storage, and admin allowlist values as encrypted secrets.
-6. Deploys the Worker and applies all versioned D1 migrations, including advertising, finance, group conversations, video-remix attribution, creator sounds, and authentication rate limits.
-7. Smoke-tests `/health`, the creator sound catalog, and the Google nonce endpoint. Only after those checks pass does it pass the deployed Worker URL directly as the Android workflow input and trigger an APK build from the same branch that was deployed; the URL is embedded at build time, not committed to the repository.
+7. Deploys the Worker and applies all versioned D1 migrations, including advertising, finance, group conversations, video-remix attribution, creator sounds, and authentication rate limits.
+8. Smoke-tests `/health`, the creator sound catalog, and the Google nonce endpoint. Only after those checks pass does it pass the deployed Worker URL directly as the Android workflow input and trigger an APK build from the same branch that was deployed; the URL is embedded at build time, not committed to the repository.
 
 The workflow no longer provisions or binds Cloudflare R2. Do not enable paid Cloudflare products or add a payment method. If Cloudflare requests billing or a paid upgrade, stop.
 
