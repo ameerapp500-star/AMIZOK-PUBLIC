@@ -97,7 +97,7 @@ fun MusicLibraryDialog(
                     if (loading) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                 }
                 Text(
-                    "المكتبة الحالية تضم مقاطع موسيقية CC BY 3.0 وأصواتاً أصلية من المنشئين. الأغاني التجارية المعروفة تحتاج ترخيصاً منفصلاً.",
+                    "المكتبة الحالية تضم مقاطع موسيقية CC BY 3.0 وأصواتاً أصلية من المنشئين. يضيف التطبيق النسب إلى وصف الفيديو؛ احتفظ به عند المشاركة خارج AMIZOK. الأغاني التجارية المعروفة تحتاج ترخيصاً منفصلاً.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
