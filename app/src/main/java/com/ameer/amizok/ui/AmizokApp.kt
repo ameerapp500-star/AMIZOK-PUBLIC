@@ -1223,6 +1223,9 @@ private fun VideoCard(
     onFollow: () -> Unit, onShare: () -> Unit, onMore: () -> Unit
 ) {
     val context = LocalContext.current
+    val autoplayEnabled = remember {
+        context.getSharedPreferences("amizok_ui_settings", Context.MODE_PRIVATE).getBoolean("autoplay_enabled", true)
+    }
     var clearMode by remember(video.id) { mutableStateOf(false) }
     var playbackSpeed by remember(video.id) { mutableFloatStateOf(1f) }
     Box(
@@ -1252,7 +1255,7 @@ private fun VideoCard(
                 ExoPlayer.Builder(context).setMediaSourceFactory(mediaSourceFactory).build().apply {
                     setMediaItem(MediaItem.fromUri(video.videoUri))
                     repeatMode = ExoPlayer.REPEAT_MODE_ONE
-                    playWhenReady = true
+                    playWhenReady = autoplayEnabled
                     prepare()
                 }
             }
@@ -1269,7 +1272,9 @@ private fun VideoCard(
             DisposableEffect(player) { onDispose { player.release() } }
             AndroidView(
                 factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = false } },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize().clickable {
+                    if (player.isPlaying) player.pause() else player.play()
+                }
             )
         } else {
             Column(
