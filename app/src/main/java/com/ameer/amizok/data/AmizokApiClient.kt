@@ -16,6 +16,7 @@ import okio.BufferedSink
 import okio.source
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
@@ -410,7 +411,9 @@ class AmizokApiClient(context: Context) {
         uri: Uri,
         caption: String,
         visibility: String = "public",
-        durationMs: Long = 0
+        durationMs: Long = 0,
+        remixSourceId: String? = null,
+        remixType: String? = null
     ): JSONObject = withContext(Dispatchers.IO) {
         ensureConfigured()
         val descriptor = appContext.contentResolver.openAssetFileDescriptor(uri, "r")
@@ -423,7 +426,15 @@ class AmizokApiClient(context: Context) {
         if (mime !in setOf("video/mp4", "video/webm", "video/quicktime")) {
             throw IOException("صيغة الفيديو غير مدعومة")
         }
-        val query = "?caption=${enc(caption)}&visibility=${enc(visibility)}&duration_ms=$durationMs"
+        if ((remixSourceId.isNullOrBlank()) != (remixType.isNullOrBlank())) {
+            throw IOException("بيانات إعادة المزج غير مكتملة.")
+        }
+        if (!remixType.isNullOrBlank() && remixType !in setOf("duet", "stitch")) {
+            throw IOException("نوع إعادة المزج غير مدعوم.")
+        }
+        val remixQuery = if (!remixSourceId.isNullOrBlank() && !remixType.isNullOrBlank())
+            "&remix_of=${enc(remixSourceId)}&remix_type=${enc(remixType)}" else ""
+        val query = "?caption=${enc(caption)}&visibility=${enc(visibility)}&duration_ms=$durationMs$remixQuery"
         val body = object : RequestBody() {
             override fun contentType() = mime.toMediaType()
             override fun contentLength() = length
@@ -434,6 +445,23 @@ class AmizokApiClient(context: Context) {
             }
         }
         execute("/videos/upload$query", "POST", body)
+    }
+
+    suspend fun downloadVideoForRemix(videoId: String): File = withContext(Dispatchers.IO) {
+        ensureConfigured()
+        val builder = Request.Builder()
+            .url(baseUrl + "/videos/${enc(videoId)}/media")
+            .header("Accept", "video/*")
+            .get()
+        preferences.getString("token", null)?.let { builder.header("Authorization", "Bearer $it") }
+        val target = File(appContext.cacheDir, "amizok_remix_source_${System.currentTimeMillis()}.mp4")
+        client.newCall(builder.build()).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("تعذر تنزيل الفيديو الأصلي لإعادة المزج.")
+            val input = response.body?.byteStream() ?: throw IOException("ملف الفيديو الأصلي فارغ.")
+            input.use { stream -> target.outputStream().use { output -> stream.copyTo(output) } }
+        }
+        if (!target.exists() || target.length() <= 0L) throw IOException("تعذر تجهيز الفيديو الأصلي.")
+        target
     }
 
     private fun parseVideos(array: JSONArray): List<VideoItem> =
