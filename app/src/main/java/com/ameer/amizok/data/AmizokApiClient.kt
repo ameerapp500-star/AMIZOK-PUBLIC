@@ -25,6 +25,8 @@ import java.util.concurrent.TimeUnit
  * Network layer for the AMIZOK Cloudflare Worker.
  * The base URL stays empty until the Worker is deployed; demo mode keeps working meanwhile.
  */
+data class AmizokSound(val id: String, val title: String, val creator: String)
+
 class AmizokApiClient(context: Context) {
     private val appContext = context.applicationContext
     private val baseUrl = BuildConfig.AMIZOK_API_BASE_URL.trim().trimEnd('/')
@@ -407,13 +409,68 @@ class AmizokApiClient(context: Context) {
         }.getOrNull()
     }
 
+    fun soundMediaUrl(soundId: String): String = baseUrl + "/sounds/" + enc(soundId) + "/media"
+
+    suspend fun searchSounds(query: String = ""): List<AmizokSound> {
+        val response = execute("/sounds?q=" + enc(query.take(80)))
+        val array = response.optJSONArray("sounds") ?: JSONArray()
+        return (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            AmizokSound(
+                id = item.optString("id"),
+                title = item.optString("title"),
+                creator = item.optString("creator", "AMIZOK")
+            ).takeIf { it.id.isNotBlank() && it.title.isNotBlank() }
+        }
+    }
+
+    suspend fun uploadSound(uri: Uri, title: String): JSONObject = withContext(Dispatchers.IO) {
+        ensureConfigured()
+        if (title.isBlank() || title.length > 80) throw IOException("اكتب اسم الصوت بحد أقصى 80 حرفاً.")
+        val descriptor = appContext.contentResolver.openAssetFileDescriptor(uri, "r")
+            ?: throw IOException("تعذر فتح الملف الصوتي.")
+        val length = descriptor.use { it.length }
+        if (length <= 0L || length > 15L * 1024L * 1024L) {
+            throw IOException("حجم الصوت يجب ألا يتجاوز 15 ميغابايت.")
+        }
+        val mime = (appContext.contentResolver.getType(uri) ?: "").lowercase()
+        if (mime !in setOf("audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg", "audio/wav", "audio/x-wav")) {
+            throw IOException("صيغة الصوت غير مدعومة. استخدم MP3 أو M4A أو AAC أو OGG أو WAV.")
+        }
+        val body = object : RequestBody() {
+            override fun contentType() = mime.toMediaType()
+            override fun contentLength() = length
+            override fun writeTo(sink: BufferedSink) {
+                val input = appContext.contentResolver.openInputStream(uri)
+                    ?: throw IOException("تعذر قراءة الملف الصوتي.")
+                input.use { sink.writeAll(it.source()) }
+            }
+        }
+        execute("/sounds/upload?title=" + enc(title.trim()) + "&rights_confirmed=true", "POST", body)
+    }
+
+    suspend fun downloadSound(soundId: String): File = withContext(Dispatchers.IO) {
+        ensureConfigured()
+        val builder = Request.Builder().url(soundMediaUrl(soundId)).get()
+        preferences.getString("token", null)?.let { builder.header("Authorization", "Bearer $it") }
+        val target = File(appContext.cacheDir, "amizok_sound_${enc(soundId)}.audio")
+        client.newCall(builder.build()).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("تعذر تنزيل الصوت من مكتبة AMIZOK.")
+            val input = response.body?.byteStream() ?: throw IOException("ملف الصوت فارغ.")
+            input.use { stream -> target.outputStream().use { output -> stream.copyTo(output) } }
+        }
+        if (!target.exists() || target.length() <= 0L) throw IOException("تعذر تجهيز الصوت.")
+        target
+    }
+
     suspend fun uploadVideo(
         uri: Uri,
         caption: String,
         visibility: String = "public",
         durationMs: Long = 0,
         remixSourceId: String? = null,
-        remixType: String? = null
+        remixType: String? = null,
+        soundId: String? = null
     ): JSONObject = withContext(Dispatchers.IO) {
         ensureConfigured()
         val descriptor = appContext.contentResolver.openAssetFileDescriptor(uri, "r")
@@ -434,7 +491,8 @@ class AmizokApiClient(context: Context) {
         }
         val remixQuery = if (!remixSourceId.isNullOrBlank() && !remixType.isNullOrBlank())
             "&remix_of=${enc(remixSourceId)}&remix_type=${enc(remixType)}" else ""
-        val query = "?caption=${enc(caption)}&visibility=${enc(visibility)}&duration_ms=$durationMs$remixQuery"
+        val soundQuery = if (!soundId.isNullOrBlank()) "&sound_id=${enc(soundId)}" else ""
+        val query = "?caption=${enc(caption)}&visibility=${enc(visibility)}&duration_ms=$durationMs$remixQuery$soundQuery"
         val body = object : RequestBody() {
             override fun contentType() = mime.toMediaType()
             override fun contentLength() = length
