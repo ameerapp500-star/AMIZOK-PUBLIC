@@ -194,7 +194,7 @@ assert all(row[1] and row[2] for row in licensed_tracks)
 assert all(row[3] == "CC BY 3.0" for row in licensed_tracks)
 assert all(row[4] == "https://creativecommons.org/licenses/by/3.0/" for row in licensed_tracks)
 assert all(row[5].startswith("https://upload.wikimedia.org/") for row in licensed_tracks)
-assert all("Track:" in row[6] and "Audionautix.com" in row[6] and "commons.wikimedia.org" in row[6] and "Modified for video use" in row[6] for row in licensed_tracks)
+assert all("Track:" in row[6] and "Audionautix.com" in row[6] and "commons.wikimedia.org" in row[6] and "creativecommons.org/licenses/by/3.0/" in row[6] and "Modified for video use" in row[6] for row in licensed_tracks)
 print("PASS: seeded instrumental tracks include CC BY 3.0 license, source, and attribution metadata.")
 
 # Catalog search covers artist, genre, and mood as well as track title.
