@@ -49,6 +49,15 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
+      - name: Require deployed API for final release branch
+        if: github.ref_name == 'final-release-bundle'
+        env:
+          AMIZOK_API_BASE_URL: ${{ inputs.api_base_url || vars.AMIZOK_API_BASE_URL }}
+        run: |
+          if [[ ! "$AMIZOK_API_BASE_URL" =~ ^https://[^[:space:]]+$ ]]; then
+            echo "::error::The final release build requires the successfully deployed AMIZOK API URL."
+            exit 1
+          fi
       - name: Restore stable debug signing key
         uses: actions/cache@v4
         with:
