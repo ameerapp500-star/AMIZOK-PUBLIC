@@ -1,6 +1,7 @@
 package com.ameer.amizok.ui
 
 import android.content.Context
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.Size
 import androidx.media3.common.MediaItem
@@ -32,15 +33,33 @@ internal fun exportVideoRemix(
 ) {
     require(mode == "duet" || mode == "stitch") { "نوع إعادة المزج غير معروف." }
 
-    val sourceItem = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(sourceFile))).build()
+    fun durationMs(uri: Uri): Long {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(context, uri)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    val sourceUri = Uri.fromFile(sourceFile)
+    val sourceItem = EditedMediaItem.Builder(MediaItem.fromUri(sourceUri)).build()
     val creatorItem = EditedMediaItem.Builder(MediaItem.fromUri(creatorClip)).build()
 
     val composition = if (mode == "stitch") {
         val sequence = EditedMediaItemSequence.withAudioAndVideoFrom(listOf(sourceItem, creatorItem))
         Composition.Builder(listOf(sequence)).build()
     } else {
-        val sourceSequence = EditedMediaItemSequence.withVideoFrom(listOf(sourceItem))
-        val creatorSequence = EditedMediaItemSequence.withAudioAndVideoFrom(listOf(creatorItem))
+        val sharedDuration = minOf(durationMs(sourceUri), durationMs(creatorClip)).coerceAtLeast(1000L)
+        val sourceClipped = MediaItem.Builder().setUri(sourceUri)
+            .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(sharedDuration).build())
+            .build()
+        val creatorClipped = MediaItem.Builder().setUri(creatorClip)
+            .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(sharedDuration).build())
+            .build()
+        val sourceSequence = EditedMediaItemSequence.withVideoFrom(listOf(EditedMediaItem.Builder(sourceClipped).build()))
+        val creatorSequence = EditedMediaItemSequence.withAudioAndVideoFrom(listOf(EditedMediaItem.Builder(creatorClipped).build()))
         val layout = object : VideoCompositorSettings {
             override fun getOutputSize(inputSizes: List<Size>): Size {
                 val width = inputSizes.maxOfOrNull { it.width } ?: 720
