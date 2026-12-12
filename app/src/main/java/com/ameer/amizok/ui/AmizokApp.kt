@@ -3239,27 +3239,41 @@ private fun CommentsDialog(
         ) {
             Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    AmizokBrandMark(Modifier.size(32.dp))
-                    Column {
+                    AmizokBrandMark(Modifier.size(30.dp))
+                    Column(Modifier.weight(1f)) {
                         Text("التعليقات", color = Color.White, fontWeight = FontWeight.Black, fontSize = 19.sp)
-                        Text("${comments.size} تعليق • مجتمع أميزوك", color = Color(0xFFE5E5E5), fontSize = 11.sp)
+                        Text("${comments.size} تعليق", color = Color(0xFFAAAAAA), fontSize = 11.sp)
+                    }
+                    TextButton(onClick = onDismiss, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
+                        Text("✕", color = Color.White, fontSize = 18.sp)
                     }
                 }
-                Text(video.caption, color = Color(0xFFBDBDBD), fontSize = 12.sp, maxLines = 2, modifier = Modifier.padding(top = 8.dp))
+                Row(Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    VideoThumbnail(video = video, api = api, modifier = Modifier.size(width = 62.dp, height = 76.dp).clip(RoundedCornerShape(7.dp)))
+                    Text(video.caption.ifBlank { "تعليقات المجتمع على هذا المنشور" }, color = Color(0xFFBDBDBD), fontSize = 12.sp, maxLines = 3, modifier = Modifier.padding(start = 10.dp))
+                }
                 LazyColumn(Modifier.weight(1f, fill = false).padding(vertical = 12.dp)) {
                     items(comments, key = { it.optString("id", it.optString("handle") + it.optString("body")) }) { comment ->
                         val parentId = comment.optString("parent_id")
                         Column(
                             Modifier.fillMaxWidth()
                                 .padding(start = if (parentId.isNotBlank() && parentId != "null") 22.dp else 0.dp, top = 5.dp, bottom = 5.dp)
-                                .background(Color(0xFF202020), RoundedCornerShape(12.dp)).padding(10.dp)
+                                .background(Color(0xFF181818), RoundedCornerShape(12.dp)).padding(10.dp)
                         ) {
-                            Text("@${comment.optString("handle")}", color = Color(0xFFE5E5E5), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Text(comment.optString("body"), color = Color.White, modifier = Modifier.padding(top = 3.dp))
+                            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Box(Modifier.size(34.dp).background(Color(0xFF303030), CircleShape), contentAlignment = Alignment.Center) {
+                                    Text(comment.optString("handle").take(1).uppercase().ifBlank { "A" }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                }
+                                Column(Modifier.weight(1f)) {
+                                    Text("@${comment.optString("handle")}", color = Color(0xFF25F4EE), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text(comment.optString("body"), color = Color.White, modifier = Modifier.padding(top = 3.dp), fontSize = 13.sp)
+                                }
+                                Text("♡", color = Color(0xFFFE2C55), fontSize = 19.sp)
+                            }
                             if (remoteVideo && comment.optString("id").isNotBlank()) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    TextButton(onClick = { replyTo = comment }) {
-                                        Text("رد على التعليق", color = Color.LightGray, fontSize = 11.sp)
+                                    TextButton(onClick = { replyTo = comment }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                                        Text("رد", color = Color.LightGray, fontSize = 10.sp)
                                     }
                                     val commentOwner = comment.optString("handle")
                                     val videoOwner = video.handle.removePrefix("@")
@@ -3272,8 +3286,8 @@ private fun CommentsDialog(
                                                     if (replyTo?.optString("id") == comment.optString("id")) replyTo = null
                                                 }.onFailure { error = it.message ?: "تعذر حذف التعليق." }
                                             }
-                                        }) {
-                                            Text("حذف", color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                                        }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                                            Text("حذف", color = MaterialTheme.colorScheme.error, fontSize = 10.sp)
                                         }
                                     }
                                 }
