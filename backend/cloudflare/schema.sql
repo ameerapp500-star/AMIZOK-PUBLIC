@@ -140,6 +140,13 @@ CREATE TABLE IF NOT EXISTS auth_identities (
   UNIQUE (provider, user_id)
 );
 
+CREATE TABLE IF NOT EXISTS auth_rate_limits (
+  bucket TEXT PRIMARY KEY,
+  window_start INTEGER NOT NULL,
+  hit_count INTEGER NOT NULL CHECK (hit_count >= 0)
+);
+CREATE INDEX IF NOT EXISTS auth_rate_limits_window_idx ON auth_rate_limits(window_start);
+
 CREATE TABLE IF NOT EXISTS google_auth_nonces (
   nonce TEXT PRIMARY KEY,
   expires_at INTEGER NOT NULL,
