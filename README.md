@@ -6,9 +6,9 @@
 
 - Vertical, swipe-based short-video feed
 - Creator profiles, follow graph, likes, comments and sharing
-- Video recording and upload
+- Video recording from the phone camera, upload, trim, rotate, zoom, mute, grayscale/inverted filters, and local Duet/Stitch composition with source attribution
 - Search, discovery and trending
-- Notifications and direct messaging
+- In-app notifications with automatic refresh, direct messaging, and group conversations
 - Moderation and administration tools
 - Monetization foundations for eligible creators, subject to provider availability, legal requirements and platform policies
 
@@ -26,7 +26,7 @@ This repository is dedicated to AMIZOK. It must not modify or depend on the user
 
 ## Project status
 
-Android client and Cloudflare Worker backend are implemented in the development branch. Current functionality includes account registration/login, Google sign-in flow, short-video feed and uploads, profiles and avatars, follow requests, likes, comments, saves, reposts, stories, notifications, direct messages, watch history, offline video saves, creator analytics, moderation, and admin APIs.
+Android client and Cloudflare Worker backend are implemented in the development branch. Current functionality includes account registration/login, Google sign-in flow, short-video feed and uploads, camera capture, expanded local video editing, Duet/Stitch composition, profiles and avatars, follow requests, likes, comments, saves, reposts, stories, notifications with in-app refresh, direct and group messages, watch history, offline video saves, creator analytics, moderation, and admin APIs.
 
 The Android build and backend validation run through GitHub Actions. A successful CI build does not by itself mean the backend is deployed or the app has been tested on a physical phone and vehicle display.
 
