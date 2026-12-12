@@ -255,6 +255,27 @@ fun AmizokApp() {
         }
     }
 
+    val cameraCaptureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val capturedUri = result.data?.data
+            if (capturedUri != null) {
+                pendingVideoUri = capturedUri
+                publishCaption = ""
+                publishVisibility = "public"
+                muteOriginalAudio = false
+                rotationDegrees = 0
+                videoZoom = 1f
+                scope.launch {
+                    videoDurationMs = withContext(Dispatchers.IO) { readVideoDurationMs(context, capturedUri) }
+                    trimStartSeconds = 0f
+                    trimEndSeconds = (videoDurationMs / 1000f).coerceAtLeast(1f)
+                }
+            } else {
+                notice = "الكاميرا ما رجّعت ملف الفيديو. جرّب اختيار فيديو من المعرض."
+            }
+        }
+    }
+
     LaunchedEffect(api.isConfigured, api.isSignedIn, followingOnly, savedMode, adProvince) {
         if (api.isConfigured && api.isSignedIn && !savedMode) {
             runCatching { sponsoredAds = api.activeAds(adProvince) }
@@ -528,6 +549,22 @@ fun AmizokApp() {
                     Text("شنو تحب تنشر اليوم؟", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text("اختار أحد المسارات التالية، وتكمل أدوات التحرير والنشر بعدها.", color = Color(0xFF9CB2C1), fontSize = 11.sp)
                     Spacer(Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = {
+                            showCreateOptions = false
+                            if (api.isConfigured && !api.isSignedIn) {
+                                showAuth = true
+                            } else {
+                                cameraCaptureLauncher.launch(
+                                    Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE).apply {
+                                        putExtra(android.provider.MediaStore.EXTRA_VIDEO_QUALITY, 1)
+                                    }
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(16.dp)
+                    ) { Text("فتح الكاميرا والتصوير") }
                     Button(
                         onClick = {
                             showCreateOptions = false
