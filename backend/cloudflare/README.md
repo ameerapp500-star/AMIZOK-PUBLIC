@@ -7,9 +7,10 @@ The Worker API uses Cloudflare D1 for application metadata and the dedicated **A
 - Supabase project: `AMIZOK` (separate from all other apps).
 - Bucket: `amizok-media`, private.
 - Maximum individual video: 50 MB.
+- Creator-contributed sound uploads: MP3, M4A, AAC, OGG, or WAV up to 15 MB; each uploader must attest to their rights to share the audio.
 - Allowed video types: MP4, WebM, MOV.
 - Main-feed image posts: JPG, PNG, or WebP, up to 10 MB; stored in the same private media bucket and served through the same privacy-checked media route.
-- Application upload ceiling: 900 MiB tracked total, intentionally below the Supabase Free storage quota of 1 GB.
+- Application upload ceiling: 900 MiB tracked total across videos and creator-contributed sounds, intentionally below the Supabase Free storage quota of 1 GB.
 - Supabase Free egress is limited (currently 5 GB uncached + 5 GB cached). Video views consume bandwidth; monitor usage and stop uploads/traffic before reaching plan limits. Free does not mean unlimited.
 - Do not put the Supabase secret key in Android code or commit it to Git.
 
@@ -54,7 +55,8 @@ The workflow no longer provisions or binds Cloudflare R2. Do not enable paid Clo
 - `POST /auth/register`, `POST /auth/login`, `GET /auth/me` — account registration and authentication.
 - `POST /auth/change-password`, `DELETE /account` — password change and account deletion (including stored media).
 - `GET /feed`, `GET /search?q=...`, `GET /trending` — feed and discovery.
-- `POST /videos/upload` — authenticated MP4/WebM/MOV video upload (up to 50 MB) or JPG/PNG/WebP image-post upload (up to 10 MB) to private Supabase Storage. Video remixes may include `remix_of` and `remix_type=duet|stitch`; the Worker verifies source visibility and stores attribution.
+- `GET /sounds?q=...`, `POST /sounds/upload`, and `GET /sounds/{id}/media` — searchable creator-contributed audio library, rights attestation, preview streaming, and media upload to private Supabase Storage.
+- `POST /videos/upload` — authenticated MP4/WebM/MOV video upload (up to 50 MB) or JPG/PNG/WebP image-post upload (up to 10 MB) to private Supabase Storage. A selected library sound is linked to the published video for attribution. Video remixes may include `remix_of` and `remix_type=duet|stitch`; the Worker verifies source visibility and stores attribution.
 - `GET /stories`, `POST /stories/upload`, `GET /stories/{id}/media`, `POST /stories/{id}/view`, `GET /stories/{id}/views`, `DELETE /stories/{id}` — 24-hour stories with privacy checks, unique viewer tracking, and hourly expiry cleanup.
 - `GET /conversations`, `POST /conversations`, and `/conversations/{id}/messages` — direct and group messaging; group creation accepts 2–29 other member handles and checks blocks before creating membership.
 - `GET /wallet`, `POST /wallet/gifts` — internal gift-coin ledger with idempotent transfers and creator earnings accounting. New wallets start at zero; top-ups and cash payouts are deliberately disabled until a payment provider and verified webhook are configured.
@@ -69,7 +71,7 @@ All authenticated API routes require `Authorization: Bearer <AMIZOK session toke
 
 - Test registration, login, video upload, playback, range seeking, privacy, and deletion against the deployed Worker on real Android devices.
 - CORS currently allows all origins for initial testing; restrict it to official AMIZOK app origins before production.
-- Add rate limiting, email verification, account recovery, abuse controls, and privacy/visibility integration tests before public release.
+- Registration, password login, and Google sign-in now use hashed IP/identity rate-limit buckets. Broader abuse controls, email verification, and account recovery are still required before public release.
 - Supabase Free projects have limited storage and bandwidth and may be paused after inactivity. Monitor usage; do not promise unlimited hosting.
 - Gift balances are internal accounting units only, not cash or redeemable funds. Creator subscription plans are catalog entries only; checkout remains disabled. Local advertiser campaigns use manual, administrator-verified payments only (cash, Zain Cash, SuperQi, or bank transfer); they are not an automatic payment gateway. Do not promise automatic coin top-ups, paid creator subscriptions, or creator cash payouts until a payment provider, signed webhooks, refunds, entitlement lifecycle, and compliance review are configured and tested.
 - Live audio/video streaming requires a dedicated real-time media provider; story video playback does not implement live streaming.
