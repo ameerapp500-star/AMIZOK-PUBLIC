@@ -2,14 +2,6 @@ name: AMIZOK Cloudflare Deploy
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-    paths:
-      - "backend/cloudflare/src/**"
-      - "backend/cloudflare/migrations/**"
-      - "backend/cloudflare/wrangler.toml"
-      - ".github/workflows/deploy-cloudflare.yml"
 
 permissions:
   contents: read
