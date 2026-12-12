@@ -870,11 +870,11 @@ fun AmizokApp() {
                         OutlinedButton(enabled=!isTrimming && !isPublishing, onClick={audioPicker.launch(arrayOf("audio/*"))}) {
                             Text(if(backgroundAudioUri==null) "اختيار ملف من الهاتف" else "تغيير الملف")
                         }
-                        OutlinedButton(enabled=!isTrimming && !isPublishing, onClick={ { showMusicLibrary = true } }) {
+                        OutlinedButton(enabled=!isTrimming && !isPublishing, onClick={ showMusicLibrary = true }) {
                             Text("مكتبة موسيقى AMIZOK")
                         }
                         if(backgroundAudioUri!=null) {
-                            TextButton(enabled=!isTrimming && !isPublishing, onClick={backgroundAudioUri=null}) { Text("إزالة") }
+                            TextButton(enabled=!isTrimming && !isPublishing, onClick={ backgroundAudioUri=null; selectedSoundId=null }) { Text("إزالة") }
                         }
                     }
                     Text(
@@ -953,6 +953,7 @@ fun AmizokApp() {
                             .putString("remix_source_id", remixSourceId)
                             .putString("remix_type", remixType)
                             .putString("audio_uri", backgroundAudioUri?.toString())
+                            .putString("sound_id", selectedSoundId)
                             .apply()
                         hasSavedDraft = true
                         pendingVideoUri = null
