@@ -126,10 +126,10 @@ ORDER BY v.id
 """
 
 anonymous = {row[0] for row in db.execute(feed_sql, (None, None, None, None, None))}
-assert anonymous == {"v_public", "v_blocked"}, anonymous  # Anonymous viewers have no per-user block list.
+assert anonymous == {"v_public", "v_blocked", "v_duet"}, anonymous  # Anonymous viewers have no per-user block list.
 
 viewer = {row[0] for row in db.execute(feed_sql, ("viewer", "viewer", "viewer", "viewer", "viewer"))}
-assert viewer == {"v_private_account", "v_public"}, viewer
+assert viewer == {"v_private_account", "v_public", "v_duet"}, viewer
 
 owner = {row[0] for row in db.execute(feed_sql, ("owner_private",) * 5)}
 assert "v_private_account" in owner, owner
