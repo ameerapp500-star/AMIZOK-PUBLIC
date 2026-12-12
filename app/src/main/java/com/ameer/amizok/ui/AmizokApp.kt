@@ -325,6 +325,7 @@ fun AmizokApp() {
                                         remixSourceId = source.id
                                         remixType = mode
                                         backgroundAudioUri = null
+                                        selectedSoundId = null
                                         hasSavedDraft = false
                                         isTrimming = false
                                         selectedTab = MainTab.Create
@@ -363,6 +364,7 @@ fun AmizokApp() {
             videoZoom = 1f
             videoFilter = "none"
             backgroundAudioUri = null
+            selectedSoundId = null
             remixSourceVideo = null
             remixSourceId = null
             remixType = null
@@ -624,6 +626,8 @@ fun AmizokApp() {
                                         rotationDegrees = prefs.getInt("rotation_degrees", 0)
                                         videoZoom = prefs.getFloat("video_zoom", 1f).coerceIn(1f, 2f)
                                         videoFilter = prefs.getString("video_filter", "none") ?: "none"
+                                        backgroundAudioUri = prefs.getString("audio_uri", null)?.let(Uri::parse)
+                                        selectedSoundId = prefs.getString("sound_id", null)
                                     }.onFailure { notice = "تعذر استرجاع المسودة المحفوظة." }
                                 }
                             } else {
@@ -846,6 +850,7 @@ fun AmizokApp() {
                                     videoZoom = 1f
                                     videoFilter = "none"
                                     backgroundAudioUri = null
+                                    selectedSoundId = null
                                 }
                             ) { Text("إعادة ضبط") }
                         }
