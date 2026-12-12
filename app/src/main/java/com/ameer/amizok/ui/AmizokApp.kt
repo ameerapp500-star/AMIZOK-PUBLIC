@@ -1881,7 +1881,12 @@ private fun ProfilePage(
     }
     Column(Modifier.fillMaxSize().background(Color(0xFF08090D)).verticalScroll(rememberScrollState()).padding(18.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("الملف الشخصي", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            AmizokBrandMark(Modifier.size(34.dp))
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("الملف الشخصي", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                Text("مساحتك وهويتك على أميزوك", color = Color(0xFF9CB2C1), fontSize = 10.sp)
+            }
             IconButton(onClick = { profileMenu = true }) { Icon(Icons.Default.Menu, contentDescription = "القائمة", tint = Color.White) }
         }
         Spacer(Modifier.height(12.dp))
@@ -2957,19 +2962,25 @@ private fun CommentsDialog(
     }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFF171923), modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
+        Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFF101B24), modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
             Column(Modifier.padding(18.dp)) {
-                Text("التعليقات والردود", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                Text(video.caption, color = Color.LightGray, fontSize = 12.sp, maxLines = 2)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    AmizokBrandMark(Modifier.size(32.dp))
+                    Column {
+                        Text("حديث المجتمع", color = Color.White, fontWeight = FontWeight.Black, fontSize = 19.sp)
+                        Text("التعليقات والردود", color = Color(0xFF35D6A2), fontSize = 11.sp)
+                    }
+                }
+                Text(video.caption, color = Color(0xFFB8C6D2), fontSize = 12.sp, maxLines = 2, modifier = Modifier.padding(top = 8.dp))
                 LazyColumn(Modifier.weight(1f, fill = false).padding(vertical = 12.dp)) {
                     items(comments, key = { it.optString("id", it.optString("handle") + it.optString("body")) }) { comment ->
                         val parentId = comment.optString("parent_id")
                         Column(
                             Modifier.fillMaxWidth()
                                 .padding(start = if (parentId.isNotBlank() && parentId != "null") 22.dp else 0.dp, top = 5.dp, bottom = 5.dp)
-                                .background(Color(0xFF20232E), RoundedCornerShape(10.dp)).padding(10.dp)
+                                .background(Color(0xFF172733), RoundedCornerShape(12.dp)).padding(10.dp)
                         ) {
-                            Text("@${comment.optString("handle")}", color = Color(0xFFFF8298), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text("@${comment.optString("handle")}", color = Color(0xFF35D6A2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             Text(comment.optString("body"), color = Color.White, modifier = Modifier.padding(top = 3.dp))
                             if (remoteVideo && comment.optString("id").isNotBlank()) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
