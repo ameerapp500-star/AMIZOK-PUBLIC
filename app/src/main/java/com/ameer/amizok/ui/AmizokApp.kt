@@ -2190,18 +2190,15 @@ private fun ProfilePage(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { item ->
                         Column(
-                            Modifier.weight(1f).padding(vertical = 6.dp)
-                                .background(Color(0xFF111F2A), RoundedCornerShape(15.dp))
-                                .border(1.dp, Color(0x332D9DCE), RoundedCornerShape(15.dp))
-                                .padding(10.dp)
+                            Modifier.weight(1f).padding(vertical = 3.dp)
                         ) {
                             VideoThumbnail(
                                 video = item,
                                 api = api,
-                                modifier = Modifier.fillMaxWidth().aspectRatio(0.72f).clip(RoundedCornerShape(8.dp))
+                                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(5.dp))
                             )
-                            Text(item.caption.ifBlank { "فيديو بدون وصف" }, color = Color.White, maxLines = 2, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
-                            Text("${item.likes} إعجاب • ${item.creator}", color = Color(0xFF9CB2C1), fontSize = 9.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                            Text(item.caption.ifBlank { "فيديو بدون وصف" }, color = Color.White, maxLines = 1, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+                            Text("${item.likes} إعجاب", color = Color(0xFF9CB2C1), fontSize = 9.sp, maxLines = 1)
                             TextButton(
                                 enabled = offlineBusyId != item.id,
                                 onClick = {
