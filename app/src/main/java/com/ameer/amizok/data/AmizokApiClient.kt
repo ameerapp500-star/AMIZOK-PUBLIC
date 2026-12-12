@@ -108,7 +108,7 @@ class AmizokApiClient(context: Context) {
                 creator = item.optString("display_name", item.optString("handle")),
                 handle = "@" + item.optString("handle"),
                 caption = item.optString("caption"),
-                music = "الصوت الأصلي",
+                music = item.optString("sound_title", "الصوت الأصلي"),
                 likes = item.optLong("like_count").toString(),
                 comments = item.optLong("comment_count").toString(),
                 shares = item.optLong("share_count").toString(),
