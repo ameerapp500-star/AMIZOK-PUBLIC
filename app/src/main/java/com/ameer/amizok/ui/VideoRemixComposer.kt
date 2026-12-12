@@ -12,7 +12,7 @@ import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
-import androidx.media3.transformer.StaticOverlaySettings
+import androidx.media3.effect.StaticOverlaySettings
 import androidx.media3.transformer.Transformer
 import java.io.File
 
