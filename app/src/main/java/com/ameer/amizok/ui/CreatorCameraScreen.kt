@@ -58,6 +58,7 @@ internal fun CreatorCameraScreen(
         )
     }
     var recording by remember { mutableStateOf(false) }
+    var stopping by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var useFrontCamera by remember { mutableStateOf(false) }
     var flashEnabled by remember { mutableStateOf(false) }
@@ -77,7 +78,7 @@ internal fun CreatorCameraScreen(
         else if (!hasAudioPermission) error = "التصوير سيعمل بدون صوت لأن إذن المايكروفون غير مفعّل."
     }
 
-    DisposableEffect(controller, lifecycleOwner) {
+    DisposableEffect(controller, lifecycleOwner, hasPermission) {
         if (hasPermission) controller.bindToLifecycle(lifecycleOwner)
         onDispose {
             recordingHandle?.stop()
@@ -165,9 +166,10 @@ internal fun CreatorCameraScreen(
                         .padding(7.dp).background(if (recording) Color(0xFFFF3040) else Color(0xFFFF1744), CircleShape)
                         .clickable(enabled = hasPermission) {
                             if (recording) {
-                                recordingHandle?.stop()
-                                recordingHandle = null
-                                recording = false
+                                if (!stopping) {
+                                    stopping = true
+                                    recordingHandle?.stop()
+                                }
                             } else {
                                 val output = File(context.cacheDir, "amizok-video-${System.currentTimeMillis()}.mp4")
                                 val options = FileOutputOptions.Builder(output).build()
@@ -180,6 +182,7 @@ internal fun CreatorCameraScreen(
                                 ) { event ->
                                     if (event is VideoRecordEvent.Finalize) {
                                         recording = false
+                                        stopping = false
                                         recordingHandle = null
                                         if (!event.hasError() && output.exists() && output.length() > 0L) {
                                             onVideoReady(Uri.fromFile(output))
@@ -199,7 +202,7 @@ internal fun CreatorCameraScreen(
                 }
             }
             Spacer(Modifier.height(9.dp))
-            Text(if (recording) "اضغط لإيقاف التسجيل" else "اضغط للتسجيل", color = Color.White, fontSize = 12.sp)
+            Text(if (stopping) "جارٍ حفظ الفيديو..." else if (recording) "اضغط لإيقاف التسجيل" else "اضغط للتسجيل", color = Color.White, fontSize = 12.sp)
             error?.let { Text(it, color = Color(0xFFFF8995), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)) }
         }
     }
