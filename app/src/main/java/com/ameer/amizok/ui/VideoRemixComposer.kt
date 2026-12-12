@@ -5,15 +5,14 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.util.Size
 import androidx.media3.common.MediaItem
-import androidx.media3.common.OverlaySettings
-import androidx.media3.common.VideoCompositorSettings
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
-import androidx.media3.effect.StaticOverlaySettings
+import androidx.media3.effect.OverlaySettings
+import androidx.media3.effect.VideoCompositorSettings
 import androidx.media3.transformer.Transformer
 import java.io.File
 
@@ -48,7 +47,7 @@ internal fun exportVideoRemix(
     val creatorItem = EditedMediaItem.Builder(MediaItem.fromUri(creatorClip)).build()
 
     val composition = if (mode == "stitch") {
-        val sequence = EditedMediaItemSequence.withAudioAndVideoFrom(listOf(sourceItem, creatorItem))
+        val sequence = EditedMediaItemSequence.Builder(listOf(sourceItem, creatorItem)).build()
         Composition.Builder(listOf(sequence)).build()
     } else {
         val sharedDuration = minOf(durationMs(sourceUri), durationMs(creatorClip)).coerceAtLeast(1000L)
@@ -58,8 +57,8 @@ internal fun exportVideoRemix(
         val creatorClipped = MediaItem.Builder().setUri(creatorClip)
             .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(sharedDuration).build())
             .build()
-        val sourceSequence = EditedMediaItemSequence.withVideoFrom(listOf(EditedMediaItem.Builder(sourceClipped).build()))
-        val creatorSequence = EditedMediaItemSequence.withAudioAndVideoFrom(listOf(EditedMediaItem.Builder(creatorClipped).build()))
+        val sourceSequence = EditedMediaItemSequence.Builder(listOf(EditedMediaItem.Builder(sourceClipped).setRemoveAudio(true).build())).build()
+        val creatorSequence = EditedMediaItemSequence.Builder(listOf(EditedMediaItem.Builder(creatorClipped).build())).build()
         val layout = object : VideoCompositorSettings {
             override fun getOutputSize(inputSizes: List<Size>): Size {
                 val width = inputSizes.maxOfOrNull { it.width } ?: 720
@@ -69,7 +68,7 @@ internal fun exportVideoRemix(
 
             override fun getOverlaySettings(inputId: Int, presentationTimeUs: Long): OverlaySettings {
                 val horizontalAnchor = if (inputId == 0) -0.5f else 0.5f
-                return StaticOverlaySettings.Builder()
+                return OverlaySettings.Builder()
                     .setScale(0.5f, 0.5f)
                     .setOverlayFrameAnchor(0f, 0f)
                     .setBackgroundFrameAnchor(horizontalAnchor, 0f)
