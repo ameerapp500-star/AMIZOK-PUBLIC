@@ -145,6 +145,7 @@ fun AmizokApp() {
     var account by remember { mutableStateOf<JSONObject?>(null) }
     var showAuth by remember { mutableStateOf(false) }
     var showCreateOptions by remember { mutableStateOf(false) }
+    var showCreatorCamera by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
     var sponsoredAds by remember { mutableStateOf(JSONArray()) }
     var adProvince by remember {
@@ -554,11 +555,7 @@ fun AmizokApp() {
                             if (api.isConfigured && !api.isSignedIn) {
                                 showAuth = true
                             } else {
-                                cameraCaptureLauncher.launch(
-                                    Intent(android.provider.MediaStore.ACTION_VIDEO_CAPTURE).apply {
-                                        putExtra(android.provider.MediaStore.EXTRA_VIDEO_QUALITY, 1)
-                                    }
-                                )
+                                showCreatorCamera = true
                             }
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -608,6 +605,30 @@ fun AmizokApp() {
                 }
             }
         }
+    }
+
+    if (showCreatorCamera) {
+        CreatorCameraScreen(
+            onClose = { showCreatorCamera = false },
+            onGallery = {
+                showCreatorCamera = false
+                picker.launch(arrayOf("video/*"))
+            },
+            onVideoReady = { capturedUri ->
+                showCreatorCamera = false
+                pendingVideoUri = capturedUri
+                publishCaption = ""
+                publishVisibility = "public"
+                muteOriginalAudio = false
+                rotationDegrees = 0
+                videoZoom = 1f
+                scope.launch {
+                    videoDurationMs = withContext(Dispatchers.IO) { readVideoDurationMs(context, capturedUri) }
+                    trimStartSeconds = 0f
+                    trimEndSeconds = (videoDurationMs / 1000f).coerceAtLeast(1f)
+                }
+            }
+        )
     }
 
     pendingVideoUri?.let { selectedUri ->
