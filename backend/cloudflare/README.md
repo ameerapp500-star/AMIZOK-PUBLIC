@@ -33,13 +33,13 @@ Never paste any secret values into chat or commit them to the repository.
 
 Open **Actions → AMIZOK Cloudflare Deploy → Run workflow**. The workflow:
 
-1. Validates all required secrets and type-checks the Worker.
-2. Finds or creates the dedicated Cloudflare D1 database `amizok-db`.
-3. Configures the existing `workers.dev` subdomain (or creates one if necessary).
-4. Applies the D1 migration.
-5. Sets the Worker session, Supabase Storage, and admin allowlist values as encrypted secrets.
-7. Deploys the Worker and applies all versioned D1 migrations, including advertising, finance, group conversations, video-remix attribution, creator sounds, and authentication rate limits.
-8. Smoke-tests `/health`, the creator sound catalog, and the Google nonce endpoint. Only after those checks pass does it pass the deployed Worker URL directly as the Android workflow input and trigger an APK build from the same branch that was deployed; the URL is embedded at build time, not committed to the repository.
+1. Verifies the five required secrets and type-checks the Worker.
+2. Installs Wrangler and provisions or reuses the dedicated free-tier D1 database `amizok-db` and the `workers.dev` subdomain.
+3. Applies all versioned D1 migrations, including video-remix attribution, creator sounds, CC BY music metadata, and authentication rate limits.
+4. Stores the session, Supabase Storage, and admin allowlist values as encrypted Worker secrets.
+5. Creates or verifies the private Supabase `amizok-media` bucket with the supported video, image, and audio MIME types.
+6. Deploys the Worker.
+7. Smoke-tests `/health`, the creator sound catalog, and the Google nonce endpoint. Only after those checks pass does it pass the deployed Worker URL directly as the Android workflow input and trigger an APK build from the same branch that was deployed; the URL is embedded at build time, not committed to the repository.
 
 The workflow no longer provisions or binds Cloudflare R2. Do not enable paid Cloudflare products or add a payment method. If Cloudflare requests billing or a paid upgrade, stop.
 
@@ -56,7 +56,7 @@ The workflow no longer provisions or binds Cloudflare R2. Do not enable paid Clo
 - `POST /auth/register`, `POST /auth/login`, `GET /auth/me` — account registration and authentication.
 - `POST /auth/change-password`, `DELETE /account` — password change and account deletion (including stored media).
 - `GET /feed`, `GET /search?q=...`, `GET /trending` — feed and discovery.
-- `GET /sounds?q=...`, `POST /sounds/upload`, and `GET /sounds/{id}/media` — searchable creator-contributed audio library, rights attestation, preview streaming, and media upload to private Supabase Storage.
+- `GET /sounds?q=...`, `POST /sounds/upload`, and `GET /sounds/{id}/media` — searchable library of nine CC BY 3.0 instrumental tracks plus creator-contributed sounds, with genre/mood search, preview, source/license links, automatic video-caption attribution, and private Supabase uploads for creator audio.
 - `POST /videos/upload` — authenticated MP4/WebM/MOV video upload (up to 50 MB) or JPG/PNG/WebP image-post upload (up to 10 MB) to private Supabase Storage. A selected library sound is linked to the published video for attribution. Video remixes may include `remix_of` and `remix_type=duet|stitch`; the Worker verifies source visibility and stores attribution.
 - `GET /stories`, `POST /stories/upload`, `GET /stories/{id}/media`, `POST /stories/{id}/view`, `GET /stories/{id}/views`, `DELETE /stories/{id}` — 24-hour stories with privacy checks, unique viewer tracking, and hourly expiry cleanup.
 - `GET /conversations`, `POST /conversations`, and `/conversations/{id}/messages` — direct and group messaging; group creation accepts 2–29 other member handles and checks blocks before creating membership.
