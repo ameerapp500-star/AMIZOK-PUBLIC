@@ -114,6 +114,11 @@ CREATE TABLE IF NOT EXISTS sounds (
   rights_confirmed INTEGER NOT NULL DEFAULT 0 CHECK (rights_confirmed IN (0,1)),
   mime_type TEXT NOT NULL DEFAULT 'audio/mpeg',
   size_bytes INTEGER NOT NULL DEFAULT 0 CHECK (size_bytes >= 0),
+  source_url TEXT,
+  source_page_url TEXT,
+  license_name TEXT,
+  license_url TEXT,
+  attribution_text TEXT,
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS video_sounds (
