@@ -2,9 +2,16 @@ name: AMIZOK Android Build
 
 on:
   push:
-    branches: [ main, final-release-bundle ]
+    branches: [ main ]
     paths:
-      - '.release-build-trigger'
+      - 'app/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - '.github/workflows/android.yml'
   pull_request:
     branches: [ main ]
     paths:
