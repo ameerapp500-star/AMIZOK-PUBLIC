@@ -51,6 +51,11 @@ internal fun CreatorCameraScreen(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         )
     }
+    var hasAudioPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        )
+    }
     var recording by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var useFrontCamera by remember { mutableStateOf(false) }
@@ -66,7 +71,9 @@ internal fun CreatorCameraScreen(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
         hasPermission = grants[Manifest.permission.CAMERA] == true
+        hasAudioPermission = grants[Manifest.permission.RECORD_AUDIO] == true
         if (!hasPermission) error = "اسمح للتطبيق باستخدام الكاميرا حتى تقدر تصوّر."
+        else if (!hasAudioPermission) error = "التصوير سيعمل بدون صوت لأن إذن المايكروفون غير مفعّل."
     }
 
     DisposableEffect(controller, lifecycleOwner) {
@@ -95,7 +102,7 @@ internal fun CreatorCameraScreen(
                 Text("نحتاج إذن الكاميرا", color = Color.White, fontSize = 20.sp)
                 Spacer(Modifier.height(10.dp))
                 Button(onClick = {
-                    permissionLauncher.launch(arrayOf(Manifest.permission.CAMERA))
+                    permissionLauncher.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO))
                 }) { Text("السماح بالكاميرا") }
             }
         }
@@ -167,7 +174,7 @@ internal fun CreatorCameraScreen(
                                 error = null
                                 recordingHandle = controller.startRecording(
                                     options,
-                                    AudioConfig.AUDIO_DISABLED,
+                                    if (hasAudioPermission) AudioConfig.create(true) else AudioConfig.AUDIO_DISABLED,
                                     ContextCompat.getMainExecutor(context)
                                 ) { event ->
                                     if (event is VideoRecordEvent.Finalize) {
