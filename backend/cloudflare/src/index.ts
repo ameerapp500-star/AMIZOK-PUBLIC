@@ -657,9 +657,7 @@ export default {
           "INSERT OR IGNORE INTO auth_identities (provider,provider_subject,user_id) VALUES ('google',?,?)"
         ).bind(google.sub, user.id).run();
         linked = await env.AMIZOK_DB.prepare(
-          "SELECT u.id,u.handle,u.display_name,
-          (SELECT s.title FROM video_sounds vs JOIN sounds s ON s.id=vs.sound_id
-            WHERE vs.video_id=v.id AND s.rights_confirmed=1 LIMIT 1) AS sound_title,u.email,u.is_suspended FROM auth_identities a JOIN users u ON u.id=a.user_id WHERE a.provider='google' AND a.provider_subject=?"
+          "SELECT u.id,u.handle,u.display_name,u.email,u.is_suspended FROM auth_identities a JOIN users u ON u.id=a.user_id WHERE a.provider='google' AND a.provider_subject=?"
         ).bind(google.sub).first<any>();
         if (!linked || linked.id !== user.id) {
           return reply({ error: "GOOGLE_ACCOUNT_LINK_CONFLICT", message: "حساب Google مرتبط بحساب AMIZOK آخر." }, 409);
