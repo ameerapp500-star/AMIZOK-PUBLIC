@@ -901,9 +901,12 @@ fun AmizokApp() {
                                     .putString("caption", publishCaption)
                                     .putString("visibility", publishVisibility)
                                     .putBoolean("mute_original_audio", muteOriginalAudio)
-                            .putInt("rotation_degrees", rotationDegrees)
-                            .putFloat("video_zoom", videoZoom)
-                            .putString("video_filter", videoFilter)
+                                    .putInt("rotation_degrees", rotationDegrees)
+                                    .putFloat("video_zoom", videoZoom)
+                                    .putString("video_filter", videoFilter)
+                                    .putString("remix_source_id", remixSourceId)
+                                    .putString("remix_type", remixType)
+                                    .putString("audio_uri", backgroundAudioUri?.toString())
                                     .apply()
                                 hasSavedDraft = true
                                 notice = (error.message ?: "تعذر نشر الفيديو.") + " تم الاحتفاظ بالمسودة حتى لا تفقد الفيديو."
