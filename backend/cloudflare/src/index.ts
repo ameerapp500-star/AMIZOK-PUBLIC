@@ -1460,7 +1460,7 @@ export default {
           return reply({ error:"REMIX_SOURCE_UNAVAILABLE" },404);
         }
       }
-      const usage = await env.AMIZOK_DB.prepare("SELECT COALESCE(SUM(size_bytes),0) AS total FROM videos WHERE status<>'removed'").first<any>();
+      const usage = await env.AMIZOK_DB.prepare("SELECT (SELECT COALESCE(SUM(size_bytes),0) FROM videos WHERE status<>'removed') + (SELECT COALESCE(SUM(size_bytes),0) FROM sounds WHERE media_key IS NOT NULL) AS total").first<any>();
       if (Number(usage?.total ?? 0) + size > 900 * 1024 * 1024) {
         return reply({ error: "FREE_STORAGE_LIMIT_REACHED", message: "تم الوصول إلى حد التخزين المجاني المخصص للتطبيق؛ أوقف الرفع واحذف فيديوهات غير لازمة قبل المتابعة" }, 413);
       }
