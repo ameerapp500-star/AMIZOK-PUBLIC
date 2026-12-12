@@ -1328,7 +1328,7 @@ export default {
       const query = (url.searchParams.get("q") ?? "").trim().slice(0,80);
       const pattern = "%" + query + "%";
       const rows = await env.AMIZOK_DB.prepare(
-        "SELECT s.id,s.title,COALESCE(u.display_name,u.handle,'AMIZOK') AS creator FROM sounds s LEFT JOIN users u ON u.id=s.creator_id WHERE s.rights_confirmed=1 AND s.media_key IS NOT NULL AND (s.title LIKE ? OR u.handle LIKE ? OR u.display_name LIKE ?) ORDER BY s.created_at DESC LIMIT 40"
+        "SELECT s.id,s.title,COALESCE(u.display_name,u.handle,'AMIZOK') AS creator,s.license_name,s.license_url,s.attribution_text,s.source_page_url FROM sounds s LEFT JOIN users u ON u.id=s.creator_id WHERE s.rights_confirmed=1 AND (s.media_key IS NOT NULL OR s.source_url IS NOT NULL) AND (s.title LIKE ? OR u.handle LIKE ? OR u.display_name LIKE ?) ORDER BY s.created_at DESC LIMIT 40"
       ).bind(pattern,pattern,pattern).all();
       return reply({ sounds: rows.results ?? [] });
     }
@@ -1350,7 +1350,7 @@ export default {
         return reply({ error:"SOUND_UPLOAD_INVALID", message:"اختر ملفاً صوتياً مدعوماً بحجم لا يتجاوز 15 ميغابايت، واكتب اسمه وأكد امتلاك حقوق استخدامه." },400);
       }
       const usage = await env.AMIZOK_DB.prepare(
-        "SELECT (SELECT COALESCE(SUM(size_bytes),0) FROM videos WHERE status<>'removed') + (SELECT COALESCE(SUM(size_bytes),0) FROM sounds) AS total"
+        "SELECT (SELECT COALESCE(SUM(size_bytes),0) FROM videos WHERE status<>'removed') + (SELECT COALESCE(SUM(size_bytes),0) FROM sounds WHERE media_key IS NOT NULL) AS total"
       ).first<any>();
       if (Number(usage?.total ?? 0) + size > 900 * 1024 * 1024) {
         return reply({ error:"FREE_STORAGE_LIMIT_REACHED", message:"تم الوصول إلى حد التخزين المجاني المخصص للتطبيق." },413);
@@ -1383,9 +1383,17 @@ export default {
     if (soundMediaMatch && method === "GET") {
       const soundId = decodeURIComponent(soundMediaMatch[1]);
       const sound = await env.AMIZOK_DB.prepare(
-        "SELECT media_key,mime_type FROM sounds WHERE id=? AND rights_confirmed=1"
+        "SELECT media_key,mime_type,source_url FROM sounds WHERE id=? AND rights_confirmed=1"
       ).bind(soundId).first<any>();
-      if (!sound?.media_key) return reply({ error:"SOUND_UNAVAILABLE" },404);
+      if (!sound?.media_key && !sound?.source_url) return reply({ error:"SOUND_UNAVAILABLE" },404);
+      if (sound.source_url) {
+        let source: URL;
+        try { source = new URL(String(sound.source_url)); } catch { return reply({ error:"SOUND_SOURCE_INVALID" },502); }
+        if (source.protocol !== "https:" || source.hostname !== "upload.wikimedia.org") {
+          return reply({ error:"SOUND_SOURCE_NOT_ALLOWED" },502);
+        }
+        return Response.redirect(source.toString(),302);
+      }
       if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) return reply({ error:"MEDIA_STORAGE_NOT_CONFIGURED" },503);
       const upstreamHeaders = storageHeaders(env);
       if (request.headers.has("Range") && !request.headers.has("If-Range")) {
@@ -1424,15 +1432,20 @@ export default {
       }
       const visibility = url.searchParams.get("visibility") ?? "public";
       if (!["public","followers","private"].includes(visibility)) return reply({ error: "VISIBILITY_INVALID" }, 400);
-      const caption = (url.searchParams.get("caption") ?? "").slice(0,2000);
+      const userCaption = (url.searchParams.get("caption") ?? "").slice(0,2000);
       const durationMs = isImage ? 0 : Math.max(0,Math.min(600000,Number(url.searchParams.get("duration_ms") ?? 0) || 0));
       const soundId = String(url.searchParams.get("sound_id") ?? "").trim();
+      let soundAttribution = "";
       if (soundId) {
         const sound = await env.AMIZOK_DB.prepare(
-          "SELECT id FROM sounds WHERE id=? AND rights_confirmed=1 AND media_key IS NOT NULL"
-        ).bind(soundId).first();
+          "SELECT id,attribution_text FROM sounds WHERE id=? AND rights_confirmed=1 AND (media_key IS NOT NULL OR source_url IS NOT NULL)"
+        ).bind(soundId).first<any>();
         if (!sound) return reply({ error:"SOUND_UNAVAILABLE" },404);
+        soundAttribution = String(sound.attribution_text ?? "").trim().slice(0,500);
       }
+      const caption = soundAttribution
+        ? (userCaption.slice(0, Math.max(0, 2000 - soundAttribution.length - 1)) + "\n" + soundAttribution).slice(0,2000)
+        : userCaption;
       const remixSourceId = String(url.searchParams.get("remix_of") ?? "").trim();
       const remixType = String(url.searchParams.get("remix_type") ?? "").trim();
       if ((remixSourceId && !["duet","stitch"].includes(remixType)) ||
