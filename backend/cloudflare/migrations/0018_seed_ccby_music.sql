@@ -6,7 +6,7 @@ VALUES
  'https://upload.wikimedia.org/wikipedia/commons/b/b2/Audionautix-com-ccby-30secondclassical.mp3',
  'https://commons.wikimedia.org/wiki/File:Audionautix-com-ccby-30secondclassical.mp3',
  'Jason Shaw / Audionautix.com','Classical / Soundtrack','Bright, Sad','CC BY 3.0','https://creativecommons.org/licenses/by/3.0/',
- 'Music by Jason Shaw / Audionautix.com. Used as background audio in a video (may be trimmed or mixed). Licensed CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Source: https://commons.wikimedia.org/wiki/File:Audionautix-com-ccby-30secondclassical.mp3'),
+ 'Track: 30 Second Classical. Track: Glitch. Track: Acoustic Meditation. Track: Algorithm. Track: Acoustic Blues. Track: Hip Hop 1. Track: Happy Ukulele. Track: Dark Mystery. Track: Epic Series. Music by Jason Shaw / Audionautix.com. Used as background audio in a video (may be trimmed or mixed). Licensed CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/). Source: https://commons.wikimedia.org/wiki/File:Audionautix-com-ccby-30secondclassical.mp3'),
 ('audionautix-glitch','Glitch',NULL,NULL,1,'audio/mpeg',520320,
  'https://upload.wikimedia.org/wikipedia/commons/b/b7/Audionautix-com-ccby-glitch.mp3',
  'https://commons.wikimedia.org/wiki/File:Audionautix-com-ccby-glitch.mp3',
