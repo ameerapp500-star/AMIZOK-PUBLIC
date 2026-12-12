@@ -1,0 +1,217 @@
+package com.ameer.amizok.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.view.CameraController
+import androidx.camera.view.LifecycleCameraController
+import androidx.camera.view.PreviewView
+import androidx.camera.video.FileOutputOptions
+import androidx.camera.video.VideoRecordEvent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.FlipCameraAndroid
+import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import java.io.File
+
+@Composable
+internal fun CreatorCameraScreen(
+    onClose: () -> Unit,
+    onVideoReady: (Uri) -> Unit,
+    onGallery: () -> Unit
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var hasPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    var recording by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var useFrontCamera by remember { mutableStateOf(false) }
+    var flashEnabled by remember { mutableStateOf(false) }
+    var recordingHandle by remember { mutableStateOf<androidx.camera.video.Recording?>(null) }
+    val controller = remember {
+        LifecycleCameraController(context).apply {
+            setEnabledUseCases(CameraController.VIDEO_CAPTURE)
+            cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
+        }
+    }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        hasPermission = grants[Manifest.permission.CAMERA] == true
+        if (!hasPermission) error = "اسمح للتطبيق باستخدام الكاميرا حتى تقدر تصوّر."
+    }
+
+    DisposableEffect(controller, lifecycleOwner) {
+        if (hasPermission) controller.bindToLifecycle(lifecycleOwner)
+        onDispose {
+            recordingHandle?.stop()
+            controller.unbind()
+        }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        if (hasPermission) {
+            AndroidView(
+                factory = { ctx ->
+                    PreviewView(ctx).apply {
+                        scaleType = PreviewView.ScaleType.FILL_CENTER
+                        implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                        this.controller = controller
+                    },
+                },
+                update = { it.controller = controller },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("نحتاج إذن الكاميرا", color = Color.White, fontSize = 20.sp)
+                Spacer(Modifier.height(10.dp))
+                Button(onClick = {
+                    permissionLauncher.launch(arrayOf(Manifest.permission.CAMERA))
+                }) { Text("السماح بالكاميرا") }
+            }
+        }
+
+        Row(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                .background(Color(0x99000000)).padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onClose, enabled = !recording) {
+                Icon(Icons.Default.Close, null, tint = Color.White)
+            }
+            Spacer(Modifier.weight(1f))
+            Text("AMIZOK", color = Color.White, fontSize = 17.sp)
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = {
+                useFrontCamera = !useFrontCamera
+                controller.cameraSelector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+            }, enabled = hasPermission && !recording) {
+                Icon(Icons.Default.FlipCameraAndroid, null, tint = Color.White)
+            }
+        }
+
+        Column(
+            Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(22.dp)
+        ) {
+            CameraTool(Icons.Default.FlashOn, "الفلاش", flashEnabled) {
+                flashEnabled = !flashEnabled
+                controller.enableTorch(flashEnabled)
+            }
+            CameraTool(Icons.Default.GridOn, "الشبكة", false) { error = "الشبكة الإرشادية قيد التفعيل." }
+        }
+
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Color(0xAA000000)).padding(horizontal = 22.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("15ث", color = Color.LightGray, fontSize = 12.sp)
+                Spacer(Modifier.width(18.dp))
+                Text("60ث", color = Color.White, fontSize = 13.sp)
+                Spacer(Modifier.width(18.dp))
+                Text("3د", color = Color.LightGray, fontSize = 12.sp)
+            }
+            Spacer(Modifier.height(18.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                IconButton(onClick = onGallery, enabled = !recording) {
+                    Icon(Icons.Default.PhotoLibrary, "المعرض", tint = Color.White, modifier = Modifier.size(30.dp))
+                }
+                Box(
+                    Modifier.size(78.dp).border(4.dp, Color.White, CircleShape)
+                        .padding(7.dp).background(if (recording) Color(0xFFFF3040) else Color(0xFFFF1744), CircleShape)
+                        .clickable(enabled = hasPermission) {
+                            if (recording) {
+                                recordingHandle?.stop()
+                                recordingHandle = null
+                                recording = false
+                            } else {
+                                val output = File(context.cacheDir, "amizok-video-${System.currentTimeMillis()}.mp4")
+                                val options = FileOutputOptions.Builder(output).build()
+                                recording = true
+                                error = null
+                                recordingHandle = controller.startRecording(
+                                    options,
+                                    false,
+                                    ContextCompat.getMainExecutor(context),
+                                    object : androidx.camera.video.Recorder.VideoRecordEventListener {
+                                        override fun onVideoRecordEvent(event: VideoRecordEvent) {
+                                            when (event) {
+                                                is VideoRecordEvent.Finalize -> {
+                                                    recording = false
+                                                    recordingHandle = null
+                                                    if (!event.hasError() && output.exists() && output.length() > 0L) {
+                                                        onVideoReady(Uri.fromFile(output))
+                                                    } else {
+                                                        error = "تعذر حفظ الفيديو. جرّب مرة ثانية."
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (recording) Icon(Icons.Default.Stop, null, tint = Color.White, modifier = Modifier.size(34.dp))
+                }
+                IconButton(onClick = onClose, enabled = !recording) {
+                    Text("✕", color = Color.White, fontSize = 22.sp)
+                }
+            }
+            Spacer(Modifier.height(9.dp))
+            Text(if (recording) "اضغط لإيقاف التسجيل" else "اضغط للتسجيل", color = Color.White, fontSize = 12.sp)
+            error?.let { Text(it, color = Color(0xFFFF8995), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun CameraTool(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onClick() }) {
+        Surface(color = if (active) Color(0xCCFFFFFF) else Color(0x88000000), shape = CircleShape) {
+            Icon(icon, null, tint = if (active) Color.Black else Color.White, modifier = Modifier.padding(10.dp).size(22.dp))
+        }
+        Text(label, color = Color.White, fontSize = 10.sp)
+    }
+}
