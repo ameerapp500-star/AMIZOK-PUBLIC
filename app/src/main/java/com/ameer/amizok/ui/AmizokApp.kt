@@ -1366,8 +1366,8 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
         ) {
             AmizokBrandMark(Modifier.size(42.dp))
             Column {
-                Text("اكتشف أميزوك", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                Text("محتوى وأشخاص وأفكار جديدة كل يوم", color = Color(0xFF9CB2C1), fontSize = 11.sp)
+                Text("استكشاف", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                Text("اكتشف الفيديوهات والحسابات والمواضيع الرائجة", color = Color(0xFF9CB2C1), fontSize = 11.sp)
             }
         }
         if (api.isConfigured && api.isSignedIn) {
