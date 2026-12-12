@@ -110,6 +110,9 @@ CREATE TABLE IF NOT EXISTS sounds (
   title TEXT NOT NULL,
   creator_id TEXT REFERENCES users(id) ON DELETE SET NULL,
   media_key TEXT,
+  rights_confirmed INTEGER NOT NULL DEFAULT 0 CHECK (rights_confirmed IN (0,1)),
+  mime_type TEXT NOT NULL DEFAULT 'audio/mpeg',
+  size_bytes INTEGER NOT NULL DEFAULT 0 CHECK (size_bytes >= 0),
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS video_sounds (
