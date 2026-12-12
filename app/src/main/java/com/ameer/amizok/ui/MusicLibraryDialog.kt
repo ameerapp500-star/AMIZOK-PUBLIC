@@ -1,5 +1,6 @@
 package com.ameer.amizok.ui
 
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -141,6 +142,20 @@ fun MusicLibraryDialog(
                                 )
                                 sound.attributionText?.takeIf { it.isNotBlank() }?.let {
                                     Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                                }
+                                if (sound.sourcePageUrl != null || sound.licenseUrl != null) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        sound.sourcePageUrl?.let { url ->
+                                            TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) {
+                                                Text("المصدر")
+                                            }
+                                        }
+                                        sound.licenseUrl?.let { url ->
+                                            TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) {
+                                                Text("الترخيص")
+                                            }
+                                        }
+                                    }
                                 }
                             }
                             TextButton(
