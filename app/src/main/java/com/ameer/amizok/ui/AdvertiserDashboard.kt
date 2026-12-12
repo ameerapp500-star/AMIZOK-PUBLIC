@@ -1,0 +1,224 @@
+package com.ameer.amizok.ui
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import com.ameer.amizok.data.AmizokApiClient
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+
+@Composable
+internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin: Boolean) {
+    val scope = rememberCoroutineScope()
+    var profile by remember { mutableStateOf<JSONObject?>(null) }
+    var campaigns by remember { mutableStateOf<org.json.JSONArray?>(null) }
+    var adminData by remember { mutableStateOf<JSONObject?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var businessName by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var contactUrl by remember { mutableStateOf("") }
+    var businessProvince by remember { mutableStateOf("all_iraq") }
+    var businessProvinceExpanded by remember { mutableStateOf(false) }
+    var title by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+    var mediaUrl by remember { mutableStateOf("") }
+    var mediaType by remember { mutableStateOf("image") }
+    var destinationUrl by remember { mutableStateOf("") }
+    var contactPhone by remember { mutableStateOf("") }
+    var targetProvince by remember { mutableStateOf("all_iraq") }
+    var targetProvinceExpanded by remember { mutableStateOf(false) }
+    var packageDays by remember { mutableIntStateOf(7) }
+    var paymentAmounts by remember { mutableStateOf(mapOf<String,String>()) }
+    var campaignPrices by remember { mutableStateOf(mapOf<String,String>()) }
+    var expenseAmount by remember { mutableStateOf("") }
+    var expenseCategory by remember { mutableStateOf("") }
+    var expenseNote by remember { mutableStateOf("") }
+    var paymentMethod by remember { mutableStateOf("cash") }
+    var paymentMethodExpanded by remember { mutableStateOf(false) }
+
+    suspend fun refresh() {
+        val own = api.advertiserProfile()
+        profile = own.optJSONObject("profile")
+        campaigns = own.optJSONArray("campaigns")
+        if (isAdmin) adminData = api.adminAdvertising()
+    }
+    LaunchedEffect(enabled, isAdmin) {
+        if (enabled) runCatching { refresh() }.onFailure { message = it.message ?: "تعذر تحميل بيانات المعلنين." }
+    }
+    val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            runCatching {
+                val uploaded = api.uploadAdvertiserMedia(uri)
+                mediaUrl = uploaded.optString("mediaUrl")
+                mediaType = uploaded.optString("mediaType", "image")
+                message = "تم رفع ملف الإعلان بنجاح."
+            }.onFailure { message = it.message ?: "تعذر رفع ملف الإعلان." }
+            busy = false
+        }
+    }
+    if (!enabled) return
+
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp).background(Color(0xFF11131B), RoundedCornerShape(14.dp)).padding(12.dp)) {
+        Text("مركز المعلنين في AMIZOK", color = Color(0xFFFF6B87), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("إعلانات لجميع المحافظات العراقية.", color = Color.LightGray, fontSize = 11.sp)
+        message?.let { Text(it, color = Color(0xFFFFC66D), fontSize = 11.sp) }
+
+        if (profile == null || profile?.optString("status") == "rejected") {
+            Text("طلب اعتماد نشاطك التجاري", color = Color.White, fontWeight = FontWeight.Bold)
+            OutlinedTextField(businessName,{businessName=it},label={Text("اسم الشركة أو المحل")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+            OutlinedTextField(category,{category=it},label={Text("مجال النشاط")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+            OutlinedTextField(phone,{phone=it},label={Text("رقم الهاتف")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+            OutlinedTextField(contactUrl,{contactUrl=it},label={Text("رابط التواصل (اختياري)")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+            Box(Modifier.fillMaxWidth()) {
+                OutlinedButton(onClick={businessProvinceExpanded=true},modifier=Modifier.fillMaxWidth()) {
+                    Text("موقع النشاط: " + adProvinceLabel(businessProvince))
+                }
+                DropdownMenu(expanded=businessProvinceExpanded,onDismissRequest={businessProvinceExpanded=false}) {
+                    iraqiAdProvinces.forEach { (code,label) -> DropdownMenuItem(text={Text(label)},onClick={businessProvince=code;businessProvinceExpanded=false}) }
+                }
+            }
+            Button(enabled=!busy && businessName.isNotBlank() && category.isNotBlank() && phone.isNotBlank(),onClick={
+                scope.launch { busy=true; runCatching {
+                    api.applyAdvertiser(businessName,category,phone,contactUrl,businessProvince)
+                    message="استلمنا طلبك. سيظهر إنشاء الحملات بعد موافقة الإدارة."
+                    refresh()
+                }.onFailure { message=it.message ?: "تعذر إرسال الطلب." }; busy=false }
+            },modifier=Modifier.fillMaxWidth()) { Text("إرسال طلب اعتماد المعلن") }
+        } else {
+            val status = profile?.optString("status").orEmpty()
+            Text("حالة حساب المعلن: " + status,color=if(status=="approved") Color(0xFF8BE0A2) else Color(0xFFFFC66D))
+            profile?.optString("review_note")?.takeIf { it.isNotBlank() }?.let { Text("ملاحظة الإدارة: " + it,color=Color.LightGray,fontSize=11.sp) }
+            if (status == "approved") {
+                Text("إنشاء حملة إعلانية",color=Color.White,fontWeight=FontWeight.Bold)
+                OutlinedTextField(title,{title=it},label={Text("عنوان الإعلان")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+                OutlinedTextField(description,{description=it},label={Text("وصف الإعلان")},modifier=Modifier.fillMaxWidth())
+                OutlinedButton(onClick={mediaPicker.launch(arrayOf("image/*","video/*"))},enabled=!busy,modifier=Modifier.fillMaxWidth()) {
+                    Text(if(mediaUrl.isBlank()) "اختيار صورة أو فيديو من الهاتف" else "تغيير ملف الإعلان (" + mediaType + ")")
+                }
+                OutlinedTextField(destinationUrl,{destinationUrl=it},label={Text("رابط التواصل أو الموقع (اختياري)")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+                OutlinedTextField(contactPhone,{contactPhone=it},label={Text("رقم التواصل (اختياري)")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+                Box(Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick={targetProvinceExpanded=true},modifier=Modifier.fillMaxWidth()) {
+                        Text("استهداف الإعلان: " + adProvinceLabel(targetProvince))
+                    }
+                    DropdownMenu(expanded=targetProvinceExpanded,onDismissRequest={targetProvinceExpanded=false}) {
+                        iraqiAdProvinces.forEach { (code,label) -> DropdownMenuItem(text={Text(label)},onClick={targetProvince=code;targetProvinceExpanded=false}) }
+                    }
+                }
+                Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    listOf(7,15,30).forEach { days -> FilterChip(selected=packageDays==days,onClick={packageDays=days},label={Text(days.toString()+" يوم")}) }
+                }
+                Text("السعر يحدد بالاتفاق مع الإدارة. لا تعمل الحملة قبل الموافقة وتسجيل الدفع.",color=Color(0xFFFFC66D),fontSize=10.sp)
+                Button(enabled=!busy && title.length>=3 && mediaUrl.isNotBlank(),onClick={
+                    scope.launch { busy=true; runCatching {
+                        api.createAdCampaign(title,description,mediaType,mediaUrl,destinationUrl,contactPhone,targetProvince,packageDays)
+                        title=""; description=""; mediaUrl=""
+                        message="أرسلت الحملة للمراجعة. لن تظهر قبل الموافقة وتأكيد الدفع."
+                        refresh()
+                    }.onFailure { message=it.message ?: "تعذر إنشاء الحملة." }; busy=false }
+                },modifier=Modifier.fillMaxWidth()) { Text("إرسال الحملة للمراجعة") }
+            }
+            Text("حملاتي الإعلانية",color=Color.White,fontWeight=FontWeight.Bold)
+            val own = campaigns
+            if(own==null || own.length()==0) Text("لا توجد حملات بعد.",color=Color.LightGray,fontSize=11.sp)
+            else for(i in 0 until own.length()) {
+                val row=own.optJSONObject(i) ?: JSONObject()
+                val remaining=(row.optInt("price_iqd")-row.optInt("paid_iqd")).coerceAtLeast(0)
+                Text(row.optString("title")+" • "+row.optString("status")+" • "+row.optInt("package_days")+" يوم\nمشاهدات: "+row.optLong("impressions")+" • نقرات: "+row.optLong("clicks")+"\nالسعر: "+row.optInt("price_iqd")+" • المدفوع: "+row.optLong("paid_iqd")+" • المتبقي: "+remaining+" د.ع",
+                    color=Color.White,fontSize=11.sp,modifier=Modifier.fillMaxWidth().padding(vertical=4.dp).background(Color(0xFF20232E),RoundedCornerShape(8.dp)).padding(8.dp))
+            }
+        }
+
+        if(isAdmin) {
+            Divider(Modifier.padding(vertical=12.dp),color=Color.DarkGray)
+            Text("إدارة المعلنين والإيرادات",color=Color(0xFFFF6B87),fontWeight=FontWeight.Bold)
+            val totals=adminData?.optJSONObject("totals") ?: JSONObject()
+            Text("المعلنون: "+totals.optLong("advertisers")+" • طلبات معلقة: "+totals.optLong("pendingAdvertisers"),color=Color.White,fontSize=11.sp)
+            Text("حملات نشطة: "+totals.optLong("activeCampaigns")+" • بانتظار المراجعة: "+totals.optLong("pendingCampaigns"),color=Color.White,fontSize=11.sp)
+            Text("مرات الظهور: "+totals.optLong("impressions")+" • النقرات: "+totals.optLong("clicks"),color=Color.White,fontSize=11.sp)
+            Text("الإيراد المستلم: "+totals.optLong("receivedIqd")+" د.ع",color=Color(0xFF8BE0A2),fontWeight=FontWeight.Bold,fontSize=12.sp)
+            Text("المبالغ المتبقية: "+totals.optLong("dueIqd")+" د.ع",color=Color(0xFFFFC66D),fontSize=12.sp)
+            Text("مصاريف المنصة: "+totals.optLong("expensesIqd")+" د.ع",color=Color.LightGray,fontSize=12.sp)
+            Text("صافي الربح المسجل: "+totals.optLong("netProfitIqd")+" د.ع",color=Color(0xFF8BE0A2),fontWeight=FontWeight.Bold,fontSize=13.sp)
+            Text("طلبات اعتماد المعلنين",color=Color.White,fontWeight=FontWeight.Bold)
+            val advertisers=adminData?.optJSONArray("advertisers")
+            var pending=0
+            if(advertisers!=null) for(i in 0 until advertisers.length()) {
+                val row=advertisers.optJSONObject(i) ?: continue
+                if(row.optString("status")!="pending") continue
+                pending++
+                Text(row.optString("business_name")+" • "+row.optString("category")+" • "+row.optString("province")+" • @"+row.optString("handle"),color=Color.White,fontSize=11.sp)
+                Row {
+                    TextButton(onClick={scope.launch { runCatching { api.reviewAdvertiser(row.optString("user_id"),"approved"); refresh(); message="تم اعتماد المعلن." }.onFailure { message=it.message } }}) { Text("اعتماد") }
+                    TextButton(onClick={scope.launch { runCatching { api.reviewAdvertiser(row.optString("user_id"),"rejected","يرجى مراجعة بيانات النشاط"); refresh(); message="تم رفض الطلب." }.onFailure { message=it.message } }}) { Text("رفض") }
+                }
+            }
+            if(pending==0) Text("لا توجد طلبات معلقة.",color=Color.LightGray,fontSize=10.sp)
+            Text("الحملات والمبالغ",color=Color.White,fontWeight=FontWeight.Bold)
+            val ads=adminData?.optJSONArray("campaigns")
+            var shown=0
+            if(ads!=null) for(i in 0 until ads.length()) {
+                val row=ads.optJSONObject(i) ?: continue
+                val state=row.optString("status")
+                if(state!="pending_review" && state!="pending_payment" && !(state=="active" && row.optInt("paid_iqd")<row.optInt("price_iqd"))) continue
+                shown++
+                val id=row.optString("id")
+                Text(row.optString("business_name")+" • "+row.optString("title")+" • "+state+" • "+row.optInt("package_days")+" يوم",color=Color.White,fontSize=11.sp)
+                Text("السعر المتفق عليه: "+row.optInt("price_iqd")+" د.ع • المستلم: "+row.optInt("paid_iqd")+" د.ع",color=Color.LightGray,fontSize=10.sp)
+                if(state=="pending_review") {
+                    OutlinedTextField(campaignPrices[id].orEmpty(),{campaignPrices=campaignPrices+(id to it.filter(Char::isDigit))},label={Text("سعر الحملة بالدينار العراقي")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+                    Row {
+                        TextButton(enabled=!busy && (campaignPrices[id]?.toIntOrNull() ?: 0)>0,onClick={scope.launch { busy=true; runCatching { api.reviewAdCampaign(id,"approved",priceIqd=campaignPrices[id]!!.toInt()); campaignPrices=campaignPrices-id; refresh(); message="تم تحديد السعر والموافقة؛ الحملة تنتظر اكتمال الدفع." }.onFailure { message=it.message }; busy=false }}) { Text("موافقة وتحديد السعر") }
+                        TextButton(enabled=!busy,onClick={scope.launch { runCatching { api.reviewAdCampaign(id,"rejected","الإعلان لا يطابق شروط المنصة"); refresh(); message="تم رفض الحملة." }.onFailure { message=it.message } }}) { Text("رفض") }
+                    }
+                } else if(state=="pending_payment" || (state=="active" && row.optInt("paid_iqd")<row.optInt("price_iqd"))) {
+                    OutlinedTextField(paymentAmounts[id].orEmpty(),{paymentAmounts=paymentAmounts+(id to it.filter(Char::isDigit))},label={Text("الدفعة المستلمة بالدينار")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+                    Box(Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick={paymentMethodExpanded=true},modifier=Modifier.fillMaxWidth()) {
+                            Text("طريقة الدفع: " + when(paymentMethod) { "zain_cash" -> "زين كاش"; "superqi" -> "سوبر كي"; "bank_transfer" -> "تحويل مصرفي"; "other" -> "أخرى"; else -> "نقداً" })
+                        }
+                        DropdownMenu(expanded=paymentMethodExpanded,onDismissRequest={paymentMethodExpanded=false}) {
+                            listOf("cash" to "نقداً","zain_cash" to "زين كاش","superqi" to "سوبر كي","bank_transfer" to "تحويل مصرفي","other" to "أخرى").forEach { (code,label) ->
+                                DropdownMenuItem(text={Text(label)},onClick={paymentMethod=code;paymentMethodExpanded=false})
+                            }
+                        }
+                    }
+                    val amountNow=paymentAmounts[id]?.toIntOrNull() ?: 0
+                    val remaining=(row.optInt("price_iqd")-row.optInt("paid_iqd")).coerceAtLeast(0)
+                    Button(enabled=!busy && amountNow>0 && amountNow<=remaining,onClick={
+                        scope.launch { busy=true; runCatching {
+                            val result=api.recordAdPayment(id,amountNow,paymentMethod)
+                            paymentAmounts=paymentAmounts-id
+                            message=if(result.optString("status")=="active") "اكتمل الدفع وتفعّلت الحملة." else "تم تسجيل الدفعة. المتبقي "+result.optInt("remainingIqd")+" د.ع."
+                            refresh()
+                        }.onFailure { message=it.message ?: "تعذر تسجيل الدفع." }; busy=false }
+                    }) { Text("تسجيل الدفعة") }
+                }
+            }
+            if(shown==0) Text("لا توجد حملات تنتظر إجراءً إدارياً.",color=Color.LightGray,fontSize=10.sp)
+            Divider(Modifier.padding(vertical=10.dp),color=Color.DarkGray)
+            Text("تسجيل مصروف للمنصة",color=Color.White,fontWeight=FontWeight.Bold)
+            OutlinedTextField(expenseAmount,{expenseAmount=it.filter(Char::isDigit)},label={Text("المبلغ بالدينار العراقي")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+            OutlinedTextField(expenseCategory,{expenseCategory=it},label={Text("نوع المصروف: استضافة، تسويق، صيانة...")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+            OutlinedTextField(expenseNote,{expenseNote=it},label={Text("ملاحظات (اختياري)")},modifier=Modifier.fillMaxWidth())
+            Button(enabled=!busy && (expenseAmount.toIntOrNull() ?: 0)>0 && expenseCategory.trim().length>=2,onClick={scope.launch { busy=true; runCatching { api.recordPlatformExpense(expenseAmount.toInt(),expenseCategory.trim(),expenseNote.trim()); expenseAmount=""; expenseCategory=""; expenseNote=""; message="تم تسجيل المصروف."; refresh() }.onFailure { message=it.message ?: "تعذر تسجيل المصروف." }; busy=false }},modifier=Modifier.fillMaxWidth()) { Text("حفظ المصروف") }
+            Text("آخر المصاريف المسجلة",color=Color.White,fontWeight=FontWeight.Bold)
+            val expenses=adminData?.optJSONArray("expenses")
+            if(expenses==null || expenses.length()==0) Text("لا توجد مصاريف مسجلة.",color=Color.LightGray,fontSize=10.sp)
+            else for(i in 0 until minOf(expenses.length(),10)) { val expense=expenses.optJSONObject(i) ?: continue; Text(expense.optString("category")+" • "+expense.optLong("amount_iqd")+" د.ع • "+expense.optString("note"),color=Color.LightGray,fontSize=10.sp) }
+            TextButton(onClick={scope.launch { runCatching { refresh() }.onFailure { message=it.message } }}) { Text("تحديث بيانات المعلنين") }
+        }
+    }
+}

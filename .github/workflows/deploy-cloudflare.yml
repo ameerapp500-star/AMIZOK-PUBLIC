@@ -1,0 +1,157 @@
+name: AMIZOK Cloudflare Deploy
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "backend/cloudflare/src/**"
+      - "backend/cloudflare/migrations/**"
+      - "backend/cloudflare/wrangler.toml"
+      - ".github/workflows/deploy-cloudflare.yml"
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/cloudflare
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Check deployment secrets
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          ADMIN_HANDLES: ${{ secrets.ADMIN_HANDLES }}
+        run: |
+          for name in CF_API_TOKEN CF_ACCOUNT_ID SESSION_SECRET SUPABASE_SECRET_KEY ADMIN_HANDLES; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              exit 1
+            fi
+          done
+          if [ "${#SESSION_SECRET}" -lt 32 ]; then
+            echo "::error::SESSION_SECRET must contain at least 32 characters."
+            exit 1
+          fi
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install Wrangler
+        run: npm install --no-save --legacy-peer-deps wrangler@4
+      - name: Type-check Worker
+        run: npm run typecheck
+      - name: Provision dedicated free-tier D1 and workers.dev resources
+        id: provision
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          trap 'rc=$?; echo "::error::Cloudflare provisioning stopped at command: ${BASH_COMMAND} (exit ${rc})"; exit "$rc"' ERR
+          API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID"
+          AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+
+          D1_STATUS="$(curl -sS -o /tmp/amizok-d1-response.json -w '%{http_code}' -H "$AUTH" "$API/d1/database")"
+          if [ "$D1_STATUS" != "200" ]; then
+            echo "::error::Cloudflare D1 list request failed (HTTP $D1_STATUS)."
+            jq -r '.errors[]? | "Cloudflare error code: \(.code // "unknown"); message: \(.message // "No message")"' /tmp/amizok-d1-response.json || true
+            exit 1
+          fi
+          D1_LIST="$(cat /tmp/amizok-d1-response.json)"
+          DB_ID="$(printf '%s' "$D1_LIST" | jq -r '.result[]? | select(.name == "amizok-db") | .uuid' | head -n1)"
+          if [ -z "$DB_ID" ]; then
+            D1_CREATE_STATUS="$(curl -sS -o /tmp/amizok-d1-create-response.json -w '%{http_code}' -X POST -H "$AUTH" -H 'Content-Type: application/json' --data '{"name":"amizok-db"}' "$API/d1/database")"
+            if [ "$D1_CREATE_STATUS" != "200" ] && [ "$D1_CREATE_STATUS" != "201" ]; then
+              echo "::error::Cloudflare D1 create request failed (HTTP $D1_CREATE_STATUS)."
+              jq -r '.errors[]? | "Cloudflare error code: \(.code // "unknown"); message: \(.message // "No message")"' /tmp/amizok-d1-create-response.json || cat /tmp/amizok-d1-create-response.json
+              exit 1
+            fi
+            D1_CREATE="$(cat /tmp/amizok-d1-create-response.json)"
+            if ! printf '%s' "$D1_CREATE" | jq -e '.success == true' >/dev/null; then
+              echo "::error::Cloudflare D1 create response did not report success."
+              jq -r '.errors[]? | "Cloudflare error code: \(.code // "unknown"); message: \(.message // "No message")"' /tmp/amizok-d1-create-response.json || true
+              exit 1
+            fi
+            DB_ID="$(printf '%s' "$D1_CREATE" | jq -r '.result.uuid // empty')"
+          fi
+          if [[ ! "$DB_ID" =~ ^[0-9a-fA-F-]{36}$ ]]; then
+            echo "::error::Cloudflare did not return a valid D1 database ID."
+            exit 1
+          fi
+
+          SUBDOMAIN_JSON="$(curl -sS -H "$AUTH" "$API/workers/subdomain")"
+          WORKERS_SUBDOMAIN="$(printf '%s' "$SUBDOMAIN_JSON" | jq -r '.result.subdomain // empty')"
+          if [ -z "$WORKERS_SUBDOMAIN" ]; then
+            SUBDOMAIN_CREATE="$(curl -fsS -X PUT -H "$AUTH" -H 'Content-Type: application/json' \
+              --data '{"subdomain":"amizok-ameerapp500"}' "$API/workers/subdomain")"
+            printf '%s' "$SUBDOMAIN_CREATE" | jq -e '.success == true' >/dev/null
+            WORKERS_SUBDOMAIN="$(printf '%s' "$SUBDOMAIN_CREATE" | jq -r '.result.subdomain')"
+          fi
+          if [ -z "$WORKERS_SUBDOMAIN" ]; then
+            echo "::error::Could not configure a workers.dev subdomain."
+            exit 1
+          fi
+          echo "subdomain=$WORKERS_SUBDOMAIN" >> "$GITHUB_OUTPUT"
+          sed -i "s/REPLACE_WITH_D1_DATABASE_ID/$DB_ID/" wrangler.toml
+      - name: Apply D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+        run: npx wrangler d1 migrations apply amizok-db --remote
+      - name: Set encrypted session secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+        run: printf '%s' "$SESSION_SECRET" | npx wrangler secret put SESSION_SECRET
+      - name: Set encrypted Supabase Storage secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: printf '%s' "$SUPABASE_SECRET_KEY" | npx wrangler secret put SUPABASE_SECRET_KEY
+      - name: Set encrypted admin handles secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          ADMIN_HANDLES: ${{ secrets.ADMIN_HANDLES }}
+        run: printf '%s' "$ADMIN_HANDLES" | npx wrangler secret put ADMIN_HANDLES
+      - name: Deploy Worker
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          WORKERS_SUBDOMAIN: ${{ steps.provision.outputs.subdomain }}
+        run: |
+          npx wrangler deploy
+          echo "worker_url=https://amizok-api.$WORKERS_SUBDOMAIN.workers.dev" >> "$GITHUB_OUTPUT"
+      - name: Smoke-test Google nonce endpoint
+        env:
+          WORKER_URL: ${{ steps.deploy.outputs.worker_url }}
+        run: |
+          set -euo pipefail
+          RESPONSE="$(curl --connect-timeout 10 --max-time 20 -fsS -X POST \
+            -H 'Content-Type: application/json' \
+            --data '{}' \
+            "$WORKER_URL/auth/google/nonce")"
+          printf '%s' "$RESPONSE" | jq -e '.nonce | type == "string" and length >= 20' >/dev/null
+          echo "Google nonce endpoint responded successfully."
+      - name: Build Android APK with the deployed API URL
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKER_URL: ${{ steps.deploy.outputs.worker_url }}
+        run: |
+          curl -fsS -X POST -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            -H 'Content-Type: application/json' \
+            --data "$(jq -n --arg url "$WORKER_URL" --arg ref "$GITHUB_REF_NAME" '{ref:$ref,inputs:{api_base_url:$url}}')" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/android.yml/dispatches"

@@ -1,0 +1,539 @@
+import sqlite3
+from pathlib import Path
+
+db = sqlite3.connect(":memory:")
+db.execute("PRAGMA foreign_keys = ON")
+db.executescript(Path("migrations/0001_init.sql").read_text())
+db.executescript(Path("migrations/0002_google_auth.sql").read_text())
+db.executescript(Path("migrations/0003_video_shares.sql").read_text())
+db.executescript(Path("migrations/0004_video_reposts.sql").read_text())
+db.executescript(Path("migrations/0005_stories.sql").read_text())
+db.executescript(Path("migrations/0006_wallet_gifts.sql").read_text())
+db.executescript(Path("migrations/0007_creator_subscriptions.sql").read_text())
+db.executescript(Path("migrations/0008_user_suspension.sql").read_text())
+db.executescript(Path("migrations/0009_profile_visits.sql").read_text())
+db.executescript(Path("migrations/0010_advertising.sql").read_text())
+db.executescript(Path("migrations/0011_platform_finances.sql").read_text())
+db.executescript(Path("migrations/0012_image_posts.sql").read_text())
+
+users = [
+    ("owner_public", "public_owner", 0),
+    ("owner_private", "private_owner", 1),
+    ("viewer", "viewer", 0),
+    ("blocked_owner", "blocked_owner", 0),
+]
+db.executemany(
+    "INSERT INTO users (id, handle, display_name, is_private) VALUES (?, ?, ?, ?)",
+    [(uid, handle, handle, private) for uid, handle, private in users],
+)
+
+# Profile visits are unique per visitor per day and exclude self-visits at the API layer.
+db.execute("INSERT OR IGNORE INTO profile_visits (profile_id,visitor_id,visit_day) VALUES ('owner_public','viewer','2026-12-12')")
+db.execute("INSERT OR IGNORE INTO profile_visits (profile_id,visitor_id,visit_day) VALUES ('owner_public','viewer','2026-12-12')")
+assert db.execute("SELECT COUNT(*) FROM profile_visits WHERE profile_id='owner_public'").fetchone() == (1,)
+db.execute("INSERT OR IGNORE INTO profile_visits (profile_id,visitor_id,visit_day) VALUES ('owner_public','owner_private','2026-12-12')")
+db.execute("INSERT OR IGNORE INTO blocks (blocker_id,blocked_id) VALUES ('owner_public','viewer')")
+visible_profile_visitors = db.execute("""
+    SELECT pv.visitor_id,MAX(pv.created_at)
+    FROM profile_visits pv
+    WHERE pv.profile_id='owner_public' AND pv.visitor_id<>'owner_public'
+      AND NOT EXISTS (
+        SELECT 1 FROM blocks b
+        WHERE (b.blocker_id='owner_public' AND b.blocked_id=pv.visitor_id)
+           OR (b.blocker_id=pv.visitor_id AND b.blocked_id='owner_public')
+      )
+    GROUP BY pv.visitor_id
+    ORDER BY MAX(pv.created_at) DESC
+    LIMIT 50
+""").fetchall()
+assert {row[0] for row in visible_profile_visitors} == {"owner_private"}, visible_profile_visitors
+db.execute("DELETE FROM blocks WHERE blocker_id='owner_public' AND blocked_id='viewer'")
+
+# Account suspension defaults to active and can be reversed by an administrator.
+assert db.execute("SELECT is_suspended FROM users WHERE id='viewer'").fetchone() == (0,)
+db.execute("UPDATE users SET is_suspended=1 WHERE id='viewer'")
+assert db.execute("SELECT is_suspended FROM users WHERE id='viewer'").fetchone() == (1,)
+db.execute("UPDATE users SET is_suspended=0 WHERE id='viewer'")
+assert db.execute("SELECT is_suspended FROM users WHERE id='viewer'").fetchone() == (0,)
+videos = [
+    ("v_public", "owner_public", "public"),
+    ("v_private_account", "owner_private", "public"),
+    ("v_followers", "owner_public", "followers"),
+    ("v_private_video", "owner_public", "private"),
+    ("v_blocked", "blocked_owner", "public"),
+]
+db.executemany(
+    "INSERT INTO videos (id, user_id, caption, media_key, visibility, status) VALUES (?, ?, ?, ?, ?, 'published')",
+    [(vid, uid, vid, vid + ".mp4", visibility) for vid, uid, visibility in videos],
+)
+db.execute("INSERT INTO videos (id,user_id,caption,media_key,media_type,visibility,status) VALUES ('v_image','owner_public','صورة اختبار','posts/photo.jpg','image','public','hidden')")
+assert db.execute("SELECT media_type FROM videos WHERE id='v_public'").fetchone() == ("video",)
+assert db.execute("SELECT media_type FROM videos WHERE id='v_image'").fetchone() == ("image",)
+try:
+    db.execute("INSERT INTO videos (id,user_id,media_key,media_type) VALUES ('v_bad_type','owner_public','bad.bin','audio')")
+    raise AssertionError("Unsupported post media types must be rejected.")
+except sqlite3.IntegrityError:
+    pass
+db.execute(
+    "INSERT INTO follows (follower_id, followed_id, status) VALUES ('viewer', 'owner_private', 'accepted')"
+)
+db.execute(
+    "INSERT INTO blocks (blocker_id, blocked_id) VALUES ('viewer', 'blocked_owner')"
+)
+
+feed_sql = """
+SELECT v.id
+FROM videos v JOIN users u ON u.id=v.user_id
+WHERE v.status='published' AND v.visibility='public'
+  AND (? IS NULL OR NOT EXISTS(
+    SELECT 1 FROM blocks b WHERE b.blocker_id=? AND b.blocked_id=u.id
+  ) AND NOT EXISTS(
+    SELECT 1 FROM blocks b2 WHERE b2.blocker_id=u.id AND b2.blocked_id=?
+  ))
+  AND (u.is_private=0 OR u.id=? OR EXISTS(
+    SELECT 1 FROM follows f
+    WHERE f.follower_id=? AND f.followed_id=u.id AND f.status='accepted'
+  ))
+ORDER BY v.id
+"""
+
+anonymous = {row[0] for row in db.execute(feed_sql, (None, None, None, None, None))}
+assert anonymous == {"v_public", "v_blocked"}, anonymous  # Anonymous viewers have no per-user block list.
+
+viewer = {row[0] for row in db.execute(feed_sql, ("viewer", "viewer", "viewer", "viewer", "viewer"))}
+assert viewer == {"v_private_account", "v_public"}, viewer
+
+owner = {row[0] for row in db.execute(feed_sql, ("owner_private",) * 5)}
+assert "v_private_account" in owner, owner
+assert "v_blocked" not in viewer, viewer
+assert "v_followers" not in viewer and "v_private_video" not in viewer, viewer
+
+required_tables = {
+    "users", "videos", "follows", "likes", "saves", "comments",
+    "notifications", "conversations", "conversation_members", "messages",
+    "blocks", "reports", "sounds", "video_sounds", "video_views",
+    "auth_identities", "google_auth_nonces", "video_shares", "video_reposts", "stories", "story_views", "wallet_accounts", "wallet_transactions",
+    "advertiser_profiles", "ad_campaigns", "ad_campaign_events", "advertiser_payments", "advertiser_media", "platform_expenses",
+}
+tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+assert required_tables <= tables, required_tables - tables
+assert not list(db.execute("PRAGMA foreign_key_check"))
+
+# Google identities are provider-scoped, unique, and cascade with their AMIZOK account.
+db.execute(
+    "INSERT INTO auth_identities (provider,provider_subject,user_id) VALUES ('google','google-sub-owner','owner_public')"
+)
+db.execute(
+    "INSERT INTO google_auth_nonces (nonce,expires_at) VALUES ('one-time-nonce',strftime('%s','now')+300)"
+)
+assert db.execute(
+    "SELECT user_id FROM auth_identities WHERE provider='google' AND provider_subject='google-sub-owner'"
+).fetchone() == ("owner_public",)
+try:
+    db.execute(
+        "INSERT INTO auth_identities (provider,provider_subject,user_id) VALUES ('google','google-sub-owner','viewer')"
+    )
+    raise AssertionError("duplicate Google subject must be rejected")
+except sqlite3.IntegrityError:
+    pass
+db.execute("DELETE FROM users WHERE id='owner_public'")
+assert db.execute(
+    "SELECT COUNT(*) FROM auth_identities WHERE provider_subject='google-sub-owner'"
+).fetchone()[0] == 0
+# Restore the fixture user for the remaining inbox/search/analytics tests.
+db.execute(
+    "INSERT INTO users (id,handle,display_name,is_private) VALUES ('owner_public','public_owner','public_owner',0)"
+)
+# The cascade assertion also removed this user's videos; restore fixtures for later SQL checks.
+db.executemany(
+    "INSERT INTO videos (id,user_id,caption,media_key,visibility,status) VALUES (?,?,?,?,?,'published')",
+    [
+        ("v_public","owner_public","v_public","v_public.mp4","public"),
+        ("v_followers","owner_public","v_followers","v_followers.mp4","followers"),
+        ("v_private_video","owner_public","v_private_video","v_private_video.mp4","private"),
+    ],
+)
+
+
+
+# Advertiser campaign prices, partial payments, outstanding balances and expenses.
+db.execute(
+    "INSERT INTO advertiser_profiles (user_id,business_name,category,phone,status) VALUES ('viewer','Test Shop','Retail','07800000000','approved')"
+)
+db.execute(
+    "INSERT INTO ad_campaigns (id,advertiser_id,title,media_type,media_url,package_days,status,price_iqd) VALUES ('ad_campaign_1','viewer','Test campaign','image','https://example.test/ad.jpg',7,'pending_payment',100000)"
+)
+db.execute(
+    "INSERT INTO advertiser_payments (id,campaign_id,advertiser_id,amount_iqd,method,received_by) VALUES ('ad_payment_1','ad_campaign_1','viewer',40000,'zain_cash','owner_public')"
+)
+db.execute(
+    "INSERT INTO platform_expenses (id,amount_iqd,category,note,created_by) VALUES ('expense_1',10000,'Hosting','Monthly hosting','owner_public')"
+)
+finance = db.execute("""
+    SELECT
+      (SELECT COALESCE(SUM(amount_iqd),0) FROM advertiser_payments WHERE status='received'),
+      (SELECT COALESCE(SUM(amount_iqd),0) FROM platform_expenses),
+      (SELECT COALESCE(SUM(MAX(c.price_iqd-COALESCE((SELECT SUM(p.amount_iqd) FROM advertiser_payments p WHERE p.campaign_id=c.id AND p.status='received'),0),0)),0)
+       FROM ad_campaigns c WHERE c.status IN ('pending_payment','active','paused','completed'))
+""").fetchone()
+assert finance == (40000,10000,60000), finance
+db.execute(
+    "INSERT INTO advertiser_payments (id,campaign_id,advertiser_id,amount_iqd,method,received_by) VALUES ('ad_payment_2','ad_campaign_1','viewer',60000,'superqi','owner_public')"
+)
+remaining = db.execute("""
+    SELECT MAX(price_iqd-(SELECT COALESCE(SUM(amount_iqd),0) FROM advertiser_payments WHERE campaign_id='ad_campaign_1' AND status='received'),0)
+    FROM ad_campaigns WHERE id='ad_campaign_1'
+""").fetchone()[0]
+assert remaining == 0, remaining
+try:
+    db.execute("INSERT INTO advertiser_payments (id,campaign_id,advertiser_id,amount_iqd,method,received_by) VALUES ('ad_payment_over','ad_campaign_1','viewer',1,'cash','owner_public')")
+    raise AssertionError("Campaign payments must not exceed the approved campaign price.")
+except sqlite3.IntegrityError:
+    pass
+assert db.execute("SELECT COUNT(*) FROM platform_expenses").fetchone()[0] == 1
+print("PASS: advertiser campaign pricing, partial payment ledger and platform expenses.")
+
+print(f"PASS: {len(tables)} tables, foreign keys, and private-feed visibility cases.")
+
+# Exercise the SQL used by inbox, direct messages, follow requests, and notifications.
+db.execute("INSERT INTO conversations (id) VALUES ('conversation_1')")
+db.executemany(
+    "INSERT INTO conversation_members (conversation_id,user_id) VALUES (?,?)",
+    [("conversation_1","viewer"),("conversation_1","owner_public")],
+)
+db.execute(
+    "INSERT INTO messages (id,conversation_id,sender_id,body) VALUES ('message_1','conversation_1','owner_public','hello')"
+)
+db.execute(
+    "INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) VALUES ('notice_1','viewer','owner_public','message','conversation_1')"
+)
+inbox = db.execute("""
+    SELECT c.id,c.created_at,
+      (SELECT m.body FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message,
+      (SELECT m.created_at FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message_at,
+      (SELECT u.handle FROM conversation_members cm JOIN users u ON u.id=cm.user_id
+        WHERE cm.conversation_id=c.id AND cm.user_id<>? LIMIT 1) AS other_handle,
+      (SELECT u.display_name FROM conversation_members cm JOIN users u ON u.id=cm.user_id
+        WHERE cm.conversation_id=c.id AND cm.user_id<>? LIMIT 1) AS other_display_name
+    FROM conversations c JOIN conversation_members mine ON mine.conversation_id=c.id
+    WHERE mine.user_id=?
+    ORDER BY COALESCE(last_message_at,c.created_at) DESC LIMIT 100
+""",("viewer","viewer","viewer")).fetchone()
+assert inbox[0] == "conversation_1" and inbox[2] == "hello" and inbox[4] == "public_owner", inbox
+message_rows = db.execute(
+    "SELECT m.id,m.sender_id,m.body,m.created_at,u.handle,u.display_name FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.conversation_id=? ORDER BY m.created_at DESC LIMIT ?",
+    ("conversation_1",50),
+).fetchall()
+assert len(message_rows) == 1 and message_rows[0][2] == "hello", message_rows
+notice_rows = db.execute(
+    "SELECT n.id,n.kind,n.entity_id,n.is_read,n.created_at,u.handle,u.display_name FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.recipient_id=? ORDER BY n.created_at DESC LIMIT ?",
+    ("viewer",30),
+).fetchall()
+assert len(notice_rows) == 1 and notice_rows[0][1] == "message", notice_rows
+print("PASS: conversation, message, and notification query smoke tests.")
+
+# Exercise discovery search and trending ranking SQL.
+search_users = db.execute(
+    "SELECT id,handle,display_name,bio,is_private FROM users WHERE lower(handle) LIKE lower(?) ESCAPE '\\' OR lower(display_name) LIKE lower(?) ESCAPE '\\' ORDER BY handle LIMIT 20",
+    ("%public%","%public%"),
+).fetchall()
+assert any(row[1] == "public_owner" for row in search_users), search_users
+search_videos = db.execute("""
+    SELECT v.id,v.caption,'/videos/' || v.id || '/media' AS media_url,v.duration_ms,v.created_at,
+      u.handle,u.display_name
+    FROM videos v JOIN users u ON u.id=v.user_id
+    WHERE v.status='published' AND v.visibility='public' AND v.caption LIKE ? ESCAPE '\\'
+      AND (u.is_private=0 OR u.id=? OR EXISTS(
+        SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=u.id AND f.status='accepted'
+      ))
+      AND (? IS NULL OR NOT EXISTS(SELECT 1 FROM blocks b WHERE b.blocker_id=? AND b.blocked_id=u.id)
+        AND NOT EXISTS(SELECT 1 FROM blocks b2 WHERE b2.blocker_id=u.id AND b2.blocked_id=?))
+    ORDER BY v.created_at DESC LIMIT 30
+""",("%v_public%","viewer","viewer","viewer","viewer","viewer")).fetchall()
+assert any(row[0] == "v_public" for row in search_videos), search_videos
+trending = db.execute("""
+    SELECT v.id,v.caption,'/videos/' || v.id || '/media' AS media_url,v.duration_ms,v.created_at,
+      u.handle,u.display_name,
+      (SELECT COUNT(*) FROM likes l WHERE l.video_id=v.id) AS like_count,
+      (SELECT COUNT(*) FROM comments c WHERE c.video_id=v.id) AS comment_count
+    FROM videos v JOIN users u ON u.id=v.user_id
+    WHERE v.status='published' AND v.visibility='public'
+      AND v.created_at >= datetime('now','-7 days')
+      AND (u.is_private=0 OR u.id=? OR EXISTS(
+        SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=u.id AND f.status='accepted'
+      ))
+      AND (? IS NULL OR NOT EXISTS(SELECT 1 FROM blocks b WHERE b.blocker_id=? AND b.blocked_id=u.id)
+        AND NOT EXISTS(SELECT 1 FROM blocks b2 WHERE b2.blocker_id=u.id AND b2.blocked_id=?))
+    ORDER BY (like_count*2 + comment_count*3) DESC,v.created_at DESC LIMIT 30
+""",("viewer","viewer","viewer","viewer","viewer")).fetchall()
+assert all(row[0] != "v_blocked" for row in trending), trending
+print("PASS: discovery search and trending SQL smoke tests.")
+
+# Verify per-user daily view de-duplication and creator analytics aggregation.
+db.execute(
+    "INSERT INTO video_views (video_id,viewer_id,view_day,watched_ms) VALUES (?,?,date('now'),?) ON CONFLICT(video_id,viewer_id,view_day) DO UPDATE SET watched_ms=MAX(video_views.watched_ms,excluded.watched_ms),created_at=CURRENT_TIMESTAMP",
+    ("v_public","viewer",12000),
+)
+db.execute(
+    "INSERT INTO video_views (video_id,viewer_id,view_day,watched_ms) VALUES (?,?,date('now'),?) ON CONFLICT(video_id,viewer_id,view_day) DO UPDATE SET watched_ms=MAX(video_views.watched_ms,excluded.watched_ms),created_at=CURRENT_TIMESTAMP",
+    ("v_public","viewer",8000),
+)
+assert db.execute("SELECT COUNT(*),MAX(watched_ms) FROM video_views WHERE video_id='v_public'").fetchone() == (1,12000)
+analytics = db.execute("""
+    SELECT
+      (SELECT COUNT(*) FROM videos WHERE user_id=? AND status='published') AS videos,
+      (SELECT COUNT(*) FROM video_views vv JOIN videos v ON v.id=vv.video_id WHERE v.user_id=?) AS views,
+      (SELECT COUNT(*) FROM video_views vv JOIN videos v ON v.id=vv.video_id WHERE v.user_id=? AND vv.view_day>=date('now','-6 days')) AS views_7d,
+      (SELECT COUNT(*) FROM likes l JOIN videos v ON v.id=l.video_id WHERE v.user_id=?) AS likes,
+      (SELECT COUNT(*) FROM comments c JOIN videos v ON v.id=c.video_id WHERE v.user_id=?) AS comments
+""",("owner_public",)*5).fetchone()
+assert analytics[0] >= 1 and analytics[1] == 1 and analytics[2] == 1, analytics
+print("PASS: daily unique view tracking and creator analytics SQL.")
+
+# Verify share events persist and aggregate per video and creator.
+db.executemany(
+    "INSERT INTO video_shares (id,video_id,sharer_id) VALUES (?,?,?)",
+    [("share_1","v_public","viewer"),("share_2","v_public","owner_private")],
+)
+share_count = db.execute(
+    "SELECT COUNT(*) FROM video_shares WHERE video_id=?",
+    ("v_public",),
+).fetchone()[0]
+creator_shares = db.execute(
+    "SELECT COUNT(*) FROM video_shares s JOIN videos v ON v.id=s.video_id WHERE v.user_id=?",
+    ("owner_public",),
+).fetchone()[0]
+assert share_count == 2 and creator_shares == 2, (share_count, creator_shares)
+print("PASS: persistent video shares and creator share analytics.")
+
+# Verify reposts are unique per account and removable.
+db.execute("INSERT OR IGNORE INTO video_reposts (user_id,video_id) VALUES (?,?)", ("viewer","v_public"))
+db.execute("INSERT OR IGNORE INTO video_reposts (user_id,video_id) VALUES (?,?)", ("viewer","v_public"))
+repost_count = db.execute("SELECT COUNT(*) FROM video_reposts WHERE user_id=? AND video_id=?", ("viewer","v_public")).fetchone()[0]
+assert repost_count == 1, repost_count
+db.execute("DELETE FROM video_reposts WHERE user_id=? AND video_id=?", ("viewer","v_public"))
+assert db.execute("SELECT COUNT(*) FROM video_reposts WHERE user_id=? AND video_id=?", ("viewer","v_public")).fetchone()[0] == 0
+print("PASS: reposts are unique per user and can be undone.")
+
+
+# Verify Following feed only includes accepted follows and still respects blocks/privacy.
+following_feed = db.execute("""
+    SELECT v.id
+    FROM videos v JOIN users u ON u.id=v.user_id
+    WHERE v.status='published' AND v.visibility='public'
+      AND ('viewer' IS NULL OR NOT EXISTS(SELECT 1 FROM blocks b WHERE b.blocker_id='viewer' AND b.blocked_id=u.id)
+        AND NOT EXISTS(SELECT 1 FROM blocks b2 WHERE b2.blocker_id=u.id AND b2.blocked_id='viewer'))
+      AND (u.is_private=0 OR u.id='viewer' OR EXISTS(
+        SELECT 1 FROM follows f WHERE f.follower_id='viewer' AND f.followed_id=u.id AND f.status='accepted'
+      ))
+      AND ('following' <> 'following' OR EXISTS(
+        SELECT 1 FROM follows f2 WHERE f2.follower_id='viewer' AND f2.followed_id=u.id AND f2.status='accepted'
+      ))
+""").fetchall()
+assert {row[0] for row in following_feed} == {"v_private_account"}, following_feed
+print("PASS: Following feed only returns accepted followed accounts.");
+
+# Verify watch history returns a single latest row per viewed video for the signed-in viewer.
+db.executemany(
+    "INSERT INTO video_views (video_id,viewer_id,view_day,watched_ms) VALUES (?,?,?,?)",
+    [
+        ("v_private_video","viewer","2026-12-10",5000),
+        ("v_blocked","viewer","2026-12-11",7000),
+    ],
+)
+history_rows = db.execute("""
+    SELECT v.id,v.caption,'/videos/' || v.id || '/media' AS media_url,v.duration_ms,
+      MAX(vv.created_at) AS created_at,u.handle,u.display_name
+    FROM video_views vv
+    JOIN videos v ON v.id=vv.video_id
+    JOIN users u ON u.id=v.user_id
+    WHERE vv.viewer_id=? AND v.status='published'
+    GROUP BY v.id
+    ORDER BY MAX(vv.created_at) DESC
+    LIMIT 100
+""",("viewer",)).fetchall()
+history_ids = {row[0] for row in history_rows}
+assert history_ids == {"v_public","v_private_video","v_blocked"}, history_ids
+print("PASS: watch history is scoped to the requesting viewer and groups repeated daily views.")
+db.execute("DELETE FROM video_views WHERE viewer_id=?", ("viewer",))
+remaining_history = db.execute("SELECT COUNT(*) FROM video_views WHERE viewer_id=?", ("viewer",)).fetchone()[0]
+assert remaining_history == 0, remaining_history
+print("PASS: deleting watch history is scoped to the signed-in viewer.")
+
+# Removing one history item must not remove another viewer's history for the same video.
+db.executemany(
+    "INSERT INTO video_views (video_id,viewer_id,view_day,watched_ms) VALUES (?,?,?,?)",
+    [
+        ("v_public","viewer","2026-12-12",3000),
+        ("v_public","owner_public","2026-12-12",4000),
+    ],
+)
+db.execute(
+    "DELETE FROM video_views WHERE viewer_id=? AND video_id=?",
+    ("viewer","v_public"),
+)
+viewer_item_count = db.execute(
+    "SELECT COUNT(*) FROM video_views WHERE viewer_id=? AND video_id=?",
+    ("viewer","v_public"),
+).fetchone()[0]
+other_viewer_item_count = db.execute(
+    "SELECT COUNT(*) FROM video_views WHERE viewer_id=? AND video_id=?",
+    ("owner_public","v_public"),
+).fetchone()[0]
+assert viewer_item_count == 0, viewer_item_count
+assert other_viewer_item_count == 1, other_viewer_item_count
+db.execute("DELETE FROM video_views WHERE viewer_id=?", ("owner_public",))
+print("PASS: removing one history item only affects the signed-in viewer and selected video.")
+
+
+# Verify threaded replies remain attached to a parent comment in the same video.
+db.execute(
+    "INSERT INTO comments (id,video_id,user_id,parent_id,body) VALUES (?,?,?,?,?)",
+    ("comment_parent","v_public","owner_public",None,"Parent comment"),
+)
+db.execute(
+    "INSERT INTO comments (id,video_id,user_id,parent_id,body) VALUES (?,?,?,?,?)",
+    ("comment_reply","v_public","viewer","comment_parent","Reply comment"),
+)
+reply_row = db.execute(
+    "SELECT parent_id,user_id,video_id FROM comments WHERE id=?",
+    ("comment_reply",),
+).fetchone()
+assert reply_row == ("comment_parent","viewer","v_public"), reply_row
+print("PASS: threaded replies persist with the correct parent comment and video.")
+
+# Stories expire after 24 hours, retain unique per-viewer counts, and cascade on deletion.
+db.execute(
+    "INSERT INTO stories (id,user_id,media_key,media_type,caption,size_bytes,expires_at) VALUES (?,?,?,?,?,?,datetime('now','+24 hours'))",
+    ("story_1","owner_public","stories/owner_public/story_1.jpg","image","Test story",1024),
+)
+db.execute("INSERT OR IGNORE INTO story_views (story_id,viewer_id) VALUES (?,?)", ("story_1","viewer"))
+db.execute("INSERT OR IGNORE INTO story_views (story_id,viewer_id) VALUES (?,?)", ("story_1","viewer"))
+assert db.execute("SELECT COUNT(*) FROM story_views WHERE story_id=?",("story_1",)).fetchone()[0] == 1
+assert db.execute("SELECT COUNT(*) FROM stories WHERE id=? AND expires_at>CURRENT_TIMESTAMP",("story_1",)).fetchone()[0] == 1
+db.execute("DELETE FROM stories WHERE id=?",("story_1",))
+assert db.execute("SELECT COUNT(*) FROM story_views WHERE story_id=?",("story_1",)).fetchone()[0] == 0
+print("PASS: stories expire, count each viewer once, and cascade view records on deletion.")
+
+# Wallet gift ledger: no overdrafts, no duplicate charges, and creator earnings credit atomically.
+db.executemany("INSERT INTO wallet_accounts (user_id,coins_balance) VALUES (?,?)", [("viewer",100),("owner_private",0)])
+db.execute("UPDATE wallet_accounts SET coins_balance=coins_balance-30 WHERE user_id='viewer' AND coins_balance>=30 AND NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE sender_id='viewer' AND idempotency_key='gift-once')")
+db.execute("""INSERT INTO wallet_transactions (id,sender_id,recipient_id,gift_code,coins,idempotency_key)
+SELECT 'gift_tx_1','viewer','owner_private','rose',30,'gift-once' WHERE changes()=1""")
+assert db.execute("SELECT coins_balance FROM wallet_accounts WHERE user_id='viewer'").fetchone()[0] == 70
+assert db.execute("SELECT creator_earnings_coins FROM wallet_accounts WHERE user_id='owner_private'").fetchone()[0] == 30
+# Repeating the same idempotency key must not debit again.
+db.execute("UPDATE wallet_accounts SET coins_balance=coins_balance-30 WHERE user_id='viewer' AND coins_balance>=30 AND NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE sender_id='viewer' AND idempotency_key='gift-once')")
+db.execute("""INSERT INTO wallet_transactions (id,sender_id,recipient_id,gift_code,coins,idempotency_key)
+SELECT 'gift_tx_duplicate','viewer','owner_private','rose',30,'gift-once' WHERE changes()=1""")
+assert db.execute("SELECT coins_balance FROM wallet_accounts WHERE user_id='viewer'").fetchone()[0] == 70
+assert db.execute("SELECT COUNT(*) FROM wallet_transactions WHERE sender_id='viewer'").fetchone()[0] == 1
+# Insufficient funds cannot create a gift transaction or credit a creator.
+db.execute("UPDATE wallet_accounts SET coins_balance=coins_balance-100 WHERE user_id='viewer' AND coins_balance>=100")
+db.execute("""INSERT INTO wallet_transactions (id,sender_id,recipient_id,gift_code,coins,idempotency_key)
+SELECT 'gift_tx_overdraft','viewer','owner_private','crown',100,'gift-overdraft' WHERE changes()=1""")
+assert db.execute("SELECT COUNT(*) FROM wallet_transactions WHERE id='gift_tx_overdraft'").fetchone()[0] == 0
+assert db.execute("SELECT creator_earnings_coins FROM wallet_accounts WHERE user_id='owner_private'").fetchone()[0] == 30
+print("PASS: wallet gift debits, unique idempotency, no overdrafts, and creator earnings trigger.")
+
+# Story visibility follows private-account and block rules, and expired stories never surface.
+db.executemany(
+    "INSERT INTO stories (id,user_id,media_key,media_type,size_bytes,expires_at) VALUES (?,?,?,?,?,?)",
+    [
+        ("story_public","owner_public","stories/public.jpg","image",100,"2099-01-01 00:00:00"),
+        ("story_private","owner_private","stories/private.jpg","image",100,"2099-01-01 00:00:00"),
+        ("story_blocked","blocked_owner","stories/blocked.jpg","image",100,"2099-01-01 00:00:00"),
+        ("story_expired","owner_public","stories/expired.jpg","image",100,"2000-01-01 00:00:00"),
+    ],
+)
+visible_stories = db.execute("""
+    SELECT s.id FROM stories s JOIN users u ON u.id=s.user_id
+    WHERE s.expires_at>CURRENT_TIMESTAMP
+      AND (s.user_id='viewer' OR (u.is_private=0 OR EXISTS(
+        SELECT 1 FROM follows f WHERE f.follower_id='viewer' AND f.followed_id=s.user_id AND f.status='accepted'
+      )))
+      AND s.user_id NOT IN (
+        SELECT blocked_id FROM blocks WHERE blocker_id='viewer'
+        UNION SELECT blocker_id FROM blocks WHERE blocked_id='viewer'
+      )
+""").fetchall()
+visible_ids = {row[0] for row in visible_stories}
+assert "story_public" in visible_ids and "story_private" in visible_ids, visible_ids
+assert "story_blocked" not in visible_ids and "story_expired" not in visible_ids, visible_ids
+print("PASS: story privacy, block filtering, and expiry visibility.")
+
+# Creator subscription plans: validate price bounds, one plan per creator, and pending is not active.
+db.execute("""INSERT INTO creator_subscription_plans
+(id,creator_id,title,description,monthly_price_minor,currency,perks_json)
+VALUES ('plan_owner','owner_public','Supporter','Monthly creator support',499,'USD','["Early videos"]')""")
+try:
+    db.execute("""INSERT INTO creator_subscription_plans
+    (id,creator_id,title,monthly_price_minor) VALUES ('plan_duplicate','owner_public','Another',999)""")
+    raise AssertionError("A creator must have only one active plan record.")
+except sqlite3.IntegrityError:
+    pass
+try:
+    db.execute("""INSERT INTO creator_subscription_plans
+    (id,creator_id,title,monthly_price_minor) VALUES ('plan_invalid','owner_private','Invalid',50)""")
+    raise AssertionError("Subscription plan price must be at least 100 minor units.")
+except sqlite3.IntegrityError:
+    pass
+db.execute("""INSERT INTO creator_subscriptions
+(id,subscriber_id,creator_id,plan_id,status) VALUES
+('sub_pending','viewer','owner_public','plan_owner','pending_payment')""")
+assert db.execute("SELECT status FROM creator_subscriptions WHERE id='sub_pending'").fetchone()[0] == "pending_payment"
+assert db.execute("SELECT COUNT(*) FROM creator_subscriptions WHERE subscriber_id='viewer' AND creator_id='owner_public' AND status='active'").fetchone()[0] == 0
+print("PASS: creator plan constraints and payment-pending subscriptions do not grant entitlements.")
+
+# Subscription plan listings must honor creator privacy and mutual blocks.
+db.execute("INSERT INTO users (id,handle,display_name,is_private) VALUES ('stranger','stranger','stranger',0)")
+db.execute("""INSERT INTO creator_subscription_plans
+(id,creator_id,title,monthly_price_minor) VALUES ('plan_private','owner_private','Private Supporter',599)""")
+def visible_plan_ids(viewer_id, creator_id):
+    return {row[0] for row in db.execute("""
+        SELECT p.id FROM creator_subscription_plans p JOIN users u ON u.id=p.creator_id
+        WHERE p.creator_id=? AND p.enabled=1
+          AND (u.is_private=0 OR u.id=? OR EXISTS(
+            SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=u.id AND f.status='accepted'
+          ))
+          AND NOT EXISTS(
+            SELECT 1 FROM blocks b WHERE (b.blocker_id=? AND b.blocked_id=u.id)
+              OR (b.blocker_id=u.id AND b.blocked_id=?)
+          )
+    """,(creator_id,viewer_id,viewer_id,viewer_id,viewer_id)).fetchall()}
+assert visible_plan_ids("stranger","owner_public") == {"plan_owner"}
+assert visible_plan_ids("stranger","owner_private") == set()
+assert visible_plan_ids("viewer","owner_private") == {"plan_private"}
+db.execute("UPDATE creator_subscription_plans SET enabled=0 WHERE id='plan_owner'")
+assert visible_plan_ids("stranger","owner_public") == set()
+
+print("PASS: subscription plan listings respect private profiles, blocks, and disabled plans.")
+
+# Advertiser applications and campaigns have explicit review/payment gates.
+db.execute("""INSERT INTO advertiser_profiles
+(user_id,business_name,category,phone,province,status)
+VALUES ('owner_public','متجر بغداد','electronics','07700000000','baghdad','approved')""")
+db.execute("""INSERT INTO ad_campaigns
+(id,advertiser_id,title,media_type,media_url,target_province,package_days,price_iqd)
+VALUES ('ad_pending','owner_public','عرض افتتاح','image','https://cdn.example.com/ad.jpg','all_iraq',7,25000)""")
+assert db.execute("SELECT status FROM ad_campaigns WHERE id='ad_pending'").fetchone()[0] == "pending_review"
+assert db.execute("""SELECT COUNT(*) FROM ad_campaigns
+WHERE status='active' AND starts_at<=CURRENT_TIMESTAMP AND ends_at>CURRENT_TIMESTAMP""").fetchone()[0] == 0
+db.execute("UPDATE ad_campaigns SET status='pending_payment' WHERE id='ad_pending'")
+db.execute("""INSERT INTO advertiser_payments
+(id,campaign_id,advertiser_id,amount_iqd,method,received_by)
+VALUES ('payment_test','ad_pending','owner_public',25000,'cash','viewer')""")
+db.execute("""UPDATE ad_campaigns SET status='active',starts_at=CURRENT_TIMESTAMP,
+ends_at=datetime(CURRENT_TIMESTAMP,'+7 days') WHERE id='ad_pending'""")
+assert db.execute("SELECT status FROM ad_campaigns WHERE id='ad_pending'").fetchone()[0] == "active"
+assert db.execute("SELECT SUM(amount_iqd) FROM advertiser_payments WHERE campaign_id='ad_pending' AND status='received'").fetchone()[0] == 25000
+db.execute("""INSERT INTO ad_campaign_events (id,campaign_id,viewer_id,event_type)
+VALUES ('event_1','ad_pending','viewer','impression')""")
+try:
+    db.execute("""INSERT INTO ad_campaign_events (id,campaign_id,viewer_id,event_type)
+    VALUES ('event_2','ad_pending','viewer','impression')""")
+    raise AssertionError("A signed-in viewer must not inflate same-day impressions.")
+except sqlite3.IntegrityError:
+    pass
+print("PASS: advertiser review, paid activation, revenue records, and per-viewer daily impression deduplication.")
+

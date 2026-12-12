@@ -1,0 +1,3013 @@
+package com.ameer.amizok.ui
+
+import android.app.Activity
+import android.content.Context
+import android.content.MutableContextWrapper
+import android.content.ContextWrapper
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.media3.common.MediaItem
+import androidx.media3.effect.ScaleAndRotateTransformation
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.Effects
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.PlayerView
+import androidx.compose.ui.viewinterop.AndroidView
+import com.ameer.amizok.BuildConfig
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.ameer.amizok.data.AmizokApiClient
+import com.ameer.amizok.data.DemoVideos
+import com.ameer.amizok.data.VideoItem
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONArray
+import org.json.JSONObject
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
+
+private fun makeProfileQr(value: String): Bitmap? = runCatching {
+    val matrix = QRCodeWriter().encode(value, BarcodeFormat.QR_CODE, 640, 640)
+    val pixels = IntArray(640 * 640)
+    for (y in 0 until 640) for (x in 0 until 640) {
+        pixels[y * 640 + x] = if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+    }
+    Bitmap.createBitmap(pixels, 640, 640, Bitmap.Config.ARGB_8888)
+}.getOrNull()
+
+private fun readVideoDurationMs(context: Context, uri: Uri): Long {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(context, uri)
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+    } finally {
+        runCatching { retriever.release() }
+    }
+}
+
+private fun Context.findActivity(): Activity? {
+    var current: Context = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return current as? Activity
+}
+
+internal val iraqiAdProvinces = listOf(
+    "all_iraq" to "كل العراق", "baghdad" to "بغداد", "basra" to "البصرة",
+    "najaf" to "النجف", "karbala" to "كربلاء", "diwaniyah" to "الديوانية",
+    "nineveh" to "نينوى / الموصل", "anbar" to "الأنبار", "babil" to "بابل",
+    "dhi_qar" to "ذي قار", "maysan" to "ميسان", "wasit" to "واسط",
+    "muthanna" to "المثنى", "kirkuk" to "كركوك", "salah_al_din" to "صلاح الدين",
+    "diyala" to "ديالى", "duhok" to "دهوك", "erbil" to "أربيل", "sulaymaniyah" to "السليمانية"
+)
+internal fun adProvinceLabel(code: String): String = iraqiAdProvinces.firstOrNull { it.first == code }?.second ?: "كل العراق"
+
+private enum class MainTab(val label: String) {
+    Home("الرئيسية"), Discover("الأصدقاء"), Create("نشر"), Inbox("صندوق الوارد"), Profile("الملف الشخصي")
+}
+
+@OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+fun AmizokApp() {
+    val context = LocalContext.current
+    val api = remember { AmizokApiClient(context) }
+    val scope = rememberCoroutineScope()
+    var account by remember { mutableStateOf<JSONObject?>(null) }
+    var showAuth by remember { mutableStateOf(false) }
+    var showCreateOptions by remember { mutableStateOf(false) }
+    var notice by remember { mutableStateOf<String?>(null) }
+    var sponsoredAds by remember { mutableStateOf(JSONArray()) }
+    var adProvince by remember {
+        mutableStateOf(context.getSharedPreferences("amizok_ads", Context.MODE_PRIVATE).getString("province", "all_iraq") ?: "all_iraq")
+    }
+    var selectedTab by remember { mutableStateOf(MainTab.Home) }
+    val videos = remember { mutableStateListOf<VideoItem>().apply { addAll(DemoVideos.items) } }
+    val liked = remember { mutableStateListOf<String>() }
+    val saved = remember { mutableStateListOf<String>() }
+    val savedFeed = remember { mutableStateListOf<VideoItem>() }
+    var savedMode by remember { mutableStateOf(false) }
+    val followed = remember { mutableStateListOf<String>() }
+    var commentVideo by remember { mutableStateOf<VideoItem?>(null) }
+    var showMore by remember { mutableStateOf(false) }
+    var moreVideo by remember { mutableStateOf<VideoItem?>(null) }
+    var privateAccount by remember { mutableStateOf(false) }
+    var followingOnly by remember { mutableStateOf(false) }
+    var bio by remember { mutableStateOf("أهلاً بيكم بحسابي على AMIZOK ✨") }
+    var pendingVideoUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingImageUri by remember { mutableStateOf<Uri?>(null) }
+    var publishCaption by remember { mutableStateOf("") }
+    var publishVisibility by remember { mutableStateOf("public") }
+    var isPublishing by remember { mutableStateOf(false) }
+    var isTrimming by remember { mutableStateOf(false) }
+    var muteOriginalAudio by remember { mutableStateOf(false) }
+    var rotationDegrees by remember { mutableIntStateOf(0) }
+    var videoZoom by remember { mutableFloatStateOf(1f) }
+    var videoDurationMs by remember { mutableLongStateOf(0L) }
+    var trimStartSeconds by remember { mutableFloatStateOf(0f) }
+    var trimEndSeconds by remember { mutableFloatStateOf(0f) }
+    var hasSavedDraft by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        val prefs = context.getSharedPreferences("amizok_publish_draft", Context.MODE_PRIVATE)
+        val savedUri = prefs.getString("video_uri", null)
+        if (!savedUri.isNullOrBlank()) {
+            runCatching {
+                val restoredUri = Uri.parse(savedUri)
+                pendingVideoUri = restoredUri
+                videoDurationMs = withContext(Dispatchers.IO) { readVideoDurationMs(context, restoredUri) }
+                trimStartSeconds = 0f
+                trimEndSeconds = (videoDurationMs / 1000f).coerceAtLeast(1f)
+                publishCaption = prefs.getString("caption", "") ?: ""
+                publishVisibility = prefs.getString("visibility", "public") ?: "public"
+                muteOriginalAudio = prefs.getBoolean("mute_original_audio", false)
+                rotationDegrees = prefs.getInt("rotation_degrees", 0)
+                videoZoom = prefs.getFloat("video_zoom", 1f).coerceIn(1f, 2f)
+                hasSavedDraft = true
+            }
+        }
+    }
+
+    fun applyRemoteFeed(remote: List<VideoItem>) {
+        videos.clear()
+        videos.addAll(remote)
+        liked.clear()
+        liked.addAll(remote.filter { it.likedByMe }.map { it.id })
+    }
+
+    val storyUploadPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri?.let { selectedUri ->
+            if (api.isConfigured && !api.isSignedIn) {
+                showAuth = true
+                notice = "سجّل الدخول حتى تنشر قصة."
+            } else {
+                scope.launch {
+                    runCatching { api.uploadStory(selectedUri) }
+                        .onSuccess { notice = "تم نشر القصة بنجاح." }
+                        .onFailure { notice = it.message ?: "تعذر نشر القصة." }
+                }
+            }
+        }
+    }
+
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri?.let { selectedUri ->
+            runCatching { context.contentResolver.takePersistableUriPermission(selectedUri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            if (api.isConfigured && !api.isSignedIn) {
+                showAuth = true
+                notice = "سجّل الدخول حتى تنشر صورة بحسابك."
+            } else {
+                pendingImageUri = selectedUri
+                publishCaption = ""
+                publishVisibility = "public"
+            }
+        }
+    }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri?.let { selectedUri ->
+            runCatching { context.contentResolver.takePersistableUriPermission(selectedUri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            if (api.isConfigured && !api.isSignedIn) {
+                showAuth = true
+                notice = "سجّل الدخول حتى تنشر الفيديو بحسابك."
+            } else {
+                pendingVideoUri = selectedUri
+                publishCaption = ""
+                publishVisibility = "public"
+                muteOriginalAudio = false
+                rotationDegrees = 0
+                videoZoom = 1f
+                scope.launch {
+                    videoDurationMs = withContext(Dispatchers.IO) { readVideoDurationMs(context, selectedUri) }
+                    trimStartSeconds = 0f
+                    trimEndSeconds = (videoDurationMs / 1000f).coerceAtLeast(1f)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(api.isConfigured, api.isSignedIn, followingOnly, savedMode, adProvince) {
+        if (api.isConfigured && api.isSignedIn && !savedMode) {
+            runCatching { sponsoredAds = api.activeAds(adProvince) }
+                .onFailure { sponsoredAds = JSONArray() }
+        } else {
+            sponsoredAds = JSONArray()
+        }
+    }
+
+    LaunchedEffect(api.isConfigured) {
+        if (api.isConfigured) {
+            if (api.isSignedIn) {
+                runCatching {
+                    val current = api.currentUser().optJSONObject("user")
+                    account = current
+                    if (current != null) {
+                        privateAccount = current.optInt("is_private") == 1
+                        bio = current.optString("bio",bio)
+                    }
+                }.onFailure { api.signOut() }
+            }
+            runCatching {
+                val remote = api.feed()
+                applyRemoteFeed(remote)
+                if (api.isSignedIn) {
+                    val remoteSaved = api.savedVideos()
+                    saved.clear()
+                    saved.addAll(remoteSaved.map { it.id })
+                }
+            }.onFailure { notice = it.message ?: "تعذر تحميل الخلاصة." }
+        }
+    }
+
+    Scaffold(
+        containerColor = Color.Black,
+        bottomBar = {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            NavigationBar(containerColor = Color(0xFF08090D), contentColor = Color.White) {
+                MainTab.entries.forEach { tab ->
+                    val icon = when (tab) {
+                        MainTab.Home -> Icons.Default.Home
+                        MainTab.Discover -> Icons.Default.People
+                        MainTab.Create -> Icons.Default.Add
+                        MainTab.Inbox -> Icons.Default.ChatBubble
+                        MainTab.Profile -> Icons.Default.Person
+                    }
+                    NavigationBarItem(
+                        selected = selectedTab == tab,
+                        onClick = {
+                            if (tab == MainTab.Create) {
+                                showCreateOptions = true
+                            } else {
+                                if (tab == MainTab.Home) savedMode = false
+                                selectedTab = tab
+                            }
+                        },
+                        icon = { Icon(icon, contentDescription = tab.label, modifier = Modifier.size(if (tab == MainTab.Create) 29.dp else 22.dp)) },
+                        label = { Text(tab.label, fontSize = 10.sp) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Color(0xFFFF3158),
+                            selectedTextColor = Color.White,
+                            unselectedIconColor = Color.LightGray,
+                            unselectedTextColor = Color.LightGray,
+                            indicatorColor = Color(0xFF25202A)
+                        )
+                    )
+                }
+            }
+            }
+        }
+    ) { padding ->
+        when (selectedTab) {
+            MainTab.Home -> VideoFeed(
+                videos = if (savedMode) savedFeed else videos, sponsoredAds = sponsoredAds, api = api,
+                adProvince = adProvince,
+                onAdProvinceChange = { selected ->
+                    adProvince = selected
+                    context.getSharedPreferences("amizok_ads", Context.MODE_PRIVATE).edit().putString("province", selected).apply()
+                },
+                onAdImpression = { campaignId ->
+                    if (api.isSignedIn && campaignId.isNotBlank()) scope.launch {
+                        runCatching { api.recordAdEvent(campaignId, "impression") }
+                    }
+                },
+                onAdClick = { ad ->
+                    val campaignId = ad.optString("id")
+                    if (api.isSignedIn && campaignId.isNotBlank()) scope.launch {
+                        runCatching { api.recordAdEvent(campaignId, "click") }
+                    }
+                    val destination = ad.optString("destination_url").ifBlank { "" }
+                    val phone = ad.optString("contact_phone").ifBlank { "" }
+                    runCatching {
+                        when {
+                            destination.startsWith("https://", true) -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(destination)))
+                            phone.isNotBlank() -> context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + phone)))
+                        }
+                    }.onFailure { notice = "تعذر فتح رابط الإعلان أو رقم التواصل." }
+                },
+                liked = liked, saved = saved, followed = followed,
+                authorizationToken = api.bearerToken(),
+                followingOnly = followingOnly,
+                savedMode = savedMode,
+                onExitSaved = {
+                    savedMode = false
+                    if (api.isConfigured) scope.launch {
+                        runCatching { val remote = api.feed(followingOnly); applyRemoteFeed(remote) }
+                    }
+                },
+                onFeedModeChange = { onlyFollowing ->
+                    savedMode = false
+                    followingOnly = onlyFollowing
+                    if (onlyFollowing && api.isConfigured && !api.isSignedIn) showAuth = true
+                    else if (api.isConfigured) scope.launch {
+                        runCatching {
+                            val remote = api.feed(onlyFollowing)
+                            applyRemoteFeed(remote)
+                        }.onFailure { notice = it.message ?: "تعذر تحميل الخلاصة." }
+                    }
+                },
+                modifier = Modifier.padding(padding),
+                onLike = { id ->
+                    val willLike = id !in liked
+                    if (api.isConfigured && !api.isSignedIn) showAuth = true
+                    else {
+                        if (willLike) liked.add(id) else liked.remove(id)
+                        if (api.isConfigured && id.toLongOrNull() == null && !id.startsWith("local-")) {
+                            scope.launch { runCatching { api.like(id,willLike) }.onFailure { notice = it.message ?: "تعذر تحديث الإعجاب." } }
+                        }
+                    }
+                },
+                onSave = { id ->
+                    val willSave = id !in saved
+                    if (api.isConfigured && !api.isSignedIn) showAuth = true
+                    else {
+                        if (willSave) saved.add(id) else saved.remove(id)
+                        if (savedMode && !willSave) savedFeed.removeAll { it.id == id }
+                        if (api.isConfigured && id.toLongOrNull() == null && !id.startsWith("local-")) {
+                            scope.launch { runCatching { api.save(id,willSave) }.onFailure { notice = it.message ?: "تعذر تحديث المحفوظات." } }
+                        }
+                    }
+                },
+                onComment = { commentVideo = it },
+                onFollow = { handle ->
+                    val willFollow = handle !in followed
+                    if (api.isConfigured && !api.isSignedIn) showAuth = true
+                    else {
+                        if (willFollow) followed.add(handle) else followed.remove(handle)
+                        if (api.isConfigured && handle != "@my_account") {
+                            scope.launch { runCatching { api.follow(handle,willFollow) }.onFailure { notice = it.message ?: "تعذر تحديث المتابعة." } }
+                        }
+                    }
+                },
+                onView = { id, watchedMs ->
+                    if (api.isConfigured && api.isSignedIn && id.toLongOrNull() == null && !id.startsWith("local-")) {
+                        scope.launch { runCatching { api.recordView(id,watchedMs) } }
+                    }
+                },
+                onShare = { video ->
+                    if (api.isConfigured && api.isSignedIn && video.id.toLongOrNull() == null && !video.id.startsWith("local-")) {
+                        scope.launch {
+                            runCatching { api.recordShare(video.id) }
+                                .onSuccess { result ->
+                                    val updated = video.copy(shares = result.optLong("shares").toString())
+                                    val feedIndex = videos.indexOfFirst { it.id == video.id }
+                                    if (feedIndex >= 0) videos[feedIndex] = updated
+                                    val savedIndex = savedFeed.indexOfFirst { it.id == video.id }
+                                    if (savedIndex >= 0) savedFeed[savedIndex] = updated
+                                }
+                                .onFailure { notice = it.message ?: "تعذر تسجيل مشاركة الفيديو." }
+                        }
+                    }
+                    shareVideo(context, video)
+                },
+                onMore = { video -> moreVideo = video; showMore = true }
+            )
+            MainTab.Discover -> DiscoverPage(videos, api, Modifier.padding(padding))
+            MainTab.Inbox -> InboxPage(api = api, onNeedAuth = { showAuth = true }, modifier = Modifier.padding(padding))
+            MainTab.Profile -> ProfilePage(
+                videos.filter { it.handle == "@my_account" || it.creator == "حسابي" || it.handle == "@" + account?.optString("handle") },
+                liked.size, followed.size, saved.size, privateAccount, bio,
+                account = account,
+                api = api,
+                apiConfigured = api.isConfigured,
+                onAuthClick = { showAuth = true },
+                onAddFriends = { savedMode = false; selectedTab = MainTab.Discover },
+                onSignOut = { api.signOut(); account = null; liked.clear(); saved.clear(); followed.clear(); privateAccount = false },
+                onPrivateChange = { value ->
+                    privateAccount = value
+                    if (api.isConfigured && api.isSignedIn) scope.launch {
+                        runCatching { api.updateProfile(isPrivate = value) }
+                            .onFailure { notice = it.message ?: "تعذر تحديث الخصوصية." }
+                    }
+                },
+                onProfileSave = { name, newBio ->
+                    if (api.isConfigured && api.isSignedIn) scope.launch {
+                        runCatching {
+                            api.updateProfile(displayName = name, bio = newBio)
+                            bio = newBio
+                            account = account?.let { JSONObject(it.toString()).put("display_name", name).put("bio", newBio) }
+                            notice = "تم تحديث الملف الشخصي."
+                        }.onFailure { notice = it.message ?: "تعذر حفظ الملف الشخصي." }
+                    }
+                },
+                onSaved = {
+                    if (api.isConfigured && api.isSignedIn) scope.launch {
+                        runCatching {
+                            val remote = api.savedVideos()
+                            savedFeed.clear(); savedFeed.addAll(remote)
+                            savedMode = true
+                            selectedTab = MainTab.Home
+                        }.onFailure { notice = it.message ?: "تعذر تحميل المحفوظات." }
+                    } else {
+                        savedFeed.clear(); savedFeed.addAll(videos.filter { it.id in saved })
+                        savedMode = true
+                        selectedTab = MainTab.Home
+                    }
+                }
+            )
+            MainTab.Create -> Unit
+        }
+    }
+
+    if (showCreateOptions) {
+        AlertDialog(
+            onDismissRequest = { showCreateOptions = false },
+            title = { Text("شنو تريد تنشر؟") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        showCreateOptions = false
+                        if (hasSavedDraft && pendingVideoUri == null) {
+                            val prefs = context.getSharedPreferences("amizok_publish_draft", Context.MODE_PRIVATE)
+                            val savedUri = prefs.getString("video_uri", null)
+                            if (!savedUri.isNullOrBlank()) {
+                                scope.launch {
+                                    runCatching {
+                                        val restoredUri = Uri.parse(savedUri)
+                                        pendingVideoUri = restoredUri
+                                        videoDurationMs = withContext(Dispatchers.IO) { readVideoDurationMs(context, restoredUri) }
+                                        trimStartSeconds = 0f
+                                        trimEndSeconds = (videoDurationMs / 1000f).coerceAtLeast(1f)
+                                        publishCaption = prefs.getString("caption", "") ?: ""
+                                        publishVisibility = prefs.getString("visibility", "public") ?: "public"
+                                        muteOriginalAudio = prefs.getBoolean("mute_original_audio", false)
+                                        rotationDegrees = prefs.getInt("rotation_degrees", 0)
+                                        videoZoom = prefs.getFloat("video_zoom", 1f).coerceIn(1f, 2f)
+                                    }.onFailure { notice = "تعذر استرجاع المسودة المحفوظة." }
+                                }
+                            } else {
+                                hasSavedDraft = false
+                                picker.launch(arrayOf("video/*"))
+                            }
+                        } else picker.launch(arrayOf("video/*"))
+                    }, modifier = Modifier.fillMaxWidth()) { Text("نشر فيديو") }
+                    OutlinedButton(onClick = {
+                        showCreateOptions = false
+                        imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
+                    }, modifier = Modifier.fillMaxWidth()) { Text("نشر صورة في الصفحة الرئيسية") }
+                    OutlinedButton(onClick = {
+                        showCreateOptions = false
+                        storyUploadPicker.launch(arrayOf("image/*", "video/*"))
+                    }, modifier = Modifier.fillMaxWidth()) { Text("نشر قصة صورة أو فيديو") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showCreateOptions = false }) { Text("إلغاء") } }
+        )
+    }
+
+    pendingVideoUri?.let { selectedUri ->
+        AlertDialog(
+            onDismissRequest = { if (!isPublishing) pendingVideoUri = null },
+            title = { Text("تفاصيل الفيديو") },
+            text = {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("أضف وصفاً وهاشتاغات حتى يوصل الفيديو للمهتمين.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedTextField(
+                        value = publishCaption,
+                        onValueChange = { publishCaption = it.take(2000) },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("الوصف والهاشتاغات") },
+                        placeholder = { Text("اكتب وصف الفيديو... #AMIZOK #ترند") },
+                        minLines = 3,
+                        maxLines = 6
+                    )
+                    Text("${publishCaption.length}/2000", modifier = Modifier.align(Alignment.End), style = MaterialTheme.typography.labelSmall)
+                    Text("من يمكنه مشاهدة الفيديو؟", fontWeight = FontWeight.Bold)
+                    listOf("public" to "الجميع", "followers" to "المتابعون", "private" to "أنا فقط").forEach { (value, label) ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { publishVisibility = value }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(selected = publishVisibility == value, onClick = { publishVisibility = value })
+                            Text(label, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                    if (videoDurationMs > 1000L) {
+                        Divider()
+                        Text("محرر الفيديو • قص البداية والنهاية", color = Color(0xFFFF6B87), fontWeight = FontWeight.Bold)
+                        Text("المدة الأصلية: ${videoDurationMs / 1000f} ثانية", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        Text("بداية القص: ${trimStartSeconds.toInt()} ثانية", color = Color.White, fontSize = 12.sp)
+                        Slider(
+                            value = trimStartSeconds,
+                            onValueChange = { trimStartSeconds = it.coerceAtMost(trimEndSeconds - 1f) },
+                            valueRange = 0f..(videoDurationMs / 1000f - 1f).coerceAtLeast(0f)
+                        )
+                        Text("نهاية القص: ${trimEndSeconds.toInt()} ثانية", color = Color.White, fontSize = 12.sp)
+                        Slider(
+                            value = trimEndSeconds,
+                            onValueChange = { trimEndSeconds = it.coerceAtLeast(trimStartSeconds + 1f) },
+                            valueRange = (trimStartSeconds + 1f).coerceAtMost(videoDurationMs / 1000f)..(videoDurationMs / 1000f)
+                        )
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("الدوران: ${rotationDegrees}°", color = Color.White, fontSize = 12.sp)
+                            OutlinedButton(enabled = !isTrimming && !isPublishing, onClick = { rotationDegrees = (rotationDegrees + 90) % 360 }) { Text("تدوير 90°") }
+                        }
+                        Text("تكبير الصورة: ${"%.1f".format(videoZoom)}x", color = Color.White, fontSize = 12.sp)
+                        Slider(value = videoZoom, onValueChange = { videoZoom = it.coerceIn(1f, 2f) }, valueRange = 1f..2f, enabled = !isTrimming && !isPublishing)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                enabled = !isTrimming && (muteOriginalAudio || rotationDegrees != 0 || videoZoom > 1.001f || trimStartSeconds > 0f || trimEndSeconds < videoDurationMs / 1000f - 0.5f),
+                                onClick = {
+                                    isTrimming = true
+                                    val startMs = (trimStartSeconds * 1000f).toLong()
+                                    val endMs = (trimEndSeconds * 1000f).toLong()
+                                    val output = File(context.filesDir, "amizok_edit_${System.currentTimeMillis()}.mp4")
+                                    val clipped = MediaItem.Builder()
+                                        .setUri(selectedUri)
+                                        .setClippingConfiguration(
+                                            MediaItem.ClippingConfiguration.Builder()
+                                                .setStartPositionMs(startMs)
+                                                .setEndPositionMs(endMs)
+                                                .build()
+                                        )
+                                        .build()
+                                    runCatching {
+                                        Transformer.Builder(context)
+                                            .addListener(object : Transformer.Listener {
+                                                override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                                                    scope.launch {
+                                                        pendingVideoUri = Uri.fromFile(output)
+                                                        videoDurationMs = (endMs - startMs).coerceAtLeast(1000L)
+                                                        trimStartSeconds = 0f
+                                                        trimEndSeconds = videoDurationMs / 1000f
+                                                        muteOriginalAudio = false
+                                                        rotationDegrees = 0
+                                                        videoZoom = 1f
+                                                        isTrimming = false
+                                                        notice = "تم تطبيق التعديلات وحفظ النسخة المعدّلة."
+                                                    }
+                                                }
+                                                override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+                                                    scope.launch {
+                                                        isTrimming = false
+                                                        notice = "تعذر قص الفيديو: " + (exportException.message ?: "صيغة الفيديو غير مدعومة.")
+                                                    }
+                                                }
+                                            })
+                                            .build()
+                                             .start(
+                                                EditedMediaItem.Builder(clipped)
+                                                    .setRemoveAudio(muteOriginalAudio)
+                                                    .setEffects(Effects(emptyList(), if (rotationDegrees == 0 && videoZoom <= 1.001f) emptyList() else listOf(
+                                                        ScaleAndRotateTransformation.Builder()
+                                                            .setRotationDegrees(rotationDegrees.toFloat())
+                                                            .setScale(videoZoom, videoZoom)
+                                                            .build()
+                                                    )))
+                                                    .build(),
+                                                output.absolutePath
+                                            )
+                                    }.onFailure {
+                                        isTrimming = false
+                                        notice = it.message ?: "تعذر بدء محرر الفيديو."
+                                    }
+                                }
+                            ) { Text(if (isTrimming) "جارٍ تجهيز الفيديو..." else "تطبيق التعديلات") }
+                            TextButton(
+                                enabled = !isTrimming,
+                                onClick = {
+                                    trimStartSeconds = 0f
+                                    trimEndSeconds = videoDurationMs / 1000f
+                                    muteOriginalAudio = false
+                                    rotationDegrees = 0
+                                    videoZoom = 1f
+                                }
+                            ) { Text("إعادة ضبط") }
+                        }
+                        if (isTrimming) {
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                            Text("يتم تجهيز الفيديو المعدّل على الجهاز. لا تغلق التطبيق.", color = Color.LightGray, fontSize = 11.sp)
+                        }
+                    }
+                    Divider()
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("كتم الصوت الأصلي", color = Color.White, fontWeight = FontWeight.SemiBold)
+                            Text("ينشئ نسخة فيديو صامتة قبل النشر.", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Switch(checked = muteOriginalAudio, onCheckedChange = { muteOriginalAudio = it }, enabled = !isTrimming && !isPublishing)
+                    }
+                    Text("الموسيقى الخارجية غير مضافة حالياً؛ لن نستخدم مقاطع غير مرخّصة.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !isPublishing && !isTrimming,
+                    onClick = {
+                        if (isPublishing || isTrimming) return@TextButton
+                        isPublishing = true
+                        val caption = publishCaption.trim()
+                        scope.launch {
+                            try {
+                                if (api.isConfigured) {
+                                    api.uploadVideo(selectedUri, caption, publishVisibility, videoDurationMs)
+                                    val remote = api.feed(followingOnly)
+                                    applyRemoteFeed(remote)
+                                } else {
+                                    videos.add(0, VideoItem(
+                                        id = "local-${System.currentTimeMillis()}",
+                                        creator = "حسابي", handle = "@my_account",
+                                        caption = caption.ifBlank { "فيديو جديد على AMIZOK 🎬" },
+                                        music = "الصوت الأصلي", likes = "0", comments = "0", shares = "0",
+                                        backgroundStart = 0xFF24123C, backgroundEnd = 0xFF101D43,
+                                        videoUri = selectedUri.toString()
+                                    ))
+                                }
+                                context.getSharedPreferences("amizok_publish_draft", Context.MODE_PRIVATE).edit().clear().apply()
+                                hasSavedDraft = false
+                                pendingVideoUri = null
+                                selectedTab = MainTab.Home
+                                notice = "تم نشر الفيديو على AMIZOK."
+                            } catch (error: Exception) {
+                                context.getSharedPreferences("amizok_publish_draft", Context.MODE_PRIVATE).edit()
+                                    .putString("video_uri", selectedUri.toString())
+                                    .putString("caption", publishCaption)
+                                    .putString("visibility", publishVisibility)
+                                    .putBoolean("mute_original_audio", muteOriginalAudio)
+                            .putInt("rotation_degrees", rotationDegrees)
+                            .putFloat("video_zoom", videoZoom)
+                                    .apply()
+                                hasSavedDraft = true
+                                notice = (error.message ?: "تعذر نشر الفيديو.") + " تم الاحتفاظ بالمسودة حتى لا تفقد الفيديو."
+                            } finally {
+                                isPublishing = false
+                            }
+                        }
+                    }
+                ) { Text(if (isPublishing) "جارٍ النشر..." else "نشر الفيديو") }
+            },
+            dismissButton = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(enabled = !isPublishing && !isTrimming, onClick = {
+                        context.getSharedPreferences("amizok_publish_draft", Context.MODE_PRIVATE).edit()
+                            .putString("video_uri", selectedUri.toString())
+                            .putString("caption", publishCaption)
+                            .putString("visibility", publishVisibility)
+                            .putBoolean("mute_original_audio", muteOriginalAudio)
+                            .putInt("rotation_degrees", rotationDegrees)
+                            .putFloat("video_zoom", videoZoom)
+                            .apply()
+                        hasSavedDraft = true
+                        pendingVideoUri = null
+                        notice = "تم حفظ المسودة على هذا الجهاز."
+                    }) { Text("حفظ كمسودة") }
+                    TextButton(enabled = !isPublishing && !isTrimming, onClick = { pendingVideoUri = null }) { Text("إلغاء") }
+                }
+            }
+        )
+    }
+
+    pendingImageUri?.let { selectedUri ->
+        val preview by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, selectedUri) {
+            value = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openInputStream(selectedUri)?.use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull()
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { if (!isPublishing) pendingImageUri = null },
+            title = { Text("تفاصيل الصورة") },
+            text = {
+                Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (preview != null) Image(bitmap = preview!!, contentDescription = "معاينة الصورة قبل النشر", modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Fit)
+                    else Text("تعذر عرض معاينة الصورة.", color = MaterialTheme.colorScheme.error)
+                    OutlinedTextField(value = publishCaption, onValueChange = { publishCaption = it.take(2000) }, modifier = Modifier.fillMaxWidth(), label = { Text("وصف الصورة والهاشتاغات") }, placeholder = { Text("اكتب وصف الصورة... #AMIZOK") }, minLines = 3, maxLines = 6)
+                    Text("من يمكنه مشاهدة الصورة؟", fontWeight = FontWeight.Bold)
+                    listOf("public" to "الجميع", "followers" to "المتابعون", "private" to "أنا فقط").forEach { (value, label) ->
+                        Row(Modifier.fillMaxWidth().clickable { publishVisibility = value }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = publishVisibility == value, onClick = { publishVisibility = value })
+                            Text(label, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                    Text("JPG أو PNG أو WebP • الحد الأقصى 10 ميغابايت", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !isPublishing && preview != null, onClick = {
+                    if (isPublishing) return@TextButton
+                    isPublishing = true
+                    val caption = publishCaption.trim()
+                    scope.launch {
+                        try {
+                            if (api.isConfigured) {
+                                api.uploadImage(selectedUri, caption, publishVisibility)
+                                applyRemoteFeed(api.feed(followingOnly))
+                            } else {
+                                videos.add(0, VideoItem(id = "local-image-${System.currentTimeMillis()}", creator = "حسابي", handle = "@my_account", caption = caption.ifBlank { "صورة جديدة على AMIZOK 📷" }, music = "صورة", likes = "0", comments = "0", shares = "0", backgroundStart = 0xFF24123C, backgroundEnd = 0xFF101D43, videoUri = selectedUri.toString(), mediaType = "image"))
+                            }
+                            pendingImageUri = null
+                            selectedTab = MainTab.Home
+                            notice = "تم نشر الصورة في الصفحة الرئيسية."
+                        } catch (error: Exception) {
+                            notice = error.message ?: "تعذر نشر الصورة."
+                        } finally {
+                            isPublishing = false
+                        }
+                    }
+                }) { Text(if (isPublishing) "جارٍ النشر..." else "نشر الصورة") }
+            },
+            dismissButton = { TextButton(enabled = !isPublishing, onClick = { pendingImageUri = null }) { Text("إلغاء") } }
+        )
+    }
+
+    commentVideo?.let { video ->
+        CommentsDialog(video = video, api = api, onNeedAuth = { showAuth = true }, onDismiss = { commentVideo = null })
+    }
+    if (showAuth) {
+        AuthDialog(
+            api = api,
+            context = context,
+            onDismiss = { showAuth = false },
+            onSuccess = { user ->
+                account = user
+                showAuth = false
+                scope.launch {
+                    runCatching {
+                        val current = api.currentUser().optJSONObject("user")
+                        if (current != null) {
+                            account = current
+                            privateAccount = current.optInt("is_private") == 1
+                            bio = current.optString("bio",bio)
+                        }
+                        val remote = api.feed(followingOnly)
+                        applyRemoteFeed(remote)
+                        val remoteSaved = api.savedVideos()
+                        saved.clear()
+                        saved.addAll(remoteSaved.map { it.id })
+                    }.onFailure { notice = it.message ?: "تعذر تحميل الخلاصة." }
+                }
+            }
+        )
+    }
+    notice?.let { message ->
+        AlertDialog(
+            onDismissRequest = { notice = null },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { notice = null }) { Text("حسناً") } }
+        )
+    }
+    if (showMore) {
+        AlertDialog(
+            onDismissRequest = { showMore = false },
+            title = { Text("خيارات الفيديو") },
+            text = {
+                Column {
+                    Text("اختر الإجراء المطلوب لهذا الفيديو.")
+                    if (moreVideo != null && moreVideo?.handle == "@" + account?.optString("handle")) {
+                        TextButton(onClick = {
+                            val video = moreVideo
+                            showMore = false
+                            if (video != null && api.isConfigured && api.isSignedIn) {
+                                scope.launch {
+                                    runCatching {
+                                        api.deleteVideo(video.id)
+                                        videos.removeAll { it.id == video.id }
+                                        savedFeed.removeAll { it.id == video.id }
+                                        saved.remove(video.id)
+                                    }.onSuccess { notice = "تم حذف الفيديو." }
+                                        .onFailure { notice = it.message ?: "تعذر حذف الفيديو." }
+                                }
+                            } else {
+                                notice = "سجّل الدخول لحذف الفيديو."
+                            }
+                        }) { Text("حذف الفيديو", color = MaterialTheme.colorScheme.error) }
+                    }
+                    TextButton(onClick = {
+                        val video = moreVideo
+                        showMore = false
+                        if (video != null && api.isConfigured && api.isSignedIn) {
+                            scope.launch {
+                                runCatching { api.repost(video.id,true) }
+                                    .onSuccess { notice = "تمت إعادة نشر الفيديو في حسابك." }
+                                    .onFailure { notice = it.message ?: "تعذر إعادة نشر الفيديو." }
+                            }
+                        } else if (api.isConfigured) showAuth = true
+                        else notice = "تحتاج إلى تسجيل الدخول لإعادة النشر."
+                    }) { Text("إعادة نشر الفيديو") }
+                    TextButton(onClick = {
+                        val video = moreVideo
+                        showMore = false
+                        if (video != null && api.isConfigured && api.isSignedIn) {
+                            scope.launch {
+                                runCatching { api.report("video",video.id,"inappropriate") }
+                                    .onSuccess { notice = "تم إرسال البلاغ للمراجعة." }
+                                    .onFailure { notice = it.message ?: "تعذر إرسال البلاغ." }
+                            }
+                        } else if (api.isConfigured) showAuth = true
+                        else notice = "سيتم تفعيل البلاغات بعد نشر الخادم."
+                    }) { Text("الإبلاغ عن الفيديو") }
+                    TextButton(onClick = {
+                        val video = moreVideo
+                        showMore = false
+                        if (video != null && api.isConfigured && api.isSignedIn) {
+                            scope.launch {
+                                runCatching {
+                                    api.block(video.handle,true)
+                                    val remote = api.feed(followingOnly)
+                                    applyRemoteFeed(remote)
+                                }.onFailure { notice = it.message ?: "تعذر حظر الحساب." }
+                            }
+                        } else if (api.isConfigured) showAuth = true
+                        else notice = "سيتم تفعيل الحظر بعد نشر الخادم."
+                    }) { Text("حظر صاحب الحساب",color=MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showMore = false }) { Text("إغلاق") } }
+        )
+    }
+}
+
+@Composable
+private fun VideoFeed(
+    videos: List<VideoItem>, sponsoredAds: JSONArray, api: AmizokApiClient,
+    adProvince: String, onAdProvinceChange: (String) -> Unit,
+    onAdImpression: (String) -> Unit, onAdClick: (JSONObject) -> Unit,
+    liked: List<String>, saved: List<String>, followed: List<String>,
+    authorizationToken: String?, followingOnly: Boolean, savedMode: Boolean, onExitSaved: () -> Unit,
+    onFeedModeChange: (Boolean) -> Unit,
+    modifier: Modifier, onLike: (String) -> Unit, onSave: (String) -> Unit, onView: (String,Long) -> Unit,
+    onComment: (VideoItem) -> Unit, onFollow: (String) -> Unit,
+    onShare: (VideoItem) -> Unit, onMore: (VideoItem) -> Unit
+) {
+    var showProvinceMenu by remember { mutableStateOf(false) }
+    val feedPages = remember(videos, sponsoredAds) {
+        buildList<Pair<VideoItem?, JSONObject?>> {
+            videos.forEachIndexed { index, video ->
+                add(video to null)
+                if ((index + 1) % 5 == 0 && sponsoredAds.length() > 0) {
+                    val adIndex = ((index + 1) / 5 - 1) % sponsoredAds.length()
+                    sponsoredAds.optJSONObject(adIndex)?.let { add(null to it) }
+                }
+            }
+        }
+    }
+    val pagerState = rememberPagerState(pageCount = { feedPages.size })
+    LaunchedEffect(pagerState.currentPage, feedPages) {
+        feedPages.getOrNull(pagerState.currentPage)?.second?.optString("id")
+            ?.takeIf { it.isNotBlank() }?.let(onAdImpression)
+    }
+    Box(modifier.fillMaxSize().background(Color.Black)) {
+        if (feedPages.isNotEmpty()) {
+            VerticalPager(state = pagerState, modifier = Modifier.fillMaxSize(), key = { index ->
+                feedPages[index].first?.id ?: ("sponsored-" + feedPages[index].second?.optString("id"))
+            }) { page ->
+                val (video, ad) = feedPages[page]
+                if (video != null) VideoCard(
+                    video = video,
+                    api = api,
+                    isLiked = video.id in liked,
+                    isSaved = video.id in saved,
+                    isFollowed = video.handle in followed,
+                    authorizationToken = authorizationToken,
+                    onView = { onView(video.id,it) },
+                    onLike = { onLike(video.id) },
+                    onSave = { onSave(video.id) },
+                    onComment = { onComment(video) },
+                    onFollow = { onFollow(video.handle) },
+                    onShare = { onShare(video) },
+                    onMore = { onMore(video) }
+                ) else if (ad != null) {
+                    SponsoredAdCard(ad = ad, api = api, onClick = { onAdClick(ad) })
+                }
+            }
+        } else {
+            Text("ماكو فيديوهات حالياً",color=Color.White,modifier=Modifier.align(Alignment.Center))
+        }
+        Row(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = 18.dp),
+            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (savedMode) {
+                Text("المحفوظات",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
+                Spacer(Modifier.width(18.dp))
+                Text("رجوع",color=Color.LightGray,modifier=Modifier.clickable { onExitSaved() })
+            } else {
+                Text("أميزوك", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+                Spacer(Modifier.width(24.dp))
+                Text("لك", color = if (!followingOnly) Color.White else Color.LightGray,
+                    fontWeight = if (!followingOnly) FontWeight.Bold else FontWeight.Normal,
+                    modifier = Modifier.clickable { onFeedModeChange(false) })
+                Spacer(Modifier.width(18.dp))
+                Text("أتابع", color = if (followingOnly) Color.White else Color.LightGray,
+                    fontWeight = if (followingOnly) FontWeight.Bold else FontWeight.Normal,
+                    modifier = Modifier.clickable { onFeedModeChange(true) })
+                Spacer(Modifier.width(12.dp))
+                Box {
+                    Text(adProvinceLabel(adProvince) + " ▾", color = Color(0xFFFFC66D), fontSize = 11.sp,
+                        modifier = Modifier.clickable { showProvinceMenu = true })
+                    DropdownMenu(expanded = showProvinceMenu, onDismissRequest = { showProvinceMenu = false }) {
+                        iraqiAdProvinces.forEach { (code, label) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = {
+                                showProvinceMenu = false
+                                onAdProvinceChange(code)
+                            })
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun SponsoredAdCard(ad: JSONObject, api: AmizokApiClient, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val mediaPath = ad.optString("media_url")
+    val mediaType = ad.optString("media_type")
+    val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, mediaPath) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val connection = URL(api.mediaUrl(mediaPath)).openConnection() as HttpURLConnection
+                try {
+                    connection.connectTimeout = 15000
+                    connection.readTimeout = 30000
+                    connection.inputStream.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+                } finally {
+                    connection.disconnect()
+                }
+            }.getOrNull()
+        }
+    }
+    val player = remember(mediaPath, mediaType) {
+        if (mediaType == "video" && mediaPath.isNotBlank()) {
+            ExoPlayer.Builder(context).build().apply {
+                setMediaItem(MediaItem.fromUri(api.mediaUrl(mediaPath)))
+                repeatMode = ExoPlayer.REPEAT_MODE_ONE
+                volume = 0f
+                playWhenReady = true
+                prepare()
+            }
+        } else null
+    }
+    DisposableEffect(player) {
+        onDispose { player?.release() }
+    }
+    Column(
+        Modifier.fillMaxSize().background(Color(0xFF10121A)).padding(horizontal = 18.dp, vertical = 26.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("إعلان ممول", color = Color(0xFFFFC66D), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Spacer(Modifier.weight(1f))
+            Text("AMIZOK", color = Color.LightGray, fontSize = 11.sp)
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(ad.optString("title"), color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+        if (ad.optString("description").isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(ad.optString("description"), color = Color.LightGray, fontSize = 14.sp)
+        }
+        Spacer(Modifier.height(16.dp))
+        if (mediaType == "video" && player != null) {
+            AndroidView(
+                factory = { PlayerView(it).apply { this.player = player; useController = false } },
+                modifier = Modifier.fillMaxWidth().weight(1f)
+            )
+        } else if (image != null) {
+            Image(
+                bitmap = image!!,
+                contentDescription = "صورة إعلان ممول",
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                contentScale = ContentScale.Fit
+            )
+        } else {
+            Box(
+                Modifier.fillMaxWidth().weight(1f).background(Color(0xFF20232E), RoundedCornerShape(12.dp)),
+                contentAlignment = Alignment.Center
+            ) { Text("تعذر تحميل مادة الإعلان", color = Color.LightGray) }
+        }
+        Spacer(Modifier.height(18.dp))
+        Button(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+            Text(if (ad.optString("contact_phone").isNotBlank()) "اعرف المزيد أو تواصل" else "اعرف المزيد")
+        }
+        Text("محتوى إعلاني مدفوع", color = Color.Gray, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp))
+    }
+}
+
+@Composable
+private fun VideoCard(
+    video: VideoItem, api: AmizokApiClient, isLiked: Boolean, isSaved: Boolean, isFollowed: Boolean,
+    authorizationToken: String?, onView: (Long) -> Unit, onLike: () -> Unit, onSave: () -> Unit, onComment: () -> Unit,
+    onFollow: () -> Unit, onShare: () -> Unit, onMore: () -> Unit
+) {
+    val context = LocalContext.current
+    var clearMode by remember(video.id) { mutableStateOf(false) }
+    var playbackSpeed by remember(video.id) { mutableFloatStateOf(1f) }
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.linearGradient(listOf(Color(video.backgroundStart), Color(video.backgroundEnd)))
+        )
+    ) {
+        if (video.videoUri != null && video.mediaType == "image") {
+            val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, video.videoUri, authorizationToken) {
+                value = api.loadImageBitmap(video.videoUri, authorizationToken)?.asImageBitmap()
+            }
+            if (image != null) {
+                Image(bitmap = image!!, contentDescription = "منشور صورة", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+            } else {
+                Box(Modifier.fillMaxSize().background(Color(0xFF181820)), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Color(0xFFFF3158))
+                }
+            }
+        } else if (video.videoUri != null) {
+            val player = remember(video.videoUri, authorizationToken) {
+                val httpFactory = DefaultHttpDataSource.Factory()
+                if (!authorizationToken.isNullOrBlank()) {
+                    httpFactory.setDefaultRequestProperties(mapOf("Authorization" to "Bearer $authorizationToken"))
+                }
+                val dataSourceFactory = DefaultDataSource.Factory(context,httpFactory)
+                val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
+                ExoPlayer.Builder(context).setMediaSourceFactory(mediaSourceFactory).build().apply {
+                    setMediaItem(MediaItem.fromUri(video.videoUri))
+                    repeatMode = ExoPlayer.REPEAT_MODE_ONE
+                    playWhenReady = true
+                    prepare()
+                }
+            }
+            LaunchedEffect(player,video.id) {
+                while (true) {
+                    delay(1000)
+                    if (player.isPlaying && player.currentPosition >= 1000L) {
+                        onView(player.currentPosition)
+                        break
+                    }
+                }
+            }
+            LaunchedEffect(player, playbackSpeed) { player.setPlaybackSpeed(playbackSpeed) }
+            DisposableEffect(player) { onDispose { player.release() } }
+            AndroidView(
+                factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = false } },
+                modifier = Modifier.fillMaxSize()
+            )
+        } else {
+            Column(
+                Modifier.align(Alignment.Center).padding(horizontal = 32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("AMIZOK", color = Color.White.copy(alpha = .13f), fontSize = 42.sp, fontWeight = FontWeight.Black)
+                Text("فيديو تجريبي", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("اختَر فيديو من زر النشر حتى تشوفه هنا", color = Color.White.copy(alpha = .7f), fontSize = 13.sp)
+            }
+        }
+        Row(
+            Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 52.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (video.mediaType != "image") {
+                TextButton(onClick = {
+                    playbackSpeed = when (playbackSpeed) { 1f -> 1.5f; 1.5f -> 2f; else -> 1f }
+                }) {
+                    Text("السرعة ${playbackSpeed}x", color = Color.White, fontSize = 11.sp)
+                }
+            }
+            TextButton(onClick = { clearMode = !clearMode }) {
+                Text(if (clearMode) "إظهار" else "Clear", color = Color.White, fontSize = 11.sp)
+            }
+        }
+        if (!clearMode) {
+            IconButton(onClick = onMore, modifier = Modifier.align(Alignment.TopEnd).padding(top = 54.dp, end = 8.dp)) {
+                Icon(Icons.Default.MoreVert, null, tint = Color.White)
+            }
+            Column(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth(.78f).padding(start = 16.dp, bottom = 22.dp)
+            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(video.creator, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                if (video.handle != "@my_account") {
+                    Spacer(Modifier.width(10.dp))
+                    Text(if (isFollowed) "تتابعه" else "+ متابعة", color = Color.White,
+                        modifier = Modifier.clickable { onFollow() }.background(Color(0x55FFFFFF), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+                        fontSize = 11.sp)
+                }
+            }
+            Text(video.handle, color = Color.White.copy(alpha = .8f), fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
+            Text(video.caption, color = Color.White, fontSize = 14.sp)
+            Spacer(Modifier.height(8.dp))
+            if (video.mediaType != "image") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.VolumeUp, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(video.music, color = Color.White, fontSize = 12.sp)
+                }
+            }
+        }
+            Column(
+                Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                ActionStat(Icons.Default.Favorite, if (isLiked) "أعجبك" else video.likes, isLiked, onLike)
+                Spacer(Modifier.height(18.dp))
+                ActionStat(Icons.Default.ChatBubble, video.comments, false, onComment)
+                Spacer(Modifier.height(18.dp))
+                ActionStat(Icons.Default.Bookmark, if (isSaved) "محفوظ" else "حفظ", isSaved, onSave)
+                Spacer(Modifier.height(18.dp))
+                ActionStat(Icons.Default.Share, video.shares, false, onShare)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActionStat(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String, active: Boolean, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onClick() }) {
+        Icon(icon, contentDescription = null, tint = if (active) Color(0xFFFF3158) else Color.White, modifier = Modifier.size(29.dp))
+        Text(value, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var query by remember { mutableStateOf("") }
+    var remoteVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
+    var remoteUsers by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    val followStates = remember { mutableStateMapOf<String, String>() }
+    val discoverScope = rememberCoroutineScope()
+    var searchError by remember { mutableStateOf<String?>(null) }
+    var profileDetails by remember { mutableStateOf<JSONObject?>(null) }
+    var profileSubscriptionPlan by remember { mutableStateOf<JSONObject?>(null) }
+    var stories by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var selectedStory by remember { mutableStateOf<JSONObject?>(null) }
+    var storyViewerRows by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var showStoryViewers by remember { mutableStateOf(false) }
+    var currentUserId by remember { mutableStateOf("") }
+    val storyPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            discoverScope.launch {
+                runCatching {
+                    api.uploadStory(uri)
+                    val rows = api.stories()
+                    stories = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                }.onFailure { searchError = it.message ?: "تعذر نشر القصة." }
+            }
+        }
+    }
+    LaunchedEffect(api.isConfigured,api.isSignedIn) {
+        if (api.isConfigured && api.isSignedIn) {
+            runCatching {
+                currentUserId = api.currentUser().optJSONObject("user")?.optString("id").orEmpty()
+                val rows = api.stories()
+                stories = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+            }
+        }
+    }
+    val filtered = videos.filter { it.caption.contains(query, true) || it.creator.contains(query, true) || it.handle.contains(query, true) }
+    LaunchedEffect(query,api.isConfigured) {
+        if (api.isConfigured) {
+            searchError = null
+            if (query.trim().length >= 2) delay(350)
+            runCatching {
+                if (query.trim().length >= 2) {
+                    val result = api.search(query.trim())
+                    val videoRows = result.optJSONArray("videos") ?: JSONArray()
+                    remoteVideos = (0 until videoRows.length()).mapNotNull { videoRows.optJSONObject(it) }.map { row ->
+                        VideoItem(
+                            id=row.optString("id"), creator=row.optString("display_name"), handle="@"+row.optString("handle"),
+                            caption=row.optString("caption"), music="الصوت الأصلي", likes=row.optLong("like_count").toString(), comments=row.optLong("comment_count").toString(), shares=row.optLong("share_count").toString(),
+                            backgroundStart=0xFF32104D, backgroundEnd=0xFF101D43,
+                            videoUri=api.mediaUrl(row.optString("media_url")),
+                            mediaType=row.optString("media_type", "video")
+                        )
+                    }
+                    val userRows = result.optJSONArray("users") ?: JSONArray()
+                    remoteUsers = (0 until userRows.length()).mapNotNull { userRows.optJSONObject(it) }
+                } else {
+                    remoteVideos = api.trending()
+                    remoteUsers = emptyList()
+                }
+            }.onFailure { searchError = it.message ?: "تعذر البحث." }
+        }
+    }
+    val displayVideos = if (api.isConfigured) remoteVideos else filtered
+    val trendingTags = remember(remoteVideos) {
+        remoteVideos.flatMap { Regex("#[\\p{L}\\p{N}_]+").findAll(it.caption).map { match -> match.value } }
+            .groupingBy { it.lowercase() }.eachCount().entries
+            .sortedByDescending { it.value }.take(12).map { it.key }
+    }
+    Column(modifier.fillMaxSize().background(Color(0xFF08090D)).padding(16.dp)) {
+        Text("الأصدقاء", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        if (api.isConfigured && api.isSignedIn) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    onClick = { storyPicker.launch(arrayOf("image/*", "video/*")) },
+                    color = Color(0xFF29202B), shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text("+", color = Color(0xFFFF6B87), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text("أضف قصة", color = Color.White, fontSize = 11.sp)
+                    }
+                }
+                stories.forEach { story ->
+                    Surface(
+                        onClick = {
+                            selectedStory = story
+                            discoverScope.launch { runCatching { api.recordStoryView(story.optString("id")) } }
+                        },
+                        color = Color(0xFF29202B), shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(story.optString("display_name").take(12), color = Color.White, fontSize = 11.sp)
+                            Text(if (story.optInt("viewed") == 1) "تمت المشاهدة" else "قصة جديدة", color = Color(0xFFFF8BA0), fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        OutlinedTextField(
+            value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("ابحث عن صديق بالاسم أو اسم المستخدم") },
+            leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true
+        )
+        if (query.isBlank() && trendingTags.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text("هاشتاغات رائجة", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                trendingTags.forEach { tag ->
+                    Surface(
+                        onClick = { query = tag },
+                        color = Color(0xFF242631),
+                        shape = RoundedCornerShape(18.dp)
+                    ) {
+                        Text(tag, color = Color(0xFFFF8BA0), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Text(if (query.length >= 2) "نتائج البحث" else "الأكثر رواجاً", color = Color.White, fontWeight = FontWeight.Bold)
+        searchError?.let { Text(it,color=MaterialTheme.colorScheme.error,fontSize=11.sp) }
+        LazyColumn {
+            if (api.isConfigured && remoteUsers.isNotEmpty()) {
+                item { Text("الحسابات",color=Color.White,fontWeight=FontWeight.Bold) }
+                items(remoteUsers,key={it.optString("id")}) { user ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            discoverScope.launch {
+                                runCatching {
+                                    val details = api.userProfile(user.optString("handle"))
+                                    val plans = api.subscriptionPlans(user.optString("handle"))
+                                    profileDetails = details
+                                    profileSubscriptionPlan = plans.optJSONObject(0)
+                                }
+                                    .onFailure { searchError = it.message ?: "تعذر تحميل الملف الشخصي." }
+                            }
+                        }.padding(vertical=8.dp),
+                        verticalAlignment=Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text("@"+user.optString("handle"),color=Color(0xFFFF6B87),fontWeight=FontWeight.Bold)
+                            Text(user.optString("display_name"),color=Color.White)
+                        }
+                        if (api.isSignedIn) {
+                            val state = followStates[user.optString("handle")] ?: ""
+                            TextButton(
+                                enabled = state != "busy" && state != "accepted" && state != "pending",
+                                onClick = {
+                                    val handle = user.optString("handle")
+                                    followStates[handle] = "busy"
+                                    discoverScope.launch {
+                                        runCatching { api.follow(handle, true) }
+                                            .onSuccess { result -> followStates[handle] = result.optString("status", "accepted") }
+                                            .onFailure { followStates[handle] = ""; searchError = it.message ?: "تعذرت المتابعة." }
+                                    }
+                                }
+                            ) {
+                                Text(when (state) {
+                                    "busy" -> "..."
+                                    "accepted" -> "تتابعه"
+                                    "pending" -> "بانتظار الموافقة"
+                                    else -> "متابعة"
+                                })
+                            }
+                        }
+                    }
+                    HorizontalDivider(color=Color.DarkGray)
+                }
+            }
+            items(displayVideos, key = { it.id }) { video ->
+                Column(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                    Text(video.creator + "  " + video.handle, color = Color(0xFFFF6B87), fontWeight = FontWeight.Bold)
+                    Text(video.caption, color = Color.White)
+                    Text("#ترند  #AMIZOK", color = Color.LightGray, fontSize = 12.sp)
+                }
+                HorizontalDivider(color = Color.DarkGray)
+            }
+        }
+    }
+    selectedStory?.let { story ->
+        val storyId = story.optString("id")
+        val storyPlayer = remember(storyId) {
+            val httpFactory = DefaultHttpDataSource.Factory()
+            api.bearerToken()?.let { httpFactory.setDefaultRequestProperties(mapOf("Authorization" to "Bearer $it")) }
+            val sourceFactory = DefaultDataSource.Factory(context,httpFactory)
+            ExoPlayer.Builder(context).setMediaSourceFactory(DefaultMediaSourceFactory(sourceFactory)).build().apply {
+                setMediaItem(MediaItem.fromUri(api.mediaUrl("/stories/$storyId/media")))
+                playWhenReady = true
+                prepare()
+            }
+        }
+        DisposableEffect(storyPlayer) { onDispose { storyPlayer.release() } }
+        val storyBitmap by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, storyId) {
+            value = withContext(Dispatchers.IO) {
+                runCatching {
+                    val connection = URL(api.mediaUrl("/stories/$storyId/media")).openConnection() as HttpURLConnection
+                    try {
+                        api.bearerToken()?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+                        connection.connectTimeout = 15000
+                        connection.readTimeout = 30000
+                        connection.inputStream.use { BitmapFactory.decodeStream(it)?.asImageBitmap() }
+                    } finally { connection.disconnect() }
+                }.getOrNull()
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { selectedStory = null },
+            title = { Text(story.optString("display_name")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (story.optString("media_type") == "image" && storyBitmap != null) {
+                        Image(storyBitmap!!, contentDescription = "قصة", modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp), contentScale = ContentScale.Fit)
+                    } else if (story.optString("media_type") == "video") {
+                        AndroidView(
+                            factory = { ctx -> PlayerView(ctx).apply { player = storyPlayer; useController = true } },
+                            modifier = Modifier.fillMaxWidth().height(420.dp)
+                        )
+                    } else {
+                        Text("تعذر تحميل صورة القصة.")
+                    }
+                    Text(story.optString("caption"), color = Color.LightGray)
+                    Text("المشاهدات: " + story.optLong("view_count"), color = Color.LightGray, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                Row {
+                    if (story.optString("user_id") == currentUserId) {
+                        TextButton(onClick = {
+                            discoverScope.launch {
+                                runCatching {
+                                    api.deleteStory(storyId)
+                                    stories = stories.filterNot { it.optString("id") == storyId }
+                                    selectedStory = null
+                                }.onFailure { searchError = it.message ?: "تعذر حذف القصة." }
+                            }
+                        }) { Text("حذف القصة", color = MaterialTheme.colorScheme.error) }
+                    }
+                    if (story.optString("user_id") == currentUserId) {
+                        TextButton(onClick = {
+                            discoverScope.launch {
+                                runCatching {
+                                    val rows = api.storyViews(storyId)
+                                    storyViewerRows = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                                    showStoryViewers = true
+                                }.onFailure { searchError = it.message ?: "تعذر تحميل المشاهدات." }
+                            }
+                        }) { Text("مشاهدو القصة") }
+                    }
+                    TextButton(onClick = { selectedStory = null }) { Text("إغلاق") }
+                }
+            }
+        )
+    }
+    if (showStoryViewers) {
+        AlertDialog(
+            onDismissRequest = { showStoryViewers = false },
+            title = { Text("مشاهدو القصة") },
+            text = {
+                if (storyViewerRows.isEmpty()) Text("ماكو مشاهدات بعد.")
+                else Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                    storyViewerRows.forEach { viewer ->
+                        Text("@"+viewer.optString("handle"), color = Color.White, modifier = Modifier.padding(vertical = 5.dp))
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showStoryViewers = false }) { Text("إغلاق") } }
+        )
+    }
+    profileDetails?.let { details ->
+        val profileUser = details.optJSONObject("user")
+        val counts = details.optJSONObject("counts")
+        AlertDialog(
+            onDismissRequest = { profileDetails = null },
+            title = { Text("الملف الشخصي") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(profileUser?.optString("display_name").orEmpty(), fontWeight = FontWeight.Bold)
+                    Text("@"+profileUser?.optString("handle").orEmpty(), color = Color(0xFFFF6B87))
+                    Text(profileUser?.optString("bio").orEmpty())
+                    profileSubscriptionPlan?.let { plan ->
+                        Divider()
+                        Text("اشتراك المنشئ: " + plan.optString("title"), color = Color(0xFFFF6B87), fontWeight = FontWeight.Bold)
+                        Text(plan.optString("description"), color = Color.LightGray)
+                        Text("السعر: " + (plan.optInt("monthly_price_minor") / 100.0) + " USD شهرياً", color = Color.White)
+                        val planPerks = plan.optJSONArray("perks") ?: JSONArray()
+                        (0 until planPerks.length()).forEach { perkIndex ->
+                            Text("• " + planPerks.optString(perkIndex), color = Color.LightGray, fontSize = 12.sp)
+                        }
+                        Text("الاشتراك والدفع غير متاحين حالياً إلى أن يتم ربط مزود دفع موثوق.", color = Color.LightGray, fontSize = 11.sp)
+                    }
+                    if (counts != null) {
+                        Text("الفيديوهات: "+counts.optLong("videos")+" • المتابعون: "+counts.optLong("followers")+" • يتابع: "+counts.optLong("following"))
+                    }
+                    if (details.optBoolean("restricted")) {
+                        Text("هذا الحساب خاص. تابع الحساب حتى تتمكن من مشاهدة فيديوهاته بعد الموافقة.")
+                    } else {
+                        val profileVideos = details.optJSONArray("videos")
+                        Text("الفيديوهات المنشورة: "+(profileVideos?.length() ?: 0))
+                        if (profileVideos != null) {
+                            for (index in 0 until minOf(profileVideos.length(), 5)) {
+                                Text("• "+profileVideos.optJSONObject(index)?.optString("caption").orEmpty(), color = Color.LightGray)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { profileDetails = null }) { Text("إغلاق") }
+            }
+        )
+    }
+
+}
+
+@Composable
+private fun InboxPage(
+    api: AmizokApiClient,
+    onNeedAuth: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var notifications by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var conversations by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var handle by remember { mutableStateOf("") }
+    var activeConversation by remember { mutableStateOf<JSONObject?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var isRefreshing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    suspend fun refreshInbox() {
+        if (isRefreshing) return
+        isRefreshing = true
+        try {
+            val notificationRows = api.notifications()
+            notifications = (0 until notificationRows.length()).mapNotNull { notificationRows.optJSONObject(it) }
+            val conversationRows = api.conversations()
+            conversations = (0 until conversationRows.length()).mapNotNull { conversationRows.optJSONObject(it) }
+            error = null
+        } finally {
+            isRefreshing = false
+        }
+    }
+
+    LaunchedEffect(api.isConfigured, api.isSignedIn) {
+        if (api.isConfigured && api.isSignedIn) {
+            runCatching { refreshInbox() }.onFailure { error = it.message ?: "تعذر تحميل الوارد." }
+        }
+    }
+
+    Column(modifier.fillMaxSize().background(Color(0xFF08090D)).padding(18.dp)) {
+        val unreadCount = notifications.count { it.optInt("is_read") != 1 }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text("الوارد", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                if (api.isSignedIn && unreadCount > 0) {
+                    Text("$unreadCount إشعار غير مقروء", color = Color(0xFFFF6B87), fontSize = 12.sp)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(enabled = api.isSignedIn && !isRefreshing, onClick = {
+                    scope.launch {
+                        runCatching { refreshInbox() }
+                            .onFailure { error = it.message ?: "تعذر تحديث الوارد." }
+                    }
+                }) {
+                    Text(if (isRefreshing) "جارٍ التحديث..." else "تحديث", color = Color.LightGray)
+                }
+                if (api.isSignedIn && unreadCount > 0) {
+                    TextButton(onClick = {
+                        scope.launch {
+                            runCatching {
+                                api.markNotificationsRead()
+                                refreshInbox()
+                            }.onFailure { error = it.message ?: "تعذر تحديد الإشعارات كمقروءة." }
+                        }
+                    }) {
+                        Text("قراءة الكل", color = Color(0xFFFF6B87))
+                    }
+                }
+            }
+        }
+        if (!api.isConfigured) {
+            Text("الرسائل والإشعارات ستعمل بعد نشر خادم AMIZOK.", color = Color.LightGray)
+        } else if (!api.isSignedIn) {
+            Spacer(Modifier.height(12.dp))
+            Text("سجّل الدخول حتى تشوف إشعاراتك ومحادثاتك.", color = Color.LightGray)
+            Button(onClick = onNeedAuth) { Text("تسجيل الدخول") }
+        } else {
+            Spacer(Modifier.height(12.dp))
+            Text("بدء محادثة", color = Color.White, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = handle, onValueChange = { handle = it },
+                    modifier = Modifier.weight(1f), singleLine = true,
+                    placeholder = { Text("اسم المستخدم") }
+                )
+                IconButton(onClick = {
+                    if (handle.isNotBlank()) scope.launch {
+                        runCatching {
+                            val result = api.startConversation(handle.trim())
+                            activeConversation = JSONObject()
+                                .put("id",result.optString("conversationId"))
+                                .put("other_handle",result.optString("otherHandle"))
+                            handle = ""
+                            refreshInbox()
+                        }.onFailure { error = it.message ?: "تعذر بدء المحادثة." }
+                    }
+                }) { Icon(Icons.Default.Send,null,tint=Color(0xFFFF3158)) }
+            }
+            error?.let { Text(it,color=MaterialTheme.colorScheme.error,fontSize=12.sp) }
+            LazyColumn(Modifier.weight(1f).padding(top=12.dp)) {
+                item { Text("الإشعارات",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp) }
+                items(notifications,key={it.optString("id")}) { item ->
+                    Column(Modifier.fillMaxWidth().clickable {
+                        scope.launch { runCatching { api.markNotificationsRead(item.optString("id")); refreshInbox() } }
+                    }.padding(vertical=10.dp)) {
+                        val actor = item.optString("handle").takeIf { it.isNotBlank() }?.let { "@$it" } ?: "AMIZOK"
+                        val kind = when(item.optString("kind")) {
+                            "like" -> "أعجب بالفيديو"
+                            "comment" -> "علّق على الفيديو"
+                            "follow" -> "بدأ بمتابعتك"
+                            "follow_request" -> "أرسل طلب متابعة"
+                            "follow_accepted" -> "تم قبول طلب متابعتك"
+                            "message" -> "أرسل لك رسالة"
+                            "comment_reply" -> "رد على تعليقك"
+                            "repost" -> "أعاد نشر فيديو لك"
+                            "share" -> "شارك فيديوك"
+                            "gift" -> "أرسل لك هدية"
+                            else -> "لديك إشعار جديد"
+                        }
+                        Text("$actor $kind",color=if(item.optInt("is_read")==1) Color.LightGray else Color.White)
+                        if (item.optString("kind") == "follow_request" && item.optString("handle").isNotBlank()) {
+                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                Button(onClick={
+                                    scope.launch {
+                                        runCatching {
+                                            api.respondFollowRequest(item.optString("handle"),true)
+                                            refreshInbox()
+                                        }.onFailure { error=it.message ?: "تعذر قبول الطلب." }
+                                    }
+                                }) { Text("قبول") }
+                                TextButton(onClick={
+                                    scope.launch {
+                                        runCatching {
+                                            api.respondFollowRequest(item.optString("handle"),false)
+                                            refreshInbox()
+                                        }.onFailure { error=it.message ?: "تعذر رفض الطلب." }
+                                    }
+                                }) { Text("رفض") }
+                            }
+                        }
+                    }
+                    HorizontalDivider(color=Color.DarkGray)
+                }
+                item {
+                    Spacer(Modifier.height(14.dp))
+                    Text("الرسائل",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp)
+                }
+                items(conversations,key={it.optString("id")}) { item ->
+                    Column(Modifier.fillMaxWidth().clickable { activeConversation = item }.padding(vertical=12.dp)) {
+                        Text("@"+item.optString("other_handle"),color=Color(0xFFFF6B87),fontWeight=FontWeight.Bold)
+                        Text(item.optString("last_message","ابدأ المحادثة"),color=Color.LightGray,maxLines=1)
+                    }
+                    HorizontalDivider(color=Color.DarkGray)
+                }
+            }
+        }
+    }
+    activeConversation?.let { conversation ->
+        ConversationDialog(
+            api = api,
+            conversation = conversation,
+            onDismiss = { activeConversation = null },
+            onUpdated = { scope.launch { runCatching { refreshInbox() } } }
+        )
+    }
+}
+
+@Composable
+private fun ConversationDialog(
+    api: AmizokApiClient,
+    conversation: JSONObject,
+    onDismiss: () -> Unit,
+    onUpdated: () -> Unit
+) {
+    val conversationId = conversation.optString("id")
+    var messages by remember(conversationId) { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var draft by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    suspend fun refreshMessages() {
+        val rows = api.messages(conversationId)
+        messages = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.reversed()
+    }
+    LaunchedEffect(conversationId) {
+        runCatching { refreshMessages() }.onFailure { error = it.message ?: "تعذر تحميل الرسائل." }
+    }
+
+    Dialog(onDismissRequest=onDismiss) {
+        Surface(shape=RoundedCornerShape(20.dp),color=Color(0xFF171923),modifier=Modifier.fillMaxWidth().heightIn(max=600.dp)) {
+            Column(Modifier.padding(16.dp)) {
+                Text("@"+conversation.optString("other_handle","محادثة"),color=Color.White,fontWeight=FontWeight.Bold,fontSize=19.sp)
+                LazyColumn(Modifier.weight(1f,fill=false).padding(vertical=12.dp)) {
+                    items(messages,key={it.optString("id")}) { message ->
+                        Column(Modifier.fillMaxWidth().padding(vertical=6.dp)) {
+                            Text("@"+message.optString("handle"),color=Color(0xFFFF6B87),fontSize=11.sp)
+                            Text(message.optString("body"),color=Color.White)
+                        }
+                    }
+                }
+                error?.let { Text(it,color=MaterialTheme.colorScheme.error,fontSize=11.sp) }
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    OutlinedTextField(value=draft,onValueChange={draft=it},modifier=Modifier.weight(1f),placeholder={Text("اكتب رسالة...")},singleLine=true)
+                    IconButton(onClick={
+                        if(draft.isNotBlank()) {
+                            val body=draft.trim()
+                            scope.launch {
+                                runCatching {
+                                    api.sendMessage(conversationId,body)
+                                    refreshMessages()
+                                    draft=""
+                                    onUpdated()
+                                }.onFailure { error=it.message ?: "تعذر إرسال الرسالة." }
+                            }
+                        }
+                    }) { Icon(Icons.Default.Send,null,tint=Color(0xFFFF3158)) }
+                }
+                TextButton(onClick=onDismiss,modifier=Modifier.align(Alignment.End)){Text("إغلاق")}
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfilePage(
+    myVideos: List<VideoItem>, likes: Int, following: Int, saved: Int,
+    privateAccount: Boolean, bio: String, account: JSONObject?, api: AmizokApiClient, apiConfigured: Boolean,
+    onAuthClick: () -> Unit, onAddFriends: () -> Unit, onSignOut: () -> Unit,
+    onPrivateChange: (Boolean) -> Unit, onProfileSave: (String, String) -> Unit, onSaved: () -> Unit
+) {
+    var analytics by remember { mutableStateOf<JSONObject?>(null) }
+    var showVisitors by remember { mutableStateOf(false) }
+    var visitorRows by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var visitorError by remember { mutableStateOf<String?>(null) }
+    var refreshingCreatorStats by remember { mutableStateOf(false) }
+    var creatorStatsError by remember { mutableStateOf<String?>(null) }
+    var adminOverview by remember { mutableStateOf<JSONObject?>(null) }
+    var adminError by remember { mutableStateOf<String?>(null) }
+    var topVideos by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var showHistory by remember { mutableStateOf(false) }
+    var historyVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
+    var historyError by remember { mutableStateOf<String?>(null) }
+    var showClearHistoryConfirm by remember { mutableStateOf(false) }
+    val profileScope = rememberCoroutineScope()
+    var editProfile by remember { mutableStateOf(false) }
+    var draftDisplayName by remember { mutableStateOf(account?.optString("display_name").orEmpty()) }
+    var draftBio by remember { mutableStateOf(bio) }
+    var walletData by remember { mutableStateOf<JSONObject?>(null) }
+    var showWallet by remember { mutableStateOf(false) }
+    var giftRecipient by remember { mutableStateOf("") }
+    var selectedGift by remember { mutableStateOf("rose") }
+    var walletError by remember { mutableStateOf<String?>(null) }
+    var sendingGift by remember { mutableStateOf(false) }
+    var creatorPlan by remember { mutableStateOf<JSONObject?>(null) }
+    var showPlanEditor by remember { mutableStateOf(false) }
+    var planTitle by remember { mutableStateOf("داعم المنشئ") }
+    var planDescription by remember { mutableStateOf("") }
+    var planPrice by remember { mutableStateOf("499") }
+    var planPerks by remember { mutableStateOf("") }
+    var planMessage by remember { mutableStateOf<String?>(null) }
+    var savingPlan by remember { mutableStateOf(false) }
+    var profileTab by remember { mutableStateOf("videos") }
+    var profileSort by remember { mutableStateOf("latest") }
+    var profileItems by remember { mutableStateOf<List<VideoItem>>(myVideos) }
+    var profileItemsError by remember { mutableStateOf<String?>(null) }
+    var profileMenu by remember { mutableStateOf(false) }
+    var showActivityCenter by remember { mutableStateOf(false) }
+    var showOfflineVideos by remember { mutableStateOf(false) }
+    var showQrCode by remember { mutableStateOf(false) }
+    var showProfileSettings by remember { mutableStateOf(false) }
+    var offlinePlayerVideo by remember { mutableStateOf<VideoItem?>(null) }
+    var activityRows by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var requestRows by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var offlineRows by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
+    var offlineBusyId by remember { mutableStateOf<String?>(null) }
+    var offlineError by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val currentHandle = account?.optString("handle").orEmpty()
+    var avatarPath by remember(account?.optString("id")) { mutableStateOf(account?.optString("avatar_url").orEmpty().takeUnless { it == "null" } ?: "") }
+    val qrBitmap = remember(currentHandle) { makeProfileQr("AMIZOK:@$currentHandle") }
+    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            profileScope.launch {
+                runCatching {
+                    val result = api.uploadAvatar(uri)
+                    avatarPath = result.optString("avatar_url") + "?v=" + System.currentTimeMillis()
+                }.onFailure { adminError = it.message ?: "تعذر تحديث صورة الحساب." }
+            }
+        }
+    }
+    val avatarBitmap by produceState<Bitmap?>(null, avatarPath) {
+        value = if (avatarPath.isBlank()) null else withContext(Dispatchers.IO) {
+            runCatching {
+                val connection = URL(api.mediaUrl(avatarPath)).openConnection() as HttpURLConnection
+                try {
+                    api.bearerToken()?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+                    connection.connectTimeout = 15000
+                    connection.readTimeout = 30000
+                    connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                } finally { connection.disconnect() }
+            }.getOrNull()
+        }
+    }
+    LaunchedEffect(account?.optString("id"), profileTab, profileSort, apiConfigured) {
+        profileItemsError = null
+        if (apiConfigured && api.isSignedIn && account != null) {
+            runCatching { profileItems = api.profileContent(profileTab, profileSort) }
+                .onFailure { profileItemsError = it.message ?: "تعذر تحميل فيديوهات الملف الشخصي." }
+        } else {
+            profileItems = if (profileTab == "videos") myVideos else emptyList()
+        }
+    }
+    LaunchedEffect(account?.optString("id")) {
+        val prefs = context.getSharedPreferences("amizok_offline_videos", Context.MODE_PRIVATE)
+        val stored = runCatching { JSONArray(prefs.getString("items", "[]")) }.getOrElse { JSONArray() }
+        offlineRows = (0 until stored.length()).mapNotNull { index ->
+            val row = stored.optJSONObject(index) ?: return@mapNotNull null
+            val file = File(context.filesDir, row.optString("file"))
+            if (!file.exists()) return@mapNotNull null
+            VideoItem(
+                id = row.optString("id"), creator = row.optString("creator"), handle = row.optString("handle"),
+                caption = row.optString("caption"), music = "الصوت الأصلي", likes = row.optString("likes", "0"),
+                comments = row.optString("comments", "0"), shares = row.optString("shares", "0"),
+                backgroundStart = 0xFF32104D, backgroundEnd = 0xFF101D43, videoUri = Uri.fromFile(file).toString()
+            )
+        }
+    }
+    LaunchedEffect(account?.optString("id"),api.isConfigured) {
+        if (api.isConfigured && api.isSignedIn) {
+            runCatching { adminOverview = api.adminOverview() }
+                .onFailure { adminError = it.message ?: "تعذر تحميل لوحة الإدارة." }
+            runCatching {
+                val report = api.creatorAnalytics()
+                analytics = report.optJSONObject("totals")
+                val rows = report.optJSONArray("topVideos") ?: JSONArray()
+                topVideos = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                val handle = account?.optString("handle").orEmpty()
+                val plans = api.subscriptionPlans(handle)
+                creatorPlan = plans.optJSONObject(0)
+                creatorPlan?.let { plan ->
+                    planTitle = plan.optString("title","داعم المنشئ")
+                    planDescription = plan.optString("description")
+                    planPrice = plan.optInt("monthly_price_minor",499).toString()
+                    val perks = plan.optJSONArray("perks") ?: JSONArray()
+                    planPerks = (0 until perks.length()).map { perks.optString(it) }.joinToString(", ")
+                }
+            }
+        }
+    }
+    Column(Modifier.fillMaxSize().background(Color(0xFF08090D)).verticalScroll(rememberScrollState()).padding(18.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("الملف الشخصي", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            IconButton(onClick = { profileMenu = true }) { Icon(Icons.Default.Menu, contentDescription = "القائمة", tint = Color.White) }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.clickable(enabled = api.isSignedIn) {
+                        profileScope.launch {
+                            runCatching {
+                                val rows = api.creatorVisitors()
+                                visitorRows = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                                visitorError = null
+                            }.onFailure {
+                                visitorRows = emptyList()
+                                visitorError = it.message ?: "تعذر تحميل زوار الملف الشخصي."
+                            }
+                            showVisitors = true
+                        }
+                    }
+                ) {
+                    ProfileCount(analytics?.optLong("profile_views")?.toString() ?: "0", "زيارة")
+                    Text(if (api.isSignedIn) "عرض الزوار" else "سجّل الدخول", color = Color(0xFFFF8BA0), fontSize = 9.sp)
+                }
+                Spacer(Modifier.height(5.dp))
+                Box(Modifier.size(78.dp).background(Color(0xFFFF3158), CircleShape), contentAlignment = Alignment.Center) {
+                    if (avatarBitmap != null) {
+                        Image(avatarBitmap!!.asImageBitmap(), contentDescription = "صورة الحساب", modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                    } else {
+                        Text(account?.optString("display_name")?.take(1)?.uppercase() ?: "A", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+                if (account != null && api.isSignedIn) {
+                    TextButton(onClick = { avatarPicker.launch(arrayOf("image/*")) }, contentPadding = PaddingValues(horizontal = 2.dp, vertical = 0.dp)) { Text("تغيير الصورة", fontSize = 9.sp) }
+                }
+                TextButton(onClick = onAddFriends, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) { Text("إضافة أصدقاء", fontSize = 10.sp) }
+            }
+            Column(Modifier.weight(1f)) {
+                Text(account?.optString("display_name", "حسابي على AMIZOK") ?: "حسابي على AMIZOK", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                Text(account?.optString("handle")?.let { "@$it" } ?: "@my_account", color = Color.LightGray)
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    ProfileCount(analytics?.optLong("following")?.toString() ?: following.toString(), "أتابعه")
+                    ProfileCount(analytics?.optLong("followers")?.toString() ?: "0", "متابعين")
+                    ProfileCount(analytics?.optLong("likes")?.toString() ?: likes.toString(), "الإعجابات")
+                }
+            }
+        }
+        Text(bio, color = Color.White, modifier = Modifier.padding(vertical = 10.dp))
+        if (apiConfigured && account == null) {
+            Button(onClick = onAuthClick, modifier = Modifier.fillMaxWidth()) { Text("تسجيل الدخول أو إنشاء حساب") }
+        } else if (account != null) {
+            TextButton(onClick = onSignOut) { Text("تسجيل الخروج") }
+        } else {
+            Text("سيتم تفعيل الحسابات عند نشر خادم AMIZOK.", color = Color.Gray, fontSize = 11.sp)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            ProfileCount(analytics?.optLong("videos")?.toString() ?: myVideos.size.toString(), "الفيديوهات")
+            ProfileCount(analytics?.optLong("views")?.toString() ?: "0", "المشاهدات")
+            ProfileCount(analytics?.optLong("shares")?.toString() ?: "0", "المشاركات")
+        }
+        if (api.isSignedIn) {
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("إحصائيات المنشئ", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                TextButton(
+                    enabled = !refreshingCreatorStats,
+                    onClick = {
+                        profileScope.launch {
+                            refreshingCreatorStats = true
+                            creatorStatsError = null
+                            runCatching { api.creatorAnalytics() }
+                                .onSuccess { report ->
+                                    analytics = report.optJSONObject("totals")
+                                    val rows = report.optJSONArray("topVideos") ?: JSONArray()
+                                    topVideos = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                                }
+                                .onFailure { creatorStatsError = it.message ?: "تعذر تحديث إحصائيات المنشئ." }
+                            refreshingCreatorStats = false
+                        }
+                    }
+                ) { Text(if (refreshingCreatorStats) "جارٍ التحديث..." else "تحديث", color = Color(0xFFFF6B87), fontSize = 11.sp) }
+            }
+            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                ProfileCount(analytics?.optLong("views_7d")?.toString() ?: "0", "مشاهدات 7 أيام")
+                ProfileCount(analytics?.optLong("comments")?.toString() ?: "0", "التعليقات")
+                ProfileCount(analytics?.optLong("reposts")?.toString() ?: "0", "إعادة النشر")
+                ProfileCount(analytics?.optLong("gift_earnings_coins")?.toString() ?: "0", "عملات الهدايا")
+            }
+            creatorStatsError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            listOf("videos" to "الفيديوهات", "private" to "خاص", "reposts" to "إعادة النشر", "saved" to "المحفوظات", "liked" to "الإعجابات").forEach { (key, label) ->
+                Surface(onClick = { profileTab = key }, color = if (profileTab == key) Color(0xFF4A2431) else Color(0xFF20222B), shape = RoundedCornerShape(18.dp)) {
+                    Text(label, color = if (profileTab == key) Color.White else Color.LightGray, modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp), fontSize = 11.sp)
+                }
+            }
+        }
+        if (profileTab == "videos") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { profileSort = "latest" }) { Text(if (profileSort == "latest") "الأحدث ✓" else "الأحدث") }
+                TextButton(onClick = { profileSort = "trending" }) { Text(if (profileSort == "trending") "رائج ✓" else "رائج") }
+            }
+        }
+        profileItemsError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+        if (profileItems.isEmpty()) {
+            Text(when(profileTab) { "private" -> "ما عندك فيديوهات خاصة حالياً."; "reposts" -> "ما أعدت نشر فيديوهات بعد."; "saved" -> "ما عندك فيديوهات محفوظة."; "liked" -> "ما عندك فيديوهات أعجبتك."; else -> "ما نشرت فيديوهات بعد." }, color = Color.LightGray, fontSize = 12.sp, modifier = Modifier.padding(vertical = 12.dp))
+        } else {
+            profileItems.take(30).forEach { item ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(Color(0xFF171923), RoundedCornerShape(10.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(item.caption.ifBlank { "فيديو بدون وصف" }, color = Color.White, maxLines = 2, fontSize = 12.sp)
+                        Text("${item.creator} • ${item.likes} إعجاب", color = Color.LightGray, fontSize = 10.sp)
+                    }
+                    TextButton(enabled = offlineBusyId != item.id, onClick = {
+                        profileScope.launch {
+                            offlineBusyId = item.id
+                            offlineError = null
+                            runCatching {
+                                val source = item.videoUri ?: throw IllegalStateException("رابط الفيديو غير متوفر.")
+                                val safeId = item.id.replace(Regex("[^A-Za-z0-9_-]"), "_")
+                                val file = File(context.filesDir, "offline_${safeId}.mp4")
+                                withContext(Dispatchers.IO) {
+                                    val connection = URL(source).openConnection() as HttpURLConnection
+                                    try {
+                                        api.bearerToken()?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
+                                        connection.connectTimeout = 15000
+                                        connection.readTimeout = 120000
+                                        if (connection.responseCode !in 200..299) throw IllegalStateException("تعذر تنزيل الفيديو.")
+                                        connection.inputStream.use { input -> file.outputStream().use { output -> input.copyTo(output) } }
+                                    } finally { connection.disconnect() }
+                                }
+                                val prefs = context.getSharedPreferences("amizok_offline_videos", Context.MODE_PRIVATE)
+                                val stored = runCatching { JSONArray(prefs.getString("items", "[]")) }.getOrElse { JSONArray() }
+                                val entry = JSONObject().put("id",item.id).put("file",file.name).put("caption",item.caption)
+                                    .put("creator",item.creator).put("handle",item.handle).put("likes",item.likes)
+                                    .put("comments",item.comments).put("shares",item.shares)
+                                val next = JSONArray()
+                                for (i in 0 until stored.length()) if (stored.optJSONObject(i)?.optString("id") != item.id) next.put(stored.getJSONObject(i))
+                                next.put(entry)
+                                prefs.edit().putString("items",next.toString()).apply()
+                                offlineRows = offlineRows.filterNot { it.id == item.id } + item.copy(videoUri = Uri.fromFile(file).toString())
+                                offlineError = "تم حفظ الفيديو دون إنترنت."
+                            }.onFailure { offlineError = it.message ?: "تعذر حفظ الفيديو." }
+                            offlineBusyId = null
+                        }
+                    }) { Text(if (offlineBusyId == item.id) "..." else "تنزيل") }
+                }
+            }
+        }
+        offlineError?.let { Text(it, color = Color(0xFFFFB86B), fontSize = 11.sp) }
+        if (topVideos.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text("أفضل فيديوهاتك", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            topVideos.take(5).forEachIndexed { index, item ->
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 5.dp)
+                        .background(Color(0xFF171923), RoundedCornerShape(10.dp)).padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("${index + 1}.", color = Color(0xFFFF6B87), fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(8.dp))
+                    Text(item.optString("caption").ifBlank { "فيديو بدون وصف" }, color = Color.White, modifier = Modifier.weight(1f), maxLines = 2)
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(item.optLong("views").toString(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Text("مشاهدة", color = Color.LightGray, fontSize = 10.sp)
+                        Text("إعجابات " + item.optLong("likes") + " • إعادة نشر " + item.optLong("reposts"), color = Color.LightGray, fontSize = 9.sp)
+                    }
+                }
+            }
+        }
+        AdvertiserDashboard(api = api, enabled = apiConfigured && account != null, isAdmin = adminOverview?.optBoolean("admin") == true)
+        adminOverview?.let { overview ->
+            val totals = overview.optJSONObject("totals") ?: JSONObject()
+            val reports = overview.optJSONArray("reports") ?: JSONArray()
+            val recentUsers = overview.optJSONArray("recentUsers") ?: JSONArray()
+            val recentVideos = overview.optJSONArray("recentVideos") ?: JSONArray()
+            Spacer(Modifier.height(14.dp))
+            Text("لوحة إدارة AMIZOK", color = Color(0xFFFF6B87), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = {
+                    profileScope.launch {
+                        adminError = null
+                        runCatching { adminOverview = api.adminOverview() }
+                            .onFailure { adminError = it.message ?: "تعذر تحديث لوحة الإدارة." }
+                    }
+                }) { Text("تحديث اللوحة", color = Color(0xFFFF6B87), fontSize = 11.sp) }
+            }
+            adminError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+            Text("المستخدمون: ${totals.optLong("users")}  •  الفيديوهات: ${totals.optLong("videos")}", color = Color.White, fontSize = 12.sp)
+            Text("المنشور: ${totals.optLong("publishedVideos")}  •  البلاغات المفتوحة: ${totals.optLong("openReports")}", color = Color.White, fontSize = 12.sp)
+            Text("أرباح المنشئين المسجلة: ${totals.optLong("creatorEarningsCoins")} عملة", color = Color.LightGray, fontSize = 11.sp)
+            Text("إدارة المستخدمين", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+            if (recentUsers.length() == 0) Text("لا يوجد مستخدمون بعد.", color = Color.LightGray, fontSize = 11.sp)
+            else (0 until minOf(recentUsers.length(), 10)).forEach { index ->
+                val user = recentUsers.optJSONObject(index) ?: JSONObject()
+                val suspended = user.optInt("is_suspended") == 1
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).background(Color(0xFF171923), RoundedCornerShape(8.dp)).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(user.optString("display_name").ifBlank { user.optString("handle") }, color = Color.White, fontSize = 11.sp)
+                        Text("@" + user.optString("handle") + " • " + (if (suspended) "موقوف" else "نشط"), color = if (suspended) Color(0xFFFFC66D) else Color.LightGray, fontSize = 10.sp)
+                    }
+                    TextButton(onClick = {
+                        profileScope.launch {
+                            runCatching {
+                                api.suspendUser(user.optString("id"), !suspended)
+                                adminOverview = api.adminOverview()
+                            }.onFailure { adminError = it.message ?: "تعذر تحديث حالة المستخدم." }
+                        }
+                    }) { Text(if (suspended) "إلغاء الإيقاف" else "إيقاف", fontSize = 10.sp, color = if (suspended) Color(0xFFFFC66D) else MaterialTheme.colorScheme.error) }
+                }
+            }
+            Text("آخر البلاغات", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
+            if (reports.length() == 0) Text("لا توجد بلاغات حالياً.", color = Color.LightGray, fontSize = 11.sp)
+            else (0 until minOf(reports.length(), 8)).forEach { index ->
+                val item = reports.optJSONObject(index) ?: JSONObject()
+                Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(Color(0xFF171923), RoundedCornerShape(8.dp)).padding(8.dp)) {
+                    Text(
+                        "${item.optString("target_type")} • ${item.optString("reason")} • @${item.optString("reporter_handle")} • ${item.optString("status")}",
+                        color = Color.LightGray, fontSize = 10.sp
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = {
+                            profileScope.launch {
+                                runCatching {
+                                    api.moderateReport(item.optString("id"), "reviewing")
+                                    adminOverview = api.adminOverview()
+                                }
+                            }
+                        }) { Text("قيد المراجعة", fontSize = 10.sp) }
+                        TextButton(onClick = {
+                            profileScope.launch {
+                                runCatching {
+                                    api.moderateReport(item.optString("id"), "resolved")
+                                    adminOverview = api.adminOverview()
+                                }
+                            }
+                        }) { Text("حل البلاغ", fontSize = 10.sp) }
+                        TextButton(onClick = {
+                            profileScope.launch {
+                                runCatching {
+                                    api.moderateReport(item.optString("id"), "dismissed")
+                                    adminOverview = api.adminOverview()
+                                }
+                            }
+                        }) { Text("رفض", fontSize = 10.sp) }
+                    }
+                }
+            }
+            Text("أحدث الفيديوهات وإدارتها", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
+            if (recentVideos.length() == 0) Text("لا توجد فيديوهات.", color = Color.LightGray, fontSize = 11.sp)
+            else (0 until minOf(recentVideos.length(), 10)).forEach { index ->
+                val video = recentVideos.optJSONObject(index) ?: JSONObject()
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).background(Color(0xFF171923), RoundedCornerShape(8.dp)).padding(8.dp)) {
+                    Text(video.optString("caption").ifBlank { "فيديو بدون وصف" }, color = Color.White, fontSize = 11.sp, maxLines = 2)
+                    Text("@${video.optString("handle")} • ${video.optString("status")}", color = Color.LightGray, fontSize = 10.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = {
+                            profileScope.launch {
+                                runCatching {
+                                    api.moderateVideo(video.optString("id"), "published")
+                                    adminOverview = api.adminOverview()
+                                }
+                            }
+                        }) { Text("نشر", fontSize = 10.sp) }
+                        TextButton(onClick = {
+                            profileScope.launch {
+                                runCatching {
+                                    api.moderateVideo(video.optString("id"), "hidden")
+                                    adminOverview = api.adminOverview()
+                                }
+                            }
+                        }) { Text("إخفاء", fontSize = 10.sp) }
+                        TextButton(onClick = {
+                            profileScope.launch {
+                                runCatching {
+                                    api.moderateVideo(video.optString("id"), "removed")
+                                    adminOverview = api.adminOverview()
+                                }
+                            }
+                        }) { Text("إزالة", color = MaterialTheme.colorScheme.error, fontSize = 10.sp) }
+                    }
+                }
+            }
+            Text("الإعلانات والمدفوعات والسحب غير مفعّلة حتى ربط مزود الدفع والإعلانات.", color = Color(0xFFFFC66D), fontSize = 10.sp)
+        }
+        if (account != null && apiConfigured) {
+            OutlinedButton(
+                onClick = {
+                    profileScope.launch {
+                        walletError = null
+                        runCatching { walletData = api.wallet(); showWallet = true }
+                            .onFailure { walletError = it.message ?: "تعذر تحميل المحفظة." }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("المحفظة والهدايا")
+            }
+            walletError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+            OutlinedButton(onClick = { planMessage = null; showPlanEditor = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (creatorPlan == null) "إعداد اشتراك المنشئ" else "إدارة اشتراك المنشئ")
+            }
+            creatorPlan?.let {
+                Text("الخطة: ${it.optString("title")} • ${it.optInt("monthly_price_minor") / 100.0} USD شهرياً", color = Color.LightGray, fontSize = 11.sp)
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+        OutlinedButton(onClick = onSaved, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Default.Bookmark, null); Spacer(Modifier.width(8.dp)); Text("المحفوظات ($saved)")
+        }
+        OutlinedButton(
+            onClick = {
+                profileScope.launch {
+                    historyError = null
+                    runCatching { historyVideos = api.historyVideos(); showHistory = true }
+                        .onFailure { historyError = it.message ?: "تعذر تحميل سجل المشاهدة." }
+                }
+            },
+            enabled = apiConfigured && api.isSignedIn,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(Icons.Default.History, null); Spacer(Modifier.width(8.dp)); Text("سجل المشاهدة")
+        }
+        historyError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text("حساب خاص", color = Color.White, modifier = Modifier.weight(1f))
+            Switch(checked = privateAccount, onCheckedChange = onPrivateChange)
+        }
+        TextButton(onClick = {
+            draftDisplayName = account?.optString("display_name").orEmpty()
+            draftBio = bio
+            editProfile = true
+        }) { Text("تعديل الملف الشخصي") }
+        if (editProfile) {
+            AlertDialog(
+                onDismissRequest = { editProfile = false },
+                title = { Text("تعديل الملف الشخصي") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(value = draftDisplayName, onValueChange = { draftDisplayName = it.take(40) }, modifier = Modifier.fillMaxWidth(), label = { Text("اسم العرض") }, singleLine = true)
+                        OutlinedTextField(value = draftBio, onValueChange = { draftBio = it.take(160) }, modifier = Modifier.fillMaxWidth(), label = { Text("نبذة الحساب") }, minLines = 3, maxLines = 4)
+                        Text("الاسم: ${draftDisplayName.length}/40 • النبذة: ${draftBio.length}/160", style = MaterialTheme.typography.labelSmall)
+                    }
+                },
+                confirmButton = { TextButton(enabled = draftDisplayName.isNotBlank(), onClick = { onProfileSave(draftDisplayName.trim(), draftBio.trim()); editProfile = false }) { Text("حفظ التغييرات") } },
+                dismissButton = { TextButton(onClick = { editProfile = false }) { Text("إلغاء") } }
+            )
+        }
+        if (showPlanEditor) {
+            AlertDialog(
+                onDismissRequest = { if (!savingPlan) showPlanEditor = false },
+                title = { Text("اشتراك المنشئ") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(value = planTitle, onValueChange = { planTitle = it.take(32) }, label = { Text("اسم الخطة") }, singleLine = true)
+                        OutlinedTextField(value = planDescription, onValueChange = { planDescription = it.take(240) }, label = { Text("وصف الخطة") }, minLines = 2)
+                        OutlinedTextField(value = planPrice, onValueChange = { planPrice = it.filter { ch -> ch.isDigit() }.take(5) }, label = { Text("السعر الشهري بالسنت الأمريكي") }, singleLine = true)
+                        OutlinedTextField(value = planPerks, onValueChange = { planPerks = it.take(220) }, label = { Text("المزايا، افصل بينها بفاصلة") }, minLines = 2)
+                        Text("مثال: 499 = 4.99 دولار. إعداد الخطة لا يفعّل الدفع أو العضوية؛ يحتاج ربط مزود دفع موثوق.", color = Color.LightGray, fontSize = 11.sp)
+                        planMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                    }
+                },
+                confirmButton = {
+                    TextButton(enabled = !savingPlan && planTitle.trim().length >= 2 && (planPrice.toIntOrNull() ?: 0) in 100..50000, onClick = {
+                        profileScope.launch {
+                            savingPlan = true
+                            planMessage = null
+                            runCatching {
+                                val saved = api.saveSubscriptionPlan(
+                                    planTitle.trim(),planDescription.trim(),planPrice.toInt(),
+                                    planPerks.split(",").map { it.trim() }.filter { it.isNotBlank() }.take(4)
+                                )
+                                creatorPlan = saved.optJSONObject("plan")
+                                showPlanEditor = false
+                            }.onFailure { planMessage = it.message ?: "تعذر حفظ الخطة." }
+                            savingPlan = false
+                        }
+                    }) { Text(if (savingPlan) "جارٍ الحفظ..." else "حفظ الخطة") }
+                },
+                dismissButton = {
+                    Row {
+                        if (creatorPlan != null) TextButton(enabled = !savingPlan, onClick = {
+                            profileScope.launch {
+                                savingPlan = true
+                                runCatching { api.disableSubscriptionPlan(); creatorPlan = null; showPlanEditor = false }
+                                    .onFailure { planMessage = it.message ?: "تعذر إيقاف الخطة." }
+                                savingPlan = false
+                            }
+                        }) { Text("إيقاف الخطة") }
+                        TextButton(onClick = { showPlanEditor = false }) { Text("إلغاء") }
+                    }
+                }
+            )
+        }
+        if (profileMenu) {
+            AlertDialog(
+                onDismissRequest = { profileMenu = false },
+                title = { Text("القائمة") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = {
+                            profileMenu = false
+                            if (account == null || !api.isSignedIn) onAuthClick()
+                            else profileScope.launch {
+                                runCatching { walletData = api.wallet(); showWallet = true }
+                                    .onFailure { walletError = it.message ?: "تعذر تحميل المحفظة." }
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("المحفظة", modifier = Modifier.fillMaxWidth()) }
+                        TextButton(onClick = {
+                            profileMenu = false
+                            if (account == null || !api.isSignedIn) onAuthClick()
+                            else profileScope.launch {
+                                runCatching {
+                                    val notifications = api.notifications()
+                                    activityRows = (0 until notifications.length()).mapNotNull { notifications.optJSONObject(it) }
+                                    api.markNotificationsRead()
+                                    activityRows.forEach { it.put("is_read", 1) }
+                                    val requests = api.followRequests()
+                                    requestRows = (0 until requests.length()).mapNotNull { requests.optJSONObject(it) }
+                                    showActivityCenter = true
+                                }.onFailure { adminError = it.message ?: "تعذر تحميل مركز الأنشطة." }
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("مركز الأنشطة", modifier = Modifier.fillMaxWidth()) }
+                        TextButton(onClick = { profileMenu = false; showOfflineVideos = true }, modifier = Modifier.fillMaxWidth()) { Text("فيديوهات دون إنترنت", modifier = Modifier.fillMaxWidth()) }
+                        TextButton(onClick = { profileMenu = false; if (currentHandle.isBlank()) onAuthClick() else showQrCode = true }, modifier = Modifier.fillMaxWidth()) { Text("رمز QR لديك", modifier = Modifier.fillMaxWidth()) }
+                        TextButton(onClick = { profileMenu = false; showProfileSettings = true }, modifier = Modifier.fillMaxWidth()) { Text("الإعدادات والخصوصية", modifier = Modifier.fillMaxWidth()) }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { profileMenu = false }) { Text("إغلاق") } }
+            )
+        }
+        if (showActivityCenter) {
+            AlertDialog(
+                onDismissRequest = { showActivityCenter = false },
+                title = { Text("مركز الأنشطة") },
+                text = {
+                    Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("طلبات إضافة الأصدقاء", color = Color(0xFFFF6B87), fontWeight = FontWeight.Bold)
+                        if (requestRows.isEmpty()) Text("ما عندك طلبات جديدة.", color = Color.LightGray, fontSize = 12.sp)
+                        requestRows.forEach { row ->
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("@${row.optString("handle")}", color = Color.White, modifier = Modifier.weight(1f))
+                                TextButton(onClick = {
+                                    profileScope.launch {
+                                        runCatching {
+                                            api.respondFollowRequest(row.optString("handle"), true)
+                                            val refreshedRequests = api.followRequests()
+                                            requestRows = (0 until refreshedRequests.length()).mapNotNull { refreshedRequests.optJSONObject(it) }
+                                        }.onFailure { adminError = it.message ?: "تعذر قبول الطلب." }
+                                    }
+                                }) { Text("قبول") }
+                                TextButton(onClick = {
+                                    profileScope.launch {
+                                        runCatching {
+                                            api.respondFollowRequest(row.optString("handle"), false)
+                                            val refreshedRequests = api.followRequests()
+                                            requestRows = (0 until refreshedRequests.length()).mapNotNull { refreshedRequests.optJSONObject(it) }
+                                        }.onFailure { adminError = it.message ?: "تعذر رفض الطلب." }
+                                    }
+                                }) { Text("رفض") }
+                            }
+                        }
+                        Divider(color = Color.DarkGray)
+                        Text("الإشعارات", color = Color(0xFFFF6B87), fontWeight = FontWeight.Bold)
+                        if (activityRows.isEmpty()) Text("ما عندك إشعارات حالياً.", color = Color.LightGray, fontSize = 12.sp)
+                        activityRows.forEach { row ->
+                            Text(
+                                "${when (row.optString("kind")) {
+                                    "follow" -> "بدأ بمتابعتك"
+                                    "follow_request" -> "أرسل طلب إضافة صديق"
+                                    "follow_accepted" -> "وافق على طلب المتابعة"
+                                    "like" -> "أعجب بفيديو لك"
+                                    "comment" -> "علّق على فيديو لك"
+                                    "repost" -> "أعاد نشر فيديو لك"
+                                    "gift" -> "أرسل لك هدية"
+                                    else -> "إشعار جديد"
+                                }} • ${row.optString("created_at")}",
+                                color = if (row.optInt("is_read") == 1) Color.Gray else Color.White,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showActivityCenter = false }) { Text("إغلاق") } }
+            )
+        }
+        if (showOfflineVideos) {
+            AlertDialog(
+                onDismissRequest = { showOfflineVideos = false },
+                title = { Text("فيديوهات دون إنترنت") },
+                text = {
+                    if (offlineRows.isEmpty()) Text("ما حفظت فيديوهات دون إنترنت بعد. افتح أحد تبويبات الملف الشخصي واضغط تنزيل على الفيديو المطلوب.")
+                    else Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                        offlineRows.forEach { row ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(row.caption.ifBlank { "فيديو بدون وصف" }, color = Color.White, modifier = Modifier.weight(1f), maxLines = 2, fontSize = 12.sp)
+                                TextButton(onClick = { offlinePlayerVideo = row }) { Text("تشغيل") }
+                                TextButton(onClick = {
+                                    val safeId = row.id.replace(Regex("[^A-Za-z0-9_-]"), "_")
+                                    File(context.filesDir, "offline_${safeId}.mp4").delete()
+                                    offlineRows = offlineRows.filterNot { it.id == row.id }
+                                    val prefs = context.getSharedPreferences("amizok_offline_videos", Context.MODE_PRIVATE)
+                                    val stored = runCatching { JSONArray(prefs.getString("items", "[]")) }.getOrElse { JSONArray() }
+                                    val next = JSONArray()
+                                    for (i in 0 until stored.length()) if (stored.optJSONObject(i)?.optString("id") != row.id) next.put(stored.getJSONObject(i))
+                                    prefs.edit().putString("items", next.toString()).apply()
+                                }) { Text("حذف", color = MaterialTheme.colorScheme.error) }
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showOfflineVideos = false }) { Text("إغلاق") } }
+            )
+        }
+        offlinePlayerVideo?.let { item ->
+            val offlinePlayer = remember(item.id) {
+                ExoPlayer.Builder(context).build().apply {
+                    setMediaItem(MediaItem.fromUri(item.videoUri ?: ""))
+                    prepare()
+                    playWhenReady = true
+                }
+            }
+            DisposableEffect(offlinePlayer) { onDispose { offlinePlayer.release() } }
+            AlertDialog(
+                onDismissRequest = { offlinePlayerVideo = null },
+                title = { Text("تشغيل دون إنترنت") },
+                text = {
+                    AndroidView(factory = { ctx -> PlayerView(ctx).apply { player = offlinePlayer; useController = true } }, modifier = Modifier.fillMaxWidth().height(300.dp))
+                },
+                confirmButton = { TextButton(onClick = { offlinePlayerVideo = null }) { Text("إغلاق") } }
+            )
+        }
+        if (showQrCode) {
+            AlertDialog(
+                onDismissRequest = { showQrCode = false },
+                title = { Text("رمز QR لحسابك") },
+                text = {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                        if (qrBitmap != null) Image(qrBitmap.asImageBitmap(), contentDescription = "رمز QR", modifier = Modifier.size(220.dp))
+                        Text("@${currentHandle}", color = Color.White, modifier = Modifier.padding(top = 10.dp))
+                        Text("امسح الرمز للوصول إلى معرّف حساب AMIZOK.", color = Color.LightGray, fontSize = 11.sp)
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showQrCode = false }) { Text("إغلاق") } }
+            )
+        }
+        if (showProfileSettings) {
+            AlertDialog(
+                onDismissRequest = { showProfileSettings = false },
+                title = { Text("الإعدادات والخصوصية") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("حساب خاص", color = Color.White, modifier = Modifier.weight(1f))
+                            Switch(checked = privateAccount, onCheckedChange = onPrivateChange)
+                        }
+                        TextButton(onClick = {
+                            showProfileSettings = false
+                            if (account == null || !api.isSignedIn) onAuthClick() else avatarPicker.launch(arrayOf("image/*"))
+                        }) { Text("تغيير صورة الحساب") }
+                        TextButton(onClick = {
+                            showProfileSettings = false
+                            draftDisplayName = account?.optString("display_name").orEmpty()
+                            draftBio = bio
+                            editProfile = true
+                        }) { Text("تعديل الملف الشخصي") }
+                        TextButton(onClick = { showProfileSettings = false; onSignOut() }) { Text("تسجيل الخروج", color = MaterialTheme.colorScheme.error) }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showProfileSettings = false }) { Text("تم") } }
+            )
+        }
+        if (showWallet) {
+            val wallet = walletData?.optJSONObject("wallet")
+            val giftOptions = listOf("rose" to "وردة • 10", "heart" to "قلب • 50", "star" to "نجمة • 100", "crown" to "تاج • 500")
+            AlertDialog(
+                onDismissRequest = { if (!sendingGift) showWallet = false },
+                title = { Text("محفظتي") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("رصيد الهدايا: " + (wallet?.optLong("coins_balance") ?: 0L), color = Color(0xFFFF3158), fontWeight = FontWeight.Bold)
+                        Text("أرباح المنشئ المسجلة: " + (wallet?.optLong("creator_earnings_coins") ?: 0L) + " عملة", color = Color.White)
+                        Text("هذه أرصدة داخلية تجريبية. الشحن والسحب النقدي غير مفعّلين قبل ربط مزود دفع موثوق.", color = Color.LightGray, fontSize = 11.sp)
+                        Divider()
+                        Text("إرسال هدية", color = Color.White, fontWeight = FontWeight.Bold)
+                        OutlinedTextField(
+                            value = giftRecipient,
+                            onValueChange = { giftRecipient = it.trimStart('@').take(30) },
+                            label = { Text("اسم حساب المستلم") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        giftOptions.forEach { (code,label) ->
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                RadioButton(selected = selectedGift == code, onClick = { selectedGift = code })
+                                Text(label, color = Color.White, modifier = Modifier.clickable { selectedGift = code })
+                            }
+                        }
+                        walletError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                        Text("آخر العمليات", color = Color.White, fontWeight = FontWeight.Bold)
+                        val transactions = walletData?.optJSONArray("transactions") ?: JSONArray()
+                        if (transactions.length() == 0) Text("لا توجد هدايا بعد.", color = Color.LightGray, fontSize = 12.sp)
+                        else {
+                            Column(Modifier.heightIn(max = 120.dp).verticalScroll(rememberScrollState())) {
+                                (0 until minOf(transactions.length(),8)).forEach { index ->
+                                    val tx = transactions.optJSONObject(index) ?: JSONObject()
+                                    Text(
+                                        (if (tx.optString("direction") == "sent") "أرسلت إلى @" + tx.optString("recipient_handle") else "استلمت من @" + tx.optString("sender_handle")) +
+                                            " • " + tx.optLong("coins") + " عملة",
+                                        color = Color.LightGray, fontSize = 11.sp
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !sendingGift && giftRecipient.isNotBlank(),
+                        onClick = {
+                            profileScope.launch {
+                                sendingGift = true
+                                walletError = null
+                                runCatching {
+                                    api.sendGift(giftRecipient,selectedGift,java.util.UUID.randomUUID().toString())
+                                    walletData = api.wallet()
+                                    giftRecipient = ""
+                                }.onFailure { walletError = it.message ?: "تعذر إرسال الهدية." }
+                                sendingGift = false
+                            }
+                        }
+                    ) { Text(if (sendingGift) "جارٍ الإرسال..." else "إرسال الهدية") }
+                },
+                dismissButton = { TextButton(onClick = { showWallet = false }) { Text("إغلاق") } }
+            )
+        }
+        if (showHistory) {
+            AlertDialog(
+                onDismissRequest = { showHistory = false },
+                title = { Text("سجل المشاهدة") },
+                text = {
+                    if (historyVideos.isEmpty()) {
+                        Text("ما عندك فيديوهات بسجل المشاهدة حالياً.")
+                    } else {
+                        LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                            items(historyVideos, key = { it.id }) { item ->
+                                Row(
+                                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(item.caption.ifBlank { "فيديو بدون وصف" }, color = Color.White, fontWeight = FontWeight.Medium)
+                                        Text("${item.creator}  ${item.handle}", color = Color.LightGray, fontSize = 11.sp)
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            profileScope.launch {
+                                                runCatching { api.removeHistoryVideo(item.id) }
+                                                    .onSuccess { historyVideos = historyVideos.filterNot { it.id == item.id } }
+                                                    .onFailure { historyError = it.message ?: "تعذر حذف الفيديو من سجل المشاهدة." }
+                                            }
+                                        }
+                                    ) { Text("إزالة", color = Color(0xFFFF7188), fontSize = 11.sp) }
+                                }
+                                Divider(color = Color(0xFF30323D))
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { showClearHistoryConfirm = true }) { Text("مسح السجل", color = Color(0xFFFF7188)) }
+                        TextButton(onClick = { showHistory = false }) { Text("إغلاق") }
+                    }
+                }
+            )
+        }
+        if (showClearHistoryConfirm) {
+            AlertDialog(
+                onDismissRequest = { showClearHistoryConfirm = false },
+                title = { Text("مسح سجل المشاهدة؟") },
+                text = { Text("سيتم حذف سجل المشاهدة من حسابك فقط.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        profileScope.launch {
+                            runCatching { api.clearHistory() }
+                                .onSuccess {
+                                    historyVideos = emptyList()
+                                    showClearHistoryConfirm = false
+                                }
+                                .onFailure { historyError = it.message ?: "تعذر مسح سجل المشاهدة." }
+                        }
+                    }) { Text("مسح") }
+                },
+                dismissButton = { TextButton(onClick = { showClearHistoryConfirm = false }) { Text("إلغاء") } }
+            )
+        }
+        if (showVisitors) {
+            AlertDialog(
+                onDismissRequest = { showVisitors = false },
+                title = { Text("زوار ملفك الشخصي") },
+                text = {
+                    Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                        visitorError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        if (visitorRows.isEmpty() && visitorError == null) {
+                            Text("ماكو زوار مسجلين حالياً.", color = Color.LightGray)
+                        } else {
+                            visitorRows.forEach { visitor ->
+                                Column(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
+                                    Text(visitor.optString("display_name"), color = Color.White, fontWeight = FontWeight.Bold)
+                                    Text("@"+visitor.optString("handle"), color = Color(0xFFFF8BA0), fontSize = 12.sp)
+                                    Text("آخر زيارة: "+visitor.optString("last_visit"), color = Color.LightGray, fontSize = 10.sp)
+                                }
+                                Divider(color = Color.DarkGray)
+                            }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showVisitors = false }) { Text("إغلاق") } }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProfileCount(number: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(number, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text(label, color = Color.LightGray, fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun AuthDialog(
+    api: AmizokApiClient,
+    context: Context,
+    onDismiss: () -> Unit,
+    onSuccess: (JSONObject) -> Unit
+) {
+    var registerMode by remember { mutableStateOf(false) }
+    var identity by remember { mutableStateOf("") }
+    var handle by remember { mutableStateOf("") }
+    var displayName by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var googleStage by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+
+    Dialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = Color(0xFF090A10)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF25102F), Color(0xFF111522), Color(0xFF090A10))
+                        )
+                    )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 24.dp, vertical = 22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { if (!busy) onDismiss() }, enabled = !busy) {
+                            Text("إغلاق", color = Color.LightGray)
+                        }
+                        Text(
+                            "AMIZOK",
+                            color = Color.White,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                        Spacer(Modifier.width(52.dp))
+                    }
+
+                    Spacer(Modifier.height(30.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(82.dp)
+                            .background(
+                                Brush.linearGradient(listOf(Color(0xFFFF3158), Color(0xFF8B35D6))),
+                                RoundedCornerShape(26.dp)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("A", color = Color.White, fontSize = 43.sp, fontWeight = FontWeight.Black)
+                    }
+                    Spacer(Modifier.height(22.dp))
+                    Text(
+                        if (registerMode) "انضم إلى عالم AMIZOK" else "مرحباً بعودتك",
+                        color = Color.White,
+                        fontSize = 25.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        if (registerMode) "أنشئ حسابك وشارك فيديوهاتك مع الجميع" else "سجّل دخولك وتابع الفيديوهات التي تحبها",
+                        color = Color(0xFFB8BAC6),
+                        fontSize = 14.sp
+                    )
+                    Spacer(Modifier.height(26.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0xFF1B1D28), RoundedCornerShape(16.dp))
+                            .padding(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf("تسجيل الدخول", "إنشاء حساب").forEachIndexed { index, label ->
+                            val selected = registerMode == (index == 1)
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .background(
+                                        if (selected) Color(0xFFFF3158) else Color.Transparent,
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable(enabled = !busy) {
+                                        registerMode = index == 1
+                                        error = null
+                                    }
+                                    .padding(vertical = 13.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    label,
+                                    color = Color.White,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+                    if (registerMode) {
+                        AuthInput(handle, { handle = it.take(24) }, "اسم المستخدم")
+                        Spacer(Modifier.height(12.dp))
+                        AuthInput(displayName, { displayName = it }, "الاسم الظاهر")
+                        Spacer(Modifier.height(12.dp))
+                        AuthInput(email, { email = it }, "البريد الإلكتروني (اختياري)")
+                    } else {
+                        AuthInput(identity, { identity = it }, "اسم المستخدم أو البريد الإلكتروني")
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    AuthInput(password, { password = it }, "كلمة المرور", password = true)
+
+                    error?.let {
+                        Spacer(Modifier.height(10.dp))
+                        Text(it, color = Color(0xFFFF7188), fontSize = 12.sp)
+                    }
+
+                    Spacer(Modifier.height(22.dp))
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                busy = true
+                                error = null
+                                try {
+                                    val result = if (registerMode) {
+                                        api.register(handle, displayName.ifBlank { handle }, email, password)
+                                    } else {
+                                        api.login(identity, password)
+                                    }
+                                    onSuccess(result.optJSONObject("user") ?: JSONObject())
+                                } catch (failure: Exception) {
+                                    error = failure.message ?: "تعذر إكمال العملية."
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        },
+                        enabled = !busy && password.isNotBlank() &&
+                            (if (registerMode) handle.trim().length in 2..24 else identity.isNotBlank()),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF3158))
+                    ) {
+                        Text(
+                            if (busy) "يرجى الانتظار..." else if (registerMode) "إنشاء حساب جديد" else "تسجيل الدخول",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = Color(0xFF343644))
+                        Text("  أو  ", color = Color(0xFF9295A3), fontSize = 12.sp)
+                        HorizontalDivider(modifier = Modifier.weight(1f), color = Color(0xFF343644))
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                busy = true
+                                error = null
+                                try {
+                                    if (!api.isConfigured || BuildConfig.AMIZOK_GOOGLE_WEB_CLIENT_ID.isBlank()) {
+                                        throw IllegalStateException("تسجيل Google غير مهيأ على الخادم بعد.")
+                                    }
+                                    val activity = context.findActivity()
+                                        ?: throw IllegalStateException("تعذر فتح نافذة اختيار حساب Google. أغلق صفحة التسجيل وافتحها مرة ثانية.")
+                                    googleStage = "الاتصال بخادم AMIZOK"
+                                    val nonce = withTimeout(15_000) { api.googleNonce() }
+                                    googleStage = "تم الاتصال بالخادم؛ جاري فتح نافذة حسابات Google"
+                                    // This is an explicit Google sign-in button, so use the
+                                    // dedicated button-flow option rather than the bottom-sheet option.
+                                    val googleOption = GetSignInWithGoogleOption.Builder(
+                                        BuildConfig.AMIZOK_GOOGLE_WEB_CLIENT_ID
+                                    )
+                                        .setNonce(nonce)
+                                        .build()
+                                    val request = GetCredentialRequest.Builder()
+                                        .addCredentialOption(googleOption)
+                                        .build()
+                                    // Keep the foreground Activity context current while Credential Manager
+                                    // launches Google Play services UI (official Android guidance).
+                                    val credentialContext = MutableContextWrapper(activity)
+                                    val credentialManager = CredentialManager.create(credentialContext)
+                                    val credentialResult = withTimeout(45_000) {
+                                        credentialManager.getCredential(credentialContext, request)
+                                    }
+                                    googleStage = "تم اختيار الحساب؛ جاري التحقق منه"
+                                    val credential = credentialResult.credential
+                                    if (credential !is CustomCredential ||
+                                        credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                                    ) {
+                                        throw IllegalStateException("لم يتم استلام بيانات حساب Google.")
+                                    }
+                                    val googleCredential = GoogleIdTokenCredential.createFrom(credential.data)
+                                    val response = api.loginWithGoogle(googleCredential.idToken, nonce)
+                                    onSuccess(response.optJSONObject("user") ?: JSONObject())
+                                } catch (failure: Exception) {
+                                    error = "توقفت العملية عند: ${googleStage.ifBlank { "تهيئة Google" }}\n${failure.message ?: failure::class.java.simpleName}"
+                                } finally {
+                                    busy = false
+                                    googleStage = ""
+                                }
+                            }
+                        },
+                        enabled = !busy && api.isConfigured &&
+                            BuildConfig.AMIZOK_GOOGLE_WEB_CLIENT_ID.isNotBlank(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF777B8C))
+                    ) {
+                        Text("المتابعة باستخدام Google", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                    if (busy && googleStage.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(googleStage, color = Color(0xFFFFC66D), fontSize = 12.sp, lineHeight = 18.sp)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "اختر حساب Google الموجود على جهازك، أو أضف حساباً جديداً.",
+                        color = Color(0xFF9295A3),
+                        fontSize = 12.sp,
+                        lineHeight = 18.sp
+                    )
+                    Spacer(Modifier.height(28.dp))
+                    Text(
+                        "بمتابعتك، أنت تستخدم مجتمع AMIZOK بأمان واحترام.",
+                        color = Color(0xFF747887),
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuthInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    password: Boolean = false
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(label) },
+        singleLine = true,
+        visualTransformation = if (password) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedTextColor = Color.White,
+            unfocusedTextColor = Color.White,
+            focusedBorderColor = Color(0xFFFF3158),
+            unfocusedBorderColor = Color(0xFF414451),
+            focusedLabelColor = Color(0xFFFF7188),
+            unfocusedLabelColor = Color(0xFFB8BAC6),
+            cursorColor = Color(0xFFFF3158)
+        ),
+        shape = RoundedCornerShape(14.dp)
+    )
+}
+
+@Composable
+private fun CommentsDialog(
+    video: VideoItem,
+    api: AmizokApiClient,
+    onNeedAuth: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var draft by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var myHandle by remember { mutableStateOf("") }
+    var replyTo by remember { mutableStateOf<JSONObject?>(null) }
+    val comments = remember(video.id) { mutableStateListOf<JSONObject>() }
+    val scope = rememberCoroutineScope()
+    val remoteVideo = api.isConfigured && video.id.toLongOrNull() == null && !video.id.startsWith("local-")
+
+    suspend fun refreshComments() {
+        val rows = api.comments(video.id)
+        comments.clear()
+        for (index in 0 until rows.length()) {
+            rows.optJSONObject(index)?.let { comments.add(JSONObject(it.toString())) }
+        }
+    }
+
+    LaunchedEffect(video.id, remoteVideo) {
+        if (remoteVideo) {
+            if (api.isSignedIn) {
+                runCatching { myHandle = api.currentUser().optJSONObject("user")?.optString("handle").orEmpty() }
+            }
+            runCatching { refreshComments() }
+                .onFailure { error = it.message ?: "تعذر تحميل التعليقات." }
+        } else {
+            comments.add(JSONObject().put("handle","متابع").put("body","فيديو جميل 🔥"))
+            comments.add(JSONObject().put("handle","صديق").put("body","استمر بالتوفيق ❤️"))
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFF171923), modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
+            Column(Modifier.padding(18.dp)) {
+                Text("التعليقات والردود", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                Text(video.caption, color = Color.LightGray, fontSize = 12.sp, maxLines = 2)
+                LazyColumn(Modifier.weight(1f, fill = false).padding(vertical = 12.dp)) {
+                    items(comments, key = { it.optString("id", it.optString("handle") + it.optString("body")) }) { comment ->
+                        val parentId = comment.optString("parent_id")
+                        Column(
+                            Modifier.fillMaxWidth()
+                                .padding(start = if (parentId.isNotBlank() && parentId != "null") 22.dp else 0.dp, top = 5.dp, bottom = 5.dp)
+                                .background(Color(0xFF20232E), RoundedCornerShape(10.dp)).padding(10.dp)
+                        ) {
+                            Text("@${comment.optString("handle")}", color = Color(0xFFFF8298), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Text(comment.optString("body"), color = Color.White, modifier = Modifier.padding(top = 3.dp))
+                            if (remoteVideo && comment.optString("id").isNotBlank()) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = { replyTo = comment }) {
+                                        Text("رد على التعليق", color = Color.LightGray, fontSize = 11.sp)
+                                    }
+                                    val commentOwner = comment.optString("handle")
+                                    val videoOwner = video.handle.removePrefix("@")
+                                    if (myHandle.isNotBlank() && (commentOwner == myHandle || videoOwner == myHandle)) {
+                                        TextButton(onClick = {
+                                            scope.launch {
+                                                runCatching {
+                                                    api.deleteComment(video.id, comment.optString("id"))
+                                                    refreshComments()
+                                                    if (replyTo?.optString("id") == comment.optString("id")) replyTo = null
+                                                }.onFailure { error = it.message ?: "تعذر حذف التعليق." }
+                                            }
+                                        }) {
+                                            Text("حذف", color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                replyTo?.let { target ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("الرد على @${target.optString("handle")}", color = Color(0xFFFF8298), modifier = Modifier.weight(1f), fontSize = 12.sp)
+                        TextButton(onClick = { replyTo = null }) { Text("إلغاء") }
+                    }
+                }
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = draft, onValueChange = { draft = it.take(1000) },
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text(if (replyTo == null) "اكتب تعليقاً..." else "اكتب ردك...") },
+                        singleLine = true
+                    )
+                    IconButton(onClick = {
+                        if (draft.isNotBlank()) {
+                            val message = draft.trim()
+                            if (remoteVideo && !api.isSignedIn) {
+                                onNeedAuth()
+                            } else if (remoteVideo) {
+                                scope.launch {
+                                    runCatching {
+                                        api.addComment(video.id, message, replyTo?.optString("id"))
+                                        refreshComments()
+                                        draft = ""
+                                        replyTo = null
+                                    }.onFailure { error = it.message ?: "تعذر إرسال التعليق." }
+                                }
+                            } else {
+                                comments.add(JSONObject().put("handle","أنت").put("body",message).put("parent_id",replyTo?.optString("id") ?: ""))
+                                draft = ""
+                                replyTo = null
+                            }
+                        }
+                    }) {
+                        Icon(Icons.Default.Send, null, tint = Color(0xFFFF3158))
+                    }
+                }
+                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("إغلاق") }
+            }
+        }
+    }
+}
+
+private fun shareVideo(context: android.content.Context, video: VideoItem) {
+    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, "${video.caption}\n${video.handle}\nAMIZOK")
+    }
+    context.startActivity(Intent.createChooser(sendIntent, "مشاركة الفيديو"))
+}
+

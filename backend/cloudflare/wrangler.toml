@@ -1,0 +1,17 @@
+name = "amizok-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-11"
+workers_dev = true
+
+[[d1_databases]]
+binding = "AMIZOK_DB"
+database_name = "amizok-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[vars]
+SUPABASE_URL = "https://yyptmpjtdawhdwdygnll.supabase.co"
+GOOGLE_WEB_CLIENT_ID = "311171687541-3jqgrec2fjfuc95n4elfcdcauu70sscm.apps.googleusercontent.com"
+# SESSION_SECRET and SUPABASE_SECRET_KEY must be encrypted Worker secrets.
+
+[triggers]
+crons = ["0 * * * *"]

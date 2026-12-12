@@ -1,0 +1,98 @@
+name: AMIZOK Android Build
+
+on:
+  push:
+    branches: [ main, final-release-bundle ]
+    paths:
+      - 'app/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - '.github/workflows/android.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'app/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: Deployed AMIZOK API base URL
+        required: false
+        type: string
+
+concurrency:
+  group: amizok-android-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  debug-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Restore stable debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: amizok-debug-signing-v1
+          restore-keys: |
+            amizok-debug-signing-
+      - name: Verify stable signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore ~/.android/debug.keystore \
+              -storepass android \
+              -keypass android \
+              -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          test -f ~/.android/debug.keystore
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep 'SHA256:'
+      - name: Build debug APK
+        env:
+          AMIZOK_API_BASE_URL: ${{ inputs.api_base_url || vars.AMIZOK_API_BASE_URL }}
+        run: gradle assembleDebug -PAMIZOK_API_BASE_URL="$AMIZOK_API_BASE_URL" -PAMIZOK_VERSION_CODE=${{ github.run_number }}
+      - name: Verify APK signing certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee /tmp/apk-signature.txt
+          KEY_FP="$(keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | awk -F': ' '/SHA256:/{gsub(":","",$2); print tolower($2); exit}')"
+          APK_FP="$(awk -F': ' '/certificate SHA-256 digest:/{gsub(":","",$NF); print tolower($NF); exit}' /tmp/apk-signature.txt)"
+          echo "Keystore SHA256: $KEY_FP"
+          echo "APK SHA256:      $APK_FP"
+          test -n "$KEY_FP" && test -n "$APK_FP"
+          test "$KEY_FP" = "$APK_FP"
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AMIZOK-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

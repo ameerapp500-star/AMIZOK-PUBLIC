@@ -1,0 +1,43 @@
+name: AMIZOK Backend Validation
+
+on:
+  push:
+    branches: [ main, final-release-bundle ]
+    paths:
+      - 'backend/cloudflare/**'
+      - '.github/workflows/backend.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'backend/cloudflare/**'
+      - '.github/workflows/backend.yml'
+  workflow_dispatch:
+
+jobs:
+  validate-worker:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/cloudflare
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: npm install
+      - name: TypeScript type check
+        run: npm run typecheck
+      - name: Bundle Worker without deploying
+        run: |
+          cp wrangler.toml wrangler.ci.toml
+          sed -i 's/REPLACE_WITH_D1_DATABASE_ID/00000000-0000-4000-8000-000000000000/' wrangler.ci.toml
+          npx wrangler@4 deploy --config wrangler.ci.toml --dry-run --outdir /tmp/amizok-worker
+          rm wrangler.ci.toml
+      - name: Validate GitHub workflow YAML
+        run: |
+          ruby -e 'require "yaml"; YAML.load_file("../../.github/workflows/deploy-cloudflare.yml"); YAML.load_file("../../.github/workflows/android.yml")'
+      - name: D1 schema and privacy regression tests
+        run: python tests/schema_security_test.py
