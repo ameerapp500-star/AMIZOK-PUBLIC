@@ -2523,30 +2523,88 @@ private fun ProfilePage(
             )
         }
         if (showProfileSettings) {
-            AlertDialog(
+            Dialog(
                 onDismissRequest = { showProfileSettings = false },
-                title = { Text("الإعدادات والخصوصية") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(Modifier.fillMaxSize(), color = Color(0xFF080C11), shape = RoundedCornerShape(0.dp)) {
+                    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("حساب خاص", color = Color.White, modifier = Modifier.weight(1f))
-                            Switch(checked = privateAccount, onCheckedChange = onPrivateChange)
+                            AmizokBrandMark(Modifier.size(38.dp))
+                            Spacer(Modifier.width(11.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("الإعدادات والخصوصية", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
+                                Text("تحكّم بحسابك وتجربتك في أميزوك", color = Color(0xFF9CB2C1), fontSize = 11.sp)
+                            }
+                            TextButton(onClick = { showProfileSettings = false }) { Text("تم", color = Color(0xFF35D6A2)) }
                         }
-                        TextButton(onClick = {
-                            showProfileSettings = false
-                            if (account == null || !api.isSignedIn) onAuthClick() else avatarPicker.launch(arrayOf("image/*"))
-                        }) { Text("تغيير صورة الحساب") }
-                        TextButton(onClick = {
-                            showProfileSettings = false
-                            draftDisplayName = account?.optString("display_name").orEmpty()
-                            draftBio = bio
-                            editProfile = true
-                        }) { Text("تعديل الملف الشخصي") }
-                        TextButton(onClick = { showProfileSettings = false; onSignOut() }) { Text("تسجيل الخروج", color = MaterialTheme.colorScheme.error) }
+                        Spacer(Modifier.height(18.dp))
+                        Column(
+                            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text("الحساب", color = Color(0xFF35D6A2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Surface(color = Color(0xFF111F2A), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x332D9DCE))) {
+                                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("حساب خاص", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            Text("تحكّم بمن يستطيع مشاهدة محتوى حسابك", color = Color(0xFF9CB2C1), fontSize = 10.sp)
+                                        }
+                                        Switch(checked = privateAccount, onCheckedChange = onPrivateChange)
+                                    }
+                                    HorizontalDivider(color = Color(0x334B7185))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("صورة الحساب", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            Text("حدّث الصورة التي تظهر للمتابعين", color = Color(0xFF9CB2C1), fontSize = 10.sp)
+                                        }
+                                        TextButton(onClick = {
+                                            showProfileSettings = false
+                                            if (account == null || !api.isSignedIn) onAuthClick() else avatarPicker.launch(arrayOf("image/*"))
+                                        }) { Text("تغيير") }
+                                    }
+                                    HorizontalDivider(color = Color(0x334B7185))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("معلومات الملف الشخصي", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            Text("الاسم والنبذة التعريفية", color = Color(0xFF9CB2C1), fontSize = 10.sp)
+                                        }
+                                        TextButton(onClick = {
+                                            showProfileSettings = false
+                                            draftDisplayName = account?.optString("display_name").orEmpty()
+                                            draftBio = bio
+                                            editProfile = true
+                                        }) { Text("تعديل") }
+                                    }
+                                }
+                            }
+                            Text("الأمان والوصول", color = Color(0xFF35D6A2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Surface(color = Color(0xFF111F2A), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x332D9DCE))) {
+                                Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("تسجيل الخروج", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                        Text("الخروج من حساب AMIZOK على هذا الجهاز", color = Color(0xFF9CB2C1), fontSize = 10.sp)
+                                    }
+                                    TextButton(onClick = { showProfileSettings = false; onSignOut() }) {
+                                        Text("تسجيل الخروج", color = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            }
+                            Text("هوية التطبيق", color = Color(0xFF35D6A2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                AmizokBrandMark(Modifier.size(30.dp))
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text("AMIZOK", color = Color.White, fontWeight = FontWeight.Black)
+                                    Text("مساحة تجمع المحتوى والمجتمع والإبداع", color = Color(0xFF9CB2C1), fontSize = 10.sp)
+                                }
+                            }
+                        }
+                        Text("AMIZOK • خصوصيتك وهويتك بيدك", color = Color(0xFF35D6A2), fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
                     }
-                },
-                confirmButton = { TextButton(onClick = { showProfileSettings = false }) { Text("تم") } }
-            )
+                }
+            }
         }
         if (showWallet) {
             val wallet = walletData?.optJSONObject("wallet")
@@ -3041,14 +3099,22 @@ private fun CommentsDialog(
         }
     }
 
-    Dialog(onDismissRequest = onDismiss) {
-        Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFF101B24), modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp)) {
-            Column(Modifier.padding(18.dp)) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+            color = Color(0xFF0B1219),
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.88f).padding(top = 24.dp)
+                .border(1.dp, Color(0x5535D6A2), RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+        ) {
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     AmizokBrandMark(Modifier.size(32.dp))
                     Column {
                         Text("حديث المجتمع", color = Color.White, fontWeight = FontWeight.Black, fontSize = 19.sp)
-                        Text("التعليقات والردود", color = Color(0xFF35D6A2), fontSize = 11.sp)
+                        Text("${comments.size} تعليق • مجتمع أميزوك", color = Color(0xFF35D6A2), fontSize = 11.sp)
                     }
                 }
                 Text(video.caption, color = Color(0xFFB8C6D2), fontSize = 12.sp, maxLines = 2, modifier = Modifier.padding(top = 8.dp))
