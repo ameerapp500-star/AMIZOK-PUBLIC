@@ -10,6 +10,7 @@ import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
 import androidx.camera.video.FileOutputOptions
+import androidx.camera.video.AudioConfig
 import androidx.camera.video.VideoRecordEvent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -166,24 +167,19 @@ internal fun CreatorCameraScreen(
                                 error = null
                                 recordingHandle = controller.startRecording(
                                     options,
-                                    false,
-                                    ContextCompat.getMainExecutor(context),
-                                    object : androidx.camera.video.Recorder.VideoRecordEventListener {
-                                        override fun onVideoRecordEvent(event: VideoRecordEvent) {
-                                            when (event) {
-                                                is VideoRecordEvent.Finalize -> {
-                                                    recording = false
-                                                    recordingHandle = null
-                                                    if (!event.hasError() && output.exists() && output.length() > 0L) {
-                                                        onVideoReady(Uri.fromFile(output))
-                                                    } else {
-                                                        error = "تعذر حفظ الفيديو. جرّب مرة ثانية."
-                                                    }
-                                                }
-                                            }
+                                    AudioConfig.AUDIO_DISABLED,
+                                    ContextCompat.getMainExecutor(context)
+                                ) { event ->
+                                    if (event is VideoRecordEvent.Finalize) {
+                                        recording = false
+                                        recordingHandle = null
+                                        if (!event.hasError() && output.exists() && output.length() > 0L) {
+                                            onVideoReady(Uri.fromFile(output))
+                                        } else {
+                                            error = "تعذر حفظ الفيديو. جرّب مرة ثانية."
                                         }
                                     }
-                                )
+                                }
                             }
                         },
                     contentAlignment = Alignment.Center
