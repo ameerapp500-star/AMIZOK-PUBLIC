@@ -1299,8 +1299,13 @@ export default {
           (!remixSourceId && remixType) || (remixSourceId && isImage)) {
         return reply({ error:"REMIX_METADATA_INVALID" },400);
       }
-      if (remixSourceId && !(await canViewVideo(env,me,remixSourceId))) {
-        return reply({ error:"REMIX_SOURCE_UNAVAILABLE" },404);
+      if (remixSourceId) {
+        const source = await env.AMIZOK_DB.prepare(
+          "SELECT media_type FROM videos WHERE id=? AND status='published'"
+        ).bind(remixSourceId).first<any>();
+        if (!source || source.media_type !== "video" || !(await canViewVideo(env,me,remixSourceId))) {
+          return reply({ error:"REMIX_SOURCE_UNAVAILABLE" },404);
+        }
       }
       const usage = await env.AMIZOK_DB.prepare("SELECT COALESCE(SUM(size_bytes),0) AS total FROM videos WHERE status<>'removed'").first<any>();
       if (Number(usage?.total ?? 0) + size > 900 * 1024 * 1024) {
