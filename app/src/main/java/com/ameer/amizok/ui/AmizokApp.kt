@@ -800,12 +800,11 @@ fun AmizokApp() {
                                         if (musicUri == null) {
                                             transformer.start(editedVideo, output.absolutePath)
                                         } else {
-                                            val videoSequence = EditedMediaItemSequence.withAudioAndVideoFrom(listOf(editedVideo))
+                                            val videoSequence = EditedMediaItemSequence.Builder(listOf(editedVideo)).build()
                                             val musicItem = EditedMediaItem.Builder(MediaItem.fromUri(musicUri))
                                                 .setRemoveVideo(true)
                                                 .build()
-                                            val musicSequence = EditedMediaItemSequence.Builder(setOf(C.TRACK_TYPE_AUDIO))
-                                                .addItem(musicItem)
+                                            val musicSequence = EditedMediaItemSequence.Builder(listOf(musicItem))
                                                 .setIsLooping(true)
                                                 .build()
                                             transformer.start(
