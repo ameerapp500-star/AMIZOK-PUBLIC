@@ -2,7 +2,6 @@ package com.ameer.amizok.ui
 
 import android.app.Activity
 import android.content.Context
-import android.content.MutableContextWrapper
 import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.Bitmap
@@ -134,7 +133,7 @@ internal val iraqiAdProvinces = listOf(
 internal fun adProvinceLabel(code: String): String = iraqiAdProvinces.firstOrNull { it.first == code }?.second ?: "كل العراق"
 
 private enum class MainTab(val label: String) {
-    Home("الرئيسية"), Discover("الأصدقاء"), Create("نشر"), Inbox("صندوق الوارد"), Profile("الملف الشخصي")
+    Home("الرئيسية"), Discover("استكشاف"), Create("نشر"), Inbox("صندوق الوارد"), Profile("الملف الشخصي")
 }
 
 @OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -317,7 +316,7 @@ fun AmizokApp() {
                 MainTab.entries.forEach { tab ->
                     val icon = when (tab) {
                         MainTab.Home -> Icons.Default.Home
-                        MainTab.Discover -> Icons.Default.People
+                        MainTab.Discover -> Icons.Default.Search
                         MainTab.Create -> Icons.Default.Add
                         MainTab.Inbox -> Icons.Default.ChatBubble
                         MainTab.Profile -> Icons.Default.Person
@@ -3033,10 +3032,9 @@ private fun AuthDialog(
                                         .build()
                                     // Keep the foreground Activity context current while Credential Manager
                                     // launches Google Play services UI (official Android guidance).
-                                    val credentialContext = MutableContextWrapper(activity)
-                                    val credentialManager = CredentialManager.create(credentialContext)
+                                    val credentialManager = CredentialManager.create(activity)
                                     val credentialResult = withTimeout(45_000) {
-                                        credentialManager.getCredential(credentialContext, request)
+                                        credentialManager.getCredential(activity, request)
                                     }
                                     googleStage = "تم اختيار الحساب؛ جاري التحقق منه"
                                     val credential = credentialResult.credential
