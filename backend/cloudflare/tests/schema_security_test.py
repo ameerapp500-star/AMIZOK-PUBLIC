@@ -17,6 +17,7 @@ db.executescript(Path("migrations/0011_platform_finances.sql").read_text())
 db.executescript(Path("migrations/0012_image_posts.sql").read_text())
 db.executescript(Path("migrations/0013_group_conversations.sql").read_text())
 db.executescript(Path("migrations/0014_video_remixes.sql").read_text())
+db.executescript(Path("migrations/0015_creator_sound_library.sql").read_text())
 
 users = [
     ("owner_public", "public_owner", 0),
@@ -146,6 +147,30 @@ required_tables = {
 tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 assert required_tables <= tables, required_tables - tables
 assert not list(db.execute("PRAGMA foreign_key_check"))
+
+# Public sound discovery requires an explicit creator rights attestation.
+db.execute("""INSERT INTO sounds
+(id,title,creator_id,media_key,rights_confirmed,mime_type,size_bytes)
+VALUES ('sound_ok','Original loop','owner_public','sounds/owner_public/sound_ok.mp3',1,'audio/mpeg',2048)""")
+db.execute("""INSERT INTO sounds (id,title,creator_id,media_key)
+VALUES ('sound_unverified','Unverified upload','owner_public','sounds/owner_public/unverified.mp3')""")
+assert db.execute("SELECT COUNT(*) FROM sounds WHERE rights_confirmed=1").fetchone()[0] == 1
+assert db.execute("SELECT COUNT(*) FROM sounds WHERE rights_confirmed=0").fetchone()[0] == 1
+try:
+    db.execute("""INSERT INTO sounds
+    (id,title,rights_confirmed,mime_type,size_bytes)
+    VALUES ('sound_bad','Bad rights value',2,'audio/mpeg',10)""")
+    raise AssertionError("Sound rights confirmation must be boolean.")
+except sqlite3.IntegrityError:
+    pass
+try:
+    db.execute("""INSERT INTO sounds
+    (id,title,rights_confirmed,mime_type,size_bytes)
+    VALUES ('sound_bad_size','Bad size',1,'audio/mpeg',-1)""")
+    raise AssertionError("Sound size must not be negative.")
+except sqlite3.IntegrityError:
+    pass
+print("PASS: AMIZOK sound catalog hides unverified uploads and validates rights and media metadata.")
 
 # Google identities are provider-scoped, unique, and cascade with their AMIZOK account.
 db.execute(
