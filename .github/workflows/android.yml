@@ -103,6 +103,11 @@ jobs:
           echo "APK SHA256:      $APK_FP"
           test -n "$KEY_FP" && test -n "$APK_FP"
           test "$KEY_FP" = "$APK_FP"
+          EXPECTED_CERT_FP="5bff179ab86c7228d3ae1fa9a3a85ac2873769014fb26d3c704bb108a8a777f9"
+          if [ "$APK_FP" != "$EXPECTED_CERT_FP" ]; then
+            echo "::error::APK signing certificate changed; refusing to publish an APK that may not upgrade the installed AMIZOK app."
+            exit 1
+          fi
       - name: Verify package ID and upgrade version
         shell: bash
         run: |
