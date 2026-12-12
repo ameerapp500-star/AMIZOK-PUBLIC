@@ -75,7 +75,11 @@ jobs:
       - name: Build debug APK
         env:
           AMIZOK_API_BASE_URL: ${{ inputs.api_base_url || vars.AMIZOK_API_BASE_URL }}
-        run: gradle assembleDebug -PAMIZOK_API_BASE_URL="$AMIZOK_API_BASE_URL" -PAMIZOK_VERSION_CODE=${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          VERSION_CODE=$((280 + GITHUB_RUN_NUMBER))
+          echo "Building AMIZOK version code: $VERSION_CODE"
+          gradle assembleDebug -PAMIZOK_API_BASE_URL="$AMIZOK_API_BASE_URL" -PAMIZOK_VERSION_CODE="$VERSION_CODE"
       - name: Verify APK signing certificate
         shell: bash
         run: |
