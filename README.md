@@ -7,6 +7,7 @@
 - Vertical, swipe-based short-video feed
 - Creator profiles, follow graph, likes, comments and sharing
 - Video recording from the phone camera, upload, trim, rotate, zoom, mute, grayscale/inverted filters, and local Duet/Stitch composition with source attribution
+- Creator-contributed AMIZOK sound library with search, preview, rights attestation, and sound attribution on published videos
 - Search, discovery and trending
 - In-app notifications with automatic refresh, direct messaging, and group conversations
 - Moderation and administration tools
@@ -26,7 +27,7 @@ This repository is dedicated to AMIZOK. It must not modify or depend on the user
 
 ## Project status
 
-Android client and Cloudflare Worker backend are implemented in the development branch. Current functionality includes account registration/login, Google sign-in flow, short-video feed and uploads, camera capture, expanded local video editing, Duet/Stitch composition, profiles and avatars, follow requests, likes, comments, saves, reposts, stories, notifications with in-app refresh, direct and group messages, watch history, offline video saves, creator analytics, moderation, and admin APIs.
+Android client and Cloudflare Worker backend are implemented in the development branch. Current functionality includes account registration/login, Google sign-in flow, short-video feed and uploads, camera capture, expanded local video editing, Duet/Stitch composition, the creator-contributed AMIZOK sound library, profiles and avatars, follow requests, likes, comments, saves, reposts, stories, notifications with in-app refresh, direct and group messages, watch history, offline video saves, creator analytics, moderation, and admin APIs.
 
 The Android build and backend validation run through GitHub Actions. A successful CI build does not by itself mean the backend is deployed or the app has been tested on a physical phone and vehicle display.
 
@@ -34,7 +35,7 @@ Deployment remains configuration-dependent: the dedicated Cloudflare D1 database
 
 ## Release integration boundaries
 
-- The app refreshes its in-app inbox and messages while those screens are open. Remote push delivery is not claimed as enabled until Firebase Cloud Messaging credentials and device-token registration are configured.
+- The sound library accepts creator-contributed audio only after the uploader confirms they own the sound or have permission to share it. This is a user attestation, not independent verification or a blanket commercial music license; AMIZOK must remove infringing uploads when reported. External commercial music catalogs require a separate written license before integration.\n- The app refreshes its in-app inbox and messages while those screens are open. Remote push delivery is not claimed as enabled until Firebase Cloud Messaging credentials and device-token registration are configured.
 - Live video broadcasting requires a configured real-time media provider and server-side credentials; no fake live stream is exposed.
 - Creator coin balances are internal application records. Real cash-out, wallet top-ups, and subscription charging remain disabled until a payment provider and verified payout process are configured.
 - Advertiser campaign payments are recorded through the existing admin-reviewed manual payment workflow; campaign delivery remains gated by approval and payment confirmation.
