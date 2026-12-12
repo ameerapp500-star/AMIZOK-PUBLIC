@@ -19,6 +19,8 @@ db.executescript(Path("migrations/0013_group_conversations.sql").read_text())
 db.executescript(Path("migrations/0014_video_remixes.sql").read_text())
 db.executescript(Path("migrations/0015_creator_sound_library.sql").read_text())
 db.executescript(Path("migrations/0016_auth_rate_limits.sql").read_text())
+db.executescript(Path("migrations/0017_sound_source_licenses.sql").read_text())
+db.executescript(Path("migrations/0018_seed_ccby_music.sql").read_text())
 
 users = [
     ("owner_public", "public_owner", 0),
@@ -181,6 +183,17 @@ try:
 except sqlite3.IntegrityError:
     pass
 print("PASS: AMIZOK sound catalog hides unverified uploads and validates rights and media metadata.")
+
+# Seeded third-party tracks carry explicit commercial-use attribution metadata.
+licensed_tracks = db.execute(
+    "SELECT license_name,license_url,source_url,attribution_text FROM sounds WHERE id LIKE 'audionautix-%'"
+).fetchall()
+assert len(licensed_tracks) == 4
+assert all(row[0] == "CC BY 3.0" for row in licensed_tracks)
+assert all(row[1] == "https://creativecommons.org/licenses/by/3.0/" for row in licensed_tracks)
+assert all(row[2].startswith("https://upload.wikimedia.org/") for row in licensed_tracks)
+assert all("Audionautix.com" in row[3] and "commons.wikimedia.org" in row[3] for row in licensed_tracks)
+print("PASS: seeded instrumental tracks include CC BY 3.0 license, source, and attribution metadata.")
 
 # Google identities are provider-scoped, unique, and cascade with their AMIZOK account.
 db.execute(
