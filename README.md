@@ -1,0 +1,33 @@
+# AMIZOK
+
+**AMIZOK** is a new, independent short-video social platform project. The first client target is Android, with an architecture that can support additional clients later.
+
+## Product direction
+
+- Vertical, swipe-based short-video feed
+- Creator profiles, follow graph, likes, comments and sharing
+- Video recording and upload
+- Search, discovery and trending
+- Notifications and direct messaging
+- Moderation and administration tools
+- Monetization foundations for eligible creators, subject to provider availability, legal requirements and platform policies
+
+## Project boundaries
+
+This repository is dedicated to AMIZOK. It must not modify or depend on the user's AMEER CAR PLAY, AMEER COMMUNITY, or Lolo repositories.
+
+## Development principles
+
+1. Build in small, reviewable milestones.
+2. Keep secrets, signing keys and service credentials out of Git.
+3. Treat privacy, security, moderation and abuse prevention as core product requirements.
+4. Do not promise creator earnings or withdrawals until payment providers, eligibility, fraud controls and compliance are implemented.
+5. Validate the Android app on real devices before calling a milestone complete.
+
+## Project status
+
+Android client and Cloudflare Worker backend are implemented in the development branch. Current functionality includes account registration/login, Google sign-in flow, short-video feed and uploads, profiles and avatars, follow requests, likes, comments, saves, reposts, stories, notifications, direct messages, watch history, offline video saves, creator analytics, moderation, and admin APIs.
+
+The Android build and backend validation run through GitHub Actions. A successful CI build does not by itself mean the backend is deployed or the app has been tested on a physical phone and vehicle display.
+
+Deployment remains configuration-dependent: the dedicated Cloudflare D1 database, Worker secrets, and AMIZOK Supabase Storage credentials must be correctly configured. The profile-visit migration must be applied to the live D1 database before visit analytics can be relied on. Gift coins are an internal ledger only; real-money top-ups, creator payouts, and paid subscriptions remain disabled until a payment provider and verified webhook are integrated.
