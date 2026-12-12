@@ -1,6 +1,7 @@
 package com.ameer.amizok.ui
 
 import android.app.Activity
+import android.content.ContentValues
 import android.content.Context
 import android.content.MutableContextWrapper
 import android.content.ContextWrapper
@@ -9,6 +10,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -163,6 +166,7 @@ fun AmizokApp() {
     var followingOnly by remember { mutableStateOf(false) }
     var bio by remember { mutableStateOf("أهلاً بيكم بحسابي على AMIZOK ✨") }
     var pendingVideoUri by remember { mutableStateOf<Uri?>(null) }
+    var cameraVideoUri by remember { mutableStateOf<Uri?>(null) }
     var pendingImageUri by remember { mutableStateOf<Uri?>(null) }
     var publishCaption by remember { mutableStateOf("") }
     var publishVisibility by remember { mutableStateOf("public") }
@@ -251,6 +255,26 @@ fun AmizokApp() {
                 }
             }
         }
+    }
+
+    val cameraCaptureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val outputUri = cameraVideoUri
+        if (result.resultCode == Activity.RESULT_OK && outputUri != null) {
+            pendingVideoUri = outputUri
+            publishCaption = ""
+            publishVisibility = "public"
+            muteOriginalAudio = false
+            rotationDegrees = 0
+            videoZoom = 1f
+            scope.launch {
+                videoDurationMs = withContext(Dispatchers.IO) { readVideoDurationMs(context, outputUri) }
+                trimStartSeconds = 0f
+                trimEndSeconds = (videoDurationMs / 1000f).coerceAtLeast(1f)
+            }
+        } else {
+            outputUri?.let { runCatching { context.contentResolver.delete(it, null, null) } }
+        }
+        cameraVideoUri = null
     }
 
     LaunchedEffect(api.isConfigured, api.isSignedIn, followingOnly, savedMode, adProvince) {
@@ -506,7 +530,41 @@ fun AmizokApp() {
                                 picker.launch(arrayOf("video/*"))
                             }
                         } else picker.launch(arrayOf("video/*"))
-                    }, modifier = Modifier.fillMaxWidth()) { Text("نشر فيديو") }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("نشر فيديو من الهاتف") }
+                    OutlinedButton(onClick = {
+                        showCreateOptions = false
+                        if (api.isConfigured && !api.isSignedIn) {
+                            showAuth = true
+                            notice = "سجّل الدخول حتى تصور وتنشر فيديو."
+                        } else {
+                            val outputUri = runCatching {
+                                val values = ContentValues().apply {
+                                    put(MediaStore.MediaColumns.DISPLAY_NAME, "AMIZOK_${System.currentTimeMillis()}.mp4")
+                                    put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                        put(MediaStore.MediaColumns.RELATIVE_PATH, "Movies/AMIZOK")
+                                    }
+                                }
+                                context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+                            }.getOrNull()
+                            if (outputUri == null) {
+                                notice = "تعذر تجهيز ملف الفيديو في الهاتف."
+                            } else {
+                                cameraVideoUri = outputUri
+                                val captureIntent = Intent(MediaStore.ACTION_VIDEO_CAPTURE).apply {
+                                    putExtra(MediaStore.EXTRA_OUTPUT, outputUri)
+                                    putExtra(MediaStore.EXTRA_VIDEO_QUALITY, 1)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                                }
+                                runCatching { cameraCaptureLauncher.launch(captureIntent) }
+                                    .onFailure {
+                                        runCatching { context.contentResolver.delete(outputUri, null, null) }
+                                        cameraVideoUri = null
+                                        notice = "تعذر فتح كاميرا الهاتف لتصوير الفيديو."
+                                    }
+                            }
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) { Text("تصوير فيديو بالكاميرا") }
                     OutlinedButton(onClick = {
                         showCreateOptions = false
                         imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
