@@ -197,6 +197,17 @@ assert all(row[5].startswith("https://upload.wikimedia.org/") for row in license
 assert all("Track:" in row[6] and "Audionautix.com" in row[6] and "commons.wikimedia.org" in row[6] and "Modified for video use" in row[6] for row in licensed_tracks)
 print("PASS: seeded instrumental tracks include CC BY 3.0 license, source, and attribution metadata.")
 
+# Catalog search covers artist, genre, and mood as well as track title.
+search_sql = """SELECT s.id FROM sounds s LEFT JOIN users u ON u.id=s.creator_id
+WHERE s.rights_confirmed=1 AND (s.media_key IS NOT NULL OR s.source_url IS NOT NULL)
+AND (s.title LIKE ? OR s.source_artist LIKE ? OR u.handle LIKE ? OR u.display_name LIKE ? OR s.genre LIKE ? OR s.mood LIKE ?)
+ORDER BY s.created_at DESC LIMIT 40"""
+hiphop = db.execute(search_sql, ("%Hip-Hop%",) * 6).fetchall()
+assert [row[0] for row in hiphop] == ["audionautix-hiphop1"]
+artist_tracks = db.execute(search_sql, ("%Jason Shaw%",) * 6).fetchall()
+assert len(artist_tracks) == 9
+print("PASS: music search finds tracks by artist, genre, and mood.")
+
 # Google identities are provider-scoped, unique, and cascade with their AMIZOK account.
 db.execute(
     "INSERT INTO auth_identities (provider,provider_subject,user_id) VALUES ('google','google-sub-owner','owner_public')"
