@@ -36,7 +36,7 @@ Open **Actions → AMIZOK Cloudflare Deploy → Run workflow**. The workflow:
 3. Configures the existing `workers.dev` subdomain (or creates one if necessary).
 4. Applies the D1 migration.
 5. Sets the Worker session, Supabase Storage, and admin allowlist values as encrypted secrets.
-6. Deploys the Worker and applies all versioned D1 migrations, including advertising and finance tables.
+6. Deploys the Worker and applies all versioned D1 migrations, including advertising, finance, group conversations, and video-remix attribution.
 7. Passes the deployed Worker URL directly as the Android workflow input and triggers an APK build from the same branch that was deployed; the URL is embedded at build time, not committed to the repository.
 
 The workflow no longer provisions or binds Cloudflare R2. Do not enable paid Cloudflare products or add a payment method. If Cloudflare requests billing or a paid upgrade, stop.
@@ -54,8 +54,9 @@ The workflow no longer provisions or binds Cloudflare R2. Do not enable paid Clo
 - `POST /auth/register`, `POST /auth/login`, `GET /auth/me` — account registration and authentication.
 - `POST /auth/change-password`, `DELETE /account` — password change and account deletion (including stored media).
 - `GET /feed`, `GET /search?q=...`, `GET /trending` — feed and discovery.
-- `POST /videos/upload` — authenticated MP4/WebM/MOV video upload (up to 50 MB) or JPG/PNG/WebP image-post upload (up to 10 MB) to private Supabase Storage.
+- `POST /videos/upload` — authenticated MP4/WebM/MOV video upload (up to 50 MB) or JPG/PNG/WebP image-post upload (up to 10 MB) to private Supabase Storage. Video remixes may include `remix_of` and `remix_type=duet|stitch`; the Worker verifies source visibility and stores attribution.
 - `GET /stories`, `POST /stories/upload`, `GET /stories/{id}/media`, `POST /stories/{id}/view`, `GET /stories/{id}/views`, `DELETE /stories/{id}` — 24-hour stories with privacy checks, unique viewer tracking, and hourly expiry cleanup.
+- `GET /conversations`, `POST /conversations`, and `/conversations/{id}/messages` — direct and group messaging; group creation accepts 2–29 other member handles and checks blocks before creating membership.
 - `GET /wallet`, `POST /wallet/gifts` — internal gift-coin ledger with idempotent transfers and creator earnings accounting. New wallets start at zero; top-ups and cash payouts are deliberately disabled until a payment provider and verified webhook are configured.
 - `GET /subscription-plans?handle=...`, `POST /creator/subscription-plan`, `DELETE /creator/subscription-plan` — creator plan catalog and plan management. `POST /subscriptions/checkout` deliberately returns `503 PAYMENT_PROVIDER_NOT_CONFIGURED`; no charge or paid entitlement is created until a provider and signed webhook are integrated.
 - `GET /videos/{id}/media` — privacy-checked media streaming with byte-range forwarding.
