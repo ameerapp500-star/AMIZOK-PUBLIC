@@ -14,7 +14,7 @@ android {
         targetSdk = 35
         versionCode = providers.gradleProperty("AMIZOK_VERSION_CODE").orElse("1").get().toInt()
         versionName = "0.1.$versionCode"
-        val apiBaseUrl = providers.gradleProperty("AMIZOK_API_BASE_URL").orElse("").get()
+        val apiBaseUrl = providers.gradleProperty("AMIZOK_API_BASE_URL").orElse("https://amizok-api.amizok-ameerapp500.workers.dev").get()
         buildConfigField("String", "AMIZOK_API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("String", "AMIZOK_GOOGLE_WEB_CLIENT_ID", "\"311171687541-3jqgrec2fjfuc95n4elfcdcauu70sscm.apps.googleusercontent.com\"")
     }
@@ -54,6 +54,9 @@ dependencies {
     implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
     implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.camera:camera-view:1.4.1")
+    implementation("androidx.camera:camera-lifecycle:1.4.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.compose.ui:ui")
