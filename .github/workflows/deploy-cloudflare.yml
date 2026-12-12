@@ -112,6 +112,32 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: printf '%s' "$SUPABASE_SECRET_KEY" | npx wrangler secret put SUPABASE_SECRET_KEY
+      - name: Ensure private AMIZOK media bucket exists
+        env:
+          SUPABASE_URL: https://yyptmpjtdawhdwdygnll.supabase.co
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          AUTH_ARGS=(-H "apikey: $SUPABASE_SECRET_KEY")
+          if [[ "$SUPABASE_SECRET_KEY" == *.*.* ]]; then
+            AUTH_ARGS+=(-H "Authorization: Bearer $SUPABASE_SECRET_KEY")
+          fi
+          STATUS="$(curl -sS -o /tmp/amizok-bucket.json -w '%{http_code}' "${AUTH_ARGS[@]}" "$SUPABASE_URL/storage/v1/bucket/amizok-media")"
+          if [ "$STATUS" = "200" ]; then
+            echo "Private AMIZOK media bucket already exists."
+          elif [ "$STATUS" = "404" ]; then
+            CREATE_STATUS="$(curl -sS -o /tmp/amizok-bucket-create.json -w '%{http_code}' -X POST "${AUTH_ARGS[@]}" -H 'Content-Type: application/json' \
+              --data '{"id":"amizok-media","name":"amizok-media","public":false,"file_size_limit":52428800,"allowed_mime_types":["video/mp4","video/webm","video/quicktime","image/jpeg","image/png","image/webp","audio/mpeg","audio/mp4","audio/aac","audio/ogg","audio/wav","audio/x-wav"]}' \
+              "$SUPABASE_URL/storage/v1/bucket")"
+            if [ "$CREATE_STATUS" != "200" ] && [ "$CREATE_STATUS" != "201" ]; then
+              echo "::error::Could not create the private AMIZOK media bucket (HTTP $CREATE_STATUS)."
+              exit 1
+            fi
+            echo "Created private AMIZOK media bucket."
+          else
+            echo "::error::Could not inspect the AMIZOK media bucket (HTTP $STATUS)."
+            exit 1
+          fi
       - name: Set encrypted admin handles secret
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
