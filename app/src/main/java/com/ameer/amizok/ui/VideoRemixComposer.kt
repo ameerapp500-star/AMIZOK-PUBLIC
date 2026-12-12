@@ -3,7 +3,7 @@ package com.ameer.amizok.ui
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import android.util.Size
+import androidx.media3.common.util.Size
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.transformer.Composition
@@ -60,7 +60,7 @@ internal fun exportVideoRemix(
         val sourceSequence = EditedMediaItemSequence.Builder(listOf(EditedMediaItem.Builder(sourceClipped).setRemoveAudio(true).build())).build()
         val creatorSequence = EditedMediaItemSequence.Builder(listOf(EditedMediaItem.Builder(creatorClipped).build())).build()
         val layout = object : VideoCompositorSettings {
-            override fun getOutputSize(inputSizes: MutableList<Size>): Size {
+            override fun getOutputSize(inputSizes: List<Size>): Size {
                 val width = inputSizes.maxOfOrNull { it.width } ?: 720
                 val height = (inputSizes.maxOfOrNull { it.height } ?: 1280) / 2
                 return Size(width.coerceAtLeast(2), height.coerceAtLeast(2))
