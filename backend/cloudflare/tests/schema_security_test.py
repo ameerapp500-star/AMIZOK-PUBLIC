@@ -18,6 +18,7 @@ db.executescript(Path("migrations/0012_image_posts.sql").read_text())
 db.executescript(Path("migrations/0013_group_conversations.sql").read_text())
 db.executescript(Path("migrations/0014_video_remixes.sql").read_text())
 db.executescript(Path("migrations/0015_creator_sound_library.sql").read_text())
+db.executescript(Path("migrations/0016_auth_rate_limits.sql").read_text())
 
 users = [
     ("owner_public", "public_owner", 0),
@@ -147,6 +148,15 @@ required_tables = {
 tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 assert required_tables <= tables, required_tables - tables
 assert not list(db.execute("PRAGMA foreign_key_check"))
+
+# Authentication rate-limit buckets are persistent and reject invalid counters.
+db.execute("INSERT INTO auth_rate_limits (bucket,window_start,hit_count) VALUES ('login-test',1000,1)")
+assert db.execute("SELECT hit_count FROM auth_rate_limits WHERE bucket='login-test'").fetchone() == (1,)
+try:
+    db.execute("INSERT INTO auth_rate_limits (bucket,window_start,hit_count) VALUES ('bad-limit',1000,-1)")
+    raise AssertionError("Rate-limit counters must not be negative.")
+except sqlite3.IntegrityError:
+    pass
 
 # Public sound discovery requires an explicit creator rights attestation.
 db.execute("""INSERT INTO sounds
