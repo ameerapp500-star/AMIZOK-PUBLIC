@@ -1274,6 +1274,88 @@ export default {
       return reply({ ok: true });
     }
 
+    if (method === "GET" && path === "/sounds") {
+      const query = (url.searchParams.get("q") ?? "").trim().slice(0,80);
+      const rows = await env.AMIZOK_DB.prepare(
+        "SELECT s.id,s.title,COALESCE(u.handle,'AMIZOK') AS creator FROM sounds s LEFT JOIN users u ON u.id=s.creator_id WHERE s.rights_confirmed=1 AND s.media_key IS NOT NULL AND s.title LIKE ? ORDER BY s.created_at DESC LIMIT 40"
+      ).bind("%" + query + "%").all();
+      return reply({ sounds: rows.results ?? [] });
+    }
+
+    if (method === "POST" && path === "/sounds/upload") {
+      if (!me) return reply({ error:"UNAUTHORIZED" },401);
+      if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) return reply({ error:"MEDIA_STORAGE_NOT_CONFIGURED" },503);
+      const title = (url.searchParams.get("title") ?? "").trim().slice(0,80);
+      const rightsConfirmed = url.searchParams.get("rights_confirmed") === "true";
+      const contentType = request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() ?? "";
+      const extensions: Record<string,string> = {
+        "audio/mpeg":"mp3", "audio/mp4":"m4a", "audio/aac":"aac",
+        "audio/ogg":"ogg", "audio/wav":"wav", "audio/x-wav":"wav"
+      };
+      const extension = extensions[contentType];
+      const size = Number(request.headers.get("Content-Length") ?? 0);
+      if (!title || !rightsConfirmed || !extension || !Number.isSafeInteger(size) || size < 1 ||
+          size > 15 * 1024 * 1024 || !request.body) {
+        return reply({ error:"SOUND_UPLOAD_INVALID", message:"اختر ملفاً صوتياً مدعوماً بحجم لا يتجاوز 15 ميغابايت، واكتب اسمه وأكد امتلاك حقوق استخدامه." },400);
+      }
+      const usage = await env.AMIZOK_DB.prepare(
+        "SELECT (SELECT COALESCE(SUM(size_bytes),0) FROM videos WHERE status<>'removed') + (SELECT COALESCE(SUM(size_bytes),0) FROM sounds) AS total"
+      ).first<any>();
+      if (Number(usage?.total ?? 0) + size > 900 * 1024 * 1024) {
+        return reply({ error:"FREE_STORAGE_LIMIT_REACHED", message:"تم الوصول إلى حد التخزين المجاني المخصص للتطبيق." },413);
+      }
+      const soundId = id();
+      const mediaKey = "sounds/" + me + "/" + soundId + "." + extension;
+      try {
+        const stored = await fetch(storageObjectUrl(env,mediaKey), {
+          method:"POST",
+          headers:(() => {
+            const h = storageHeaders(env,contentType);
+            h.set("x-upsert","false");
+            h.set("cache-control","3600");
+            return h;
+          })(),
+          body:request.body
+        });
+        if (!stored.ok) throw new Error("SOUND_STORAGE_UPLOAD_FAILED:" + stored.status);
+        await env.AMIZOK_DB.prepare(
+          "INSERT INTO sounds (id,title,creator_id,media_key,rights_confirmed,mime_type,size_bytes) VALUES (?,?,?,?,1,?,?)"
+        ).bind(soundId,title,me,mediaKey,contentType,size).run();
+      } catch {
+        await deleteMediaObjects(env,[mediaKey]).catch(()=>{});
+        return reply({ error:"SOUND_UPLOAD_FAILED" },500);
+      }
+      return reply({ ok:true,id:soundId,title,mediaUrl:"/sounds/"+soundId+"/media" },201);
+    }
+
+    const soundMediaMatch = path.match(/^\\/sounds\\/([^/]+)\\/media$/);
+    if (soundMediaMatch && method === "GET") {
+      const soundId = decodeURIComponent(soundMediaMatch[1]);
+      const sound = await env.AMIZOK_DB.prepare(
+        "SELECT media_key,mime_type FROM sounds WHERE id=? AND rights_confirmed=1"
+      ).bind(soundId).first<any>();
+      if (!sound?.media_key) return reply({ error:"SOUND_UNAVAILABLE" },404);
+      if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) return reply({ error:"MEDIA_STORAGE_NOT_CONFIGURED" },503);
+      const upstreamHeaders = storageHeaders(env);
+      if (request.headers.has("Range") && !request.headers.has("If-Range")) {
+        upstreamHeaders.set("Range",request.headers.get("Range")!);
+      }
+      const stored = await fetch(storageObjectUrl(env,String(sound.media_key)),{method:"GET",headers:upstreamHeaders});
+      if (stored.status === 404) return reply({ error:"MEDIA_NOT_FOUND" },404);
+      if (!stored.ok) return reply({ error:"MEDIA_READ_FAILED" },502);
+      const responseHeaders = new Headers({
+        "Content-Type":String(sound.mime_type || "audio/mpeg"),
+        "Cache-Control":"public, max-age=3600",
+        "Access-Control-Allow-Origin":"*",
+        "Accept-Ranges":"bytes"
+      });
+      for (const name of ["Content-Length","Content-Range","ETag","Last-Modified"]) {
+        const value = stored.headers.get(name);
+        if (value) responseHeaders.set(name,value);
+      }
+      return new Response(stored.body,{status:stored.status,headers:responseHeaders});
+    }
+
     if (method === "POST" && path === "/videos/upload") {
       if (!me) return reply({ error: "UNAUTHORIZED" }, 401);
       if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) return reply({ error: "MEDIA_STORAGE_NOT_CONFIGURED" }, 503);
@@ -1293,6 +1375,13 @@ export default {
       if (!["public","followers","private"].includes(visibility)) return reply({ error: "VISIBILITY_INVALID" }, 400);
       const caption = (url.searchParams.get("caption") ?? "").slice(0,2000);
       const durationMs = isImage ? 0 : Math.max(0,Math.min(600000,Number(url.searchParams.get("duration_ms") ?? 0) || 0));
+      const soundId = String(url.searchParams.get("sound_id") ?? "").trim();
+      if (soundId) {
+        const sound = await env.AMIZOK_DB.prepare(
+          "SELECT id FROM sounds WHERE id=? AND rights_confirmed=1 AND media_key IS NOT NULL"
+        ).bind(soundId).first();
+        if (!sound) return reply({ error:"SOUND_UNAVAILABLE" },404);
+      }
       const remixSourceId = String(url.searchParams.get("remix_of") ?? "").trim();
       const remixType = String(url.searchParams.get("remix_type") ?? "").trim();
       if ((remixSourceId && !["duet","stitch"].includes(remixType)) ||
@@ -1328,6 +1417,11 @@ export default {
         await env.AMIZOK_DB.prepare(
           "INSERT INTO videos (id,user_id,caption,media_key,media_type,duration_ms,visibility,status,size_bytes,remix_of_video_id,remix_type) VALUES (?,?,?,?,?,?,?,?,?,?,?)"
         ).bind(videoId,me,caption,mediaKey,isImage ? "image" : "video",durationMs,visibility,"published",size,remixSourceId || null,remixType || null).run();
+        if (soundId && !isImage) {
+          await env.AMIZOK_DB.prepare(
+            "INSERT INTO video_sounds (video_id,sound_id) VALUES (?,?)"
+          ).bind(videoId,soundId).run();
+        }
       } catch {
         await deleteMediaObjects(env, [mediaKey]).catch(()=>{});
         return reply({ error: "VIDEO_UPLOAD_FAILED" }, 500);
