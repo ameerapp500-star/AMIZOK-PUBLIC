@@ -61,6 +61,35 @@ async function currentUser(request: Request, env: Env): Promise<string | null> {
 async function bodyJson(request: Request): Promise<any | null> {
   try { return await request.json(); } catch { return null; }
 }
+
+async function consumeRateLimit(
+  env: Env,
+  request: Request,
+  scope: string,
+  limit: number,
+  windowSeconds: number,
+  identity = ""
+): Promise<boolean> {
+  const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const material = new TextEncoder().encode(scope + "\n" + ip + "\n" + identity);
+  const digest = await crypto.subtle.digest("SHA-256", material);
+  const bucket = b64(digest);
+  const now = Math.floor(Date.now() / 1000);
+  const cutoff = now - windowSeconds;
+  await env.AMIZOK_DB.prepare(
+    "INSERT INTO auth_rate_limits (bucket,window_start,hit_count) VALUES (?,?,1) ON CONFLICT(bucket) DO UPDATE SET window_start=CASE WHEN window_start<=? THEN ? ELSE window_start END, hit_count=CASE WHEN window_start<=? THEN 1 ELSE hit_count+1 END"
+  ).bind(bucket,now,cutoff,now,cutoff).run();
+  const row = await env.AMIZOK_DB.prepare(
+    "SELECT hit_count FROM auth_rate_limits WHERE bucket=?"
+  ).bind(bucket).first<any>();
+  return Number(row?.hit_count ?? limit + 1) <= limit;
+}
+
+async function purgeExpiredRateLimits(env: Env): Promise<void> {
+  await env.AMIZOK_DB.prepare(
+    "DELETE FROM auth_rate_limits WHERE window_start < ?"
+  ).bind(Math.floor(Date.now() / 1000) - 86400).run();
+}
 async function isAdminAccount(env: Env, userId: string): Promise<boolean> {
   const allowed = String(env.ADMIN_HANDLES ?? "").split(",")
     .map(value => value.trim().replace(/^@/, "").toLowerCase()).filter(Boolean);
@@ -187,6 +216,7 @@ async function purgeExpiredStories(env: Env): Promise<void> {
 export default {
   scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): void {
     ctx.waitUntil(purgeExpiredStories(env).catch(error => console.error("STORY_EXPIRY_CLEANUP_FAILED",error)));
+    ctx.waitUntil(purgeExpiredRateLimits(env).catch(error => console.error("AUTH_RATE_LIMIT_CLEANUP_FAILED",error)));
   },
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
@@ -552,6 +582,9 @@ export default {
     }
 
     if (method === "POST" && path === "/auth/register") {
+      if (!(await consumeRateLimit(env,request,"auth-register",5,3600))) {
+        return reply({ error:"RATE_LIMITED", message:"محاولات إنشاء الحساب كثيرة. حاول بعد فترة." },429);
+      }
       const b = await bodyJson(request); if (!b) return reply({ error: "INVALID_JSON" }, 400);
       const handle = String(b.handle ?? "").trim().replace(/^@/, "").toLowerCase();
       const displayName = String(b.displayName ?? handle).trim().slice(0, 40);
@@ -592,6 +625,10 @@ export default {
       const b = await bodyJson(request); if (!b) return reply({ error: "INVALID_JSON" }, 400);
       const identity = String(b.identity ?? "").trim().toLowerCase();
       const password = String(b.password ?? "");
+      if (!(await consumeRateLimit(env,request,"auth-login-ip",20,900)) ||
+          !(await consumeRateLimit(env,request,"auth-login-identity",8,900,identity))) {
+        return reply({ error:"RATE_LIMITED", message:"محاولات تسجيل الدخول كثيرة. انتظر قليلاً ثم حاول مجدداً." },429);
+      }
       if (!identity || !password) return reply({ error: "INPUT_REQUIRED" }, 400);
       const user = await env.AMIZOK_DB.prepare("SELECT id,handle,display_name,email,password_hash,is_suspended FROM users WHERE lower(handle)=? OR lower(email)=? LIMIT 1")
         .bind(identity.replace(/^@/, ""), identity).first<any>();
@@ -601,6 +638,9 @@ export default {
     }
 
     if (method === "POST" && path === "/auth/google/nonce") {
+      if (!(await consumeRateLimit(env,request,"auth-google-nonce",15,900))) {
+        return reply({ error:"RATE_LIMITED", message:"طلبات تسجيل Google كثيرة. حاول بعد قليل." },429);
+      }
       const nonce = b64(crypto.getRandomValues(new Uint8Array(32)));
       const expiresAt = Math.floor(Date.now() / 1000) + 300;
       await env.AMIZOK_DB.prepare("DELETE FROM google_auth_nonces WHERE expires_at < ?")
@@ -612,6 +652,9 @@ export default {
 
     if (method === "POST" && path === "/auth/google") {
       if (!env.GOOGLE_WEB_CLIENT_ID) return reply({ error: "GOOGLE_AUTH_NOT_CONFIGURED" }, 503);
+      if (!(await consumeRateLimit(env,request,"auth-google",8,900))) {
+        return reply({ error:"RATE_LIMITED", message:"محاولات تسجيل Google كثيرة. حاول بعد قليل." },429);
+      }
       const b = await bodyJson(request);
       const idToken = String(b?.idToken ?? "");
       const nonce = String(b?.nonce ?? "");
