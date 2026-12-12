@@ -163,6 +163,10 @@ fun AmizokApp() {
     var commentVideo by remember { mutableStateOf<VideoItem?>(null) }
     var showMore by remember { mutableStateOf(false) }
     var moreVideo by remember { mutableStateOf<VideoItem?>(null) }
+    var remixSourceVideo by remember { mutableStateOf<VideoItem?>(null) }
+    var remixSourceId by remember { mutableStateOf<String?>(null) }
+    var remixType by remember { mutableStateOf<String?>(null) }
+    var remixMode by remember { mutableStateOf("duet") }
     var privateAccount by remember { mutableStateOf(false) }
     var followingOnly by remember { mutableStateOf(false) }
     var bio by remember { mutableStateOf("أهلاً بيكم بحسابي على AMIZOK ✨") }
@@ -197,6 +201,8 @@ fun AmizokApp() {
                 rotationDegrees = prefs.getInt("rotation_degrees", 0)
                 videoZoom = prefs.getFloat("video_zoom", 1f).coerceIn(1f, 2f)
                 videoFilter = prefs.getString("video_filter", "none") ?: "none"
+                remixSourceId = prefs.getString("remix_source_id", null)
+                remixType = prefs.getString("remix_type", null)
                 hasSavedDraft = true
             }
         }
@@ -252,10 +258,76 @@ fun AmizokApp() {
                 rotationDegrees = 0
                 videoZoom = 1f
                 videoFilter = "none"
+                remixSourceVideo = null
+                remixSourceId = null
+                remixType = null
                 scope.launch {
                     videoDurationMs = withContext(Dispatchers.IO) { readVideoDurationMs(context, selectedUri) }
                     trimStartSeconds = 0f
                     trimEndSeconds = (videoDurationMs / 1000f).coerceAtLeast(1f)
+                }
+            }
+        }
+    }
+
+    val remixPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri?.let { creatorClip ->
+            runCatching { context.contentResolver.takePersistableUriPermission(creatorClip, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            val source = remixSourceVideo
+            if (source == null || !api.isConfigured || !api.isSignedIn) {
+                isTrimming = false
+                showAuth = true
+                notice = "سجّل الدخول وحدد فيديو أصلياً حتى تنشئ Duet أو Stitch."
+            } else {
+                val mode = remixMode
+                isTrimming = true
+                scope.launch {
+                    runCatching {
+                        val sourceFile = api.downloadVideoForRemix(source.id)
+                        val outputFile = File(context.cacheDir, "amizok_${mode}_${System.currentTimeMillis()}.mp4")
+                        exportVideoRemix(
+                            context = context,
+                            sourceFile = sourceFile,
+                            creatorClip = creatorClip,
+                            mode = mode,
+                            outputFile = outputFile,
+                            onCompleted = {
+                                scope.launch {
+                                    runCatching {
+                                        pendingVideoUri = Uri.fromFile(outputFile)
+                                        videoDurationMs = withContext(Dispatchers.IO) {
+                                            readVideoDurationMs(context, Uri.fromFile(outputFile))
+                                        }
+                                        trimStartSeconds = 0f
+                                        trimEndSeconds = (videoDurationMs / 1000f).coerceAtLeast(1f)
+                                        publishVisibility = "public"
+                                        publishCaption = if (mode == "duet")
+                                            "Duet مع @${source.handle.removePrefix("@")} ✨"
+                                        else "Stitch مع @${source.handle.removePrefix("@")} ✨"
+                                        remixSourceId = source.id
+                                        remixType = mode
+                                        hasSavedDraft = false
+                                        isTrimming = false
+                                        selectedTab = MainTab.Create
+                                        notice = if (mode == "duet") "اكتمل دمج Duet. راجع الوصف ثم انشره."
+                                            else "اكتمل دمج Stitch. راجع الوصف ثم انشره."
+                                    }.onFailure {
+                                        isTrimming = false
+                                        notice = it.message ?: "تعذر تجهيز فيديو إعادة المزج."
+                                    }
+                                }
+                            },
+                            onError = { message ->
+                                scope.launch {
+                                    isTrimming = false
+                                    notice = message
+                                }
+                            }
+                        )
+                    }.onFailure {
+                        isTrimming = false
+                        notice = it.message ?: "تعذر تنزيل الفيديو الأصلي."
+                    }
                 }
             }
         }
@@ -271,6 +343,9 @@ fun AmizokApp() {
             rotationDegrees = 0
             videoZoom = 1f
             videoFilter = "none"
+            remixSourceVideo = null
+            remixSourceId = null
+            remixType = null
             scope.launch {
                 videoDurationMs = withContext(Dispatchers.IO) { readVideoDurationMs(context, outputUri) }
                 trimStartSeconds = 0f
@@ -756,7 +831,7 @@ fun AmizokApp() {
                         scope.launch {
                             try {
                                 if (api.isConfigured) {
-                                    api.uploadVideo(selectedUri, caption, publishVisibility, videoDurationMs)
+                                    api.uploadVideo(selectedUri, caption, publishVisibility, videoDurationMs, remixSourceId, remixType)
                                     val remote = api.feed(followingOnly)
                                     applyRemoteFeed(remote)
                                 } else {
@@ -772,6 +847,9 @@ fun AmizokApp() {
                                 context.getSharedPreferences("amizok_publish_draft", Context.MODE_PRIVATE).edit().clear().apply()
                                 hasSavedDraft = false
                                 pendingVideoUri = null
+                                remixSourceVideo = null
+                                remixSourceId = null
+                                remixType = null
                                 selectedTab = MainTab.Home
                                 notice = "تم نشر الفيديو على AMIZOK."
                             } catch (error: Exception) {
@@ -804,6 +882,8 @@ fun AmizokApp() {
                             .putInt("rotation_degrees", rotationDegrees)
                             .putFloat("video_zoom", videoZoom)
                             .putString("video_filter", videoFilter)
+                            .putString("remix_source_id", remixSourceId)
+                            .putString("remix_type", remixType)
                             .apply()
                         hasSavedDraft = true
                         pendingVideoUri = null
@@ -941,6 +1021,34 @@ fun AmizokApp() {
                         } else if (api.isConfigured) showAuth = true
                         else notice = "تحتاج إلى تسجيل الدخول لإعادة النشر."
                     }) { Text("إعادة نشر الفيديو") }
+                    TextButton(onClick = {
+                        val video = moreVideo
+                        if (video != null && api.isConfigured && api.isSignedIn) {
+                            remixSourceVideo = video
+                            remixSourceId = null
+                            remixType = null
+                            remixMode = "duet"
+                            showMore = false
+                            remixPicker.launch(arrayOf("video/*"))
+                        } else {
+                            showMore = false
+                            showAuth = true
+                        }
+                    }) { Text("إنشاء Duet — فيديو جنباً إلى جنب") }
+                    TextButton(onClick = {
+                        val video = moreVideo
+                        if (video != null && api.isConfigured && api.isSignedIn) {
+                            remixSourceVideo = video
+                            remixSourceId = null
+                            remixType = null
+                            remixMode = "stitch"
+                            showMore = false
+                            remixPicker.launch(arrayOf("video/*"))
+                        } else {
+                            showMore = false
+                            showAuth = true
+                        }
+                    }) { Text("إنشاء Stitch — إلحاق مقطع") }
                     TextButton(onClick = {
                         val video = moreVideo
                         showMore = false
