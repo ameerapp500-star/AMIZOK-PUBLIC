@@ -73,3 +73,10 @@ All authenticated API routes require `Authorization: Bearer <AMIZOK session toke
 - Gift balances are internal accounting units only, not cash or redeemable funds. Creator subscription plans are catalog entries only; checkout remains disabled. Local advertiser campaigns use manual, administrator-verified payments only (cash, Zain Cash, SuperQi, or bank transfer); they are not an automatic payment gateway. Do not promise automatic coin top-ups, paid creator subscriptions, or creator cash payouts until a payment provider, signed webhooks, refunds, entitlement lifecycle, and compliance review are configured and tested.
 - Live audio/video streaming requires a dedicated real-time media provider; story video playback does not implement live streaming.
 - A successful GitHub build is not proof that the app works end-to-end. Verify the APK and live backend before public release.
+
+
+## Supabase relational security migrations
+
+The Worker uses Cloudflare D1 for application metadata and the private Supabase Storage bucket `amizok-media` for media bytes. The separate Supabase Postgres tables are not a replacement for the D1 Worker API in the current Android client; they are protected independently for any future direct Data API use.
+
+Versioned hardening migrations are stored in the repository under `supabase/migrations/`. They close the conversation-membership self-join flaw, apply private-profile visibility to related content, prevent client-side edits to verification/moderation/wallet-controlled fields, and add missing foreign-key indexes. Keep these migrations in sync with the dedicated AMIZOK Supabase project.
