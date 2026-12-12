@@ -124,7 +124,14 @@ jobs:
           fi
           STATUS="$(curl -sS -o /tmp/amizok-bucket.json -w '%{http_code}' "${AUTH_ARGS[@]}" "$SUPABASE_URL/storage/v1/bucket/amizok-media")"
           if [ "$STATUS" = "200" ]; then
-            echo "Private AMIZOK media bucket already exists."
+            UPDATE_STATUS="$(curl -sS -o /tmp/amizok-bucket-update.json -w '%{http_code}' -X PUT "${AUTH_ARGS[@]}" -H 'Content-Type: application/json' \
+              --data '{"public":false,"file_size_limit":52428800,"allowed_mime_types":["video/mp4","video/webm","video/quicktime","image/jpeg","image/png","image/webp","audio/mpeg","audio/mp4","audio/aac","audio/ogg","audio/wav","audio/x-wav"]}' \
+              "$SUPABASE_URL/storage/v1/bucket/amizok-media")"
+            if [ "$UPDATE_STATUS" != "200" ]; then
+              echo "::error::Could not update the private AMIZOK media bucket (HTTP $UPDATE_STATUS)."
+              exit 1
+            fi
+            echo "Updated private AMIZOK media bucket MIME allowlist."
           elif [ "$STATUS" = "404" ]; then
             CREATE_STATUS="$(curl -sS -o /tmp/amizok-bucket-create.json -w '%{http_code}' -X POST "${AUTH_ARGS[@]}" -H 'Content-Type: application/json' \
               --data '{"id":"amizok-media","name":"amizok-media","public":false,"file_size_limit":52428800,"allowed_mime_types":["video/mp4","video/webm","video/quicktime","image/jpeg","image/png","image/webp","audio/mpeg","audio/mp4","audio/aac","audio/ogg","audio/wav","audio/x-wav"]}' \
