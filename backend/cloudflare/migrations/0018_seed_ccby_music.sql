@@ -18,7 +18,7 @@ VALUES
  'CC BY 3.0','https://creativecommons.org/licenses/by/3.0/',
  'Music by Jason Shaw / Audionautix.com. Licensed CC BY 3.0. Source: https://commons.wikimedia.org/wiki/File:Audionautix-com-ccby-acousticmeditation2.mp3'),
 ('audionautix-algorithm','Algorithm',NULL,NULL,1,'audio/mpeg',7570360,
- 'https://upload.wikimedia.org/wikipedia/commons/5/5d/Audionautix-com-ccby-algorithm.mp3',
+ 'https://upload.wikimedia.org/wikipedia/commons/4/42/Audionautix-com-ccby-algorithm.mp3',
  'https://commons.wikimedia.org/wiki/File:Audionautix-com-ccby-algorithm.mp3',
  'CC BY 3.0','https://creativecommons.org/licenses/by/3.0/',
  'Music by Jason Shaw / Audionautix.com. Licensed CC BY 3.0. Source: https://commons.wikimedia.org/wiki/File:Audionautix-com-ccby-algorithm.mp3');
