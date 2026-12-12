@@ -25,7 +25,15 @@ import java.util.concurrent.TimeUnit
  * Network layer for the AMIZOK Cloudflare Worker.
  * The base URL stays empty until the Worker is deployed; demo mode keeps working meanwhile.
  */
-data class AmizokSound(\n    val id: String,\n    val title: String,\n    val creator: String,\n    val licenseName: String? = null,\n    val attributionText: String? = null,\n    val licenseUrl: String? = null,\n    val sourcePageUrl: String? = null\n)
+data class AmizokSound(
+    val id: String,
+    val title: String,
+    val creator: String,
+    val licenseName: String? = null,
+    val attributionText: String? = null,
+    val licenseUrl: String? = null,
+    val sourcePageUrl: String? = null
+)
 
 class AmizokApiClient(context: Context) {
     private val appContext = context.applicationContext
