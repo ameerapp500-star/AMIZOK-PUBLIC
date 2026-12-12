@@ -135,7 +135,7 @@ fun MusicLibraryDialog(
                                     Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                                 }
                                 Text(
-                                    sound.licenseName ?: "حقوق الاستخدام مؤكدة من منشئ الصوت",
+                                    sound.licenseName ?: "تأكيد حقوق من المنشئ (غير مدقق)",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary,
                                     maxLines = 1
