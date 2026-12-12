@@ -130,6 +130,15 @@ fun MusicLibraryDialog(
                             Column(Modifier.weight(1f)) {
                                 Text(sound.title, fontWeight = FontWeight.SemiBold, maxLines = 1)
                                 Text(sound.creator, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    sound.licenseName ?: "حقوق الاستخدام مؤكدة من منشئ الصوت",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1
+                                )
+                                sound.attributionText?.takeIf { it.isNotBlank() }?.let {
+                                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                                }
                             }
                             TextButton(
                                 enabled = choosingId == null,
