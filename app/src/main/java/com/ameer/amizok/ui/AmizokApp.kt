@@ -3158,14 +3158,14 @@ private fun CommentsDialog(
         Surface(
             shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
             color = Color(0xFF0B1219),
-            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.88f).padding(top = 24.dp)
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.78f).padding(top = 24.dp)
                 .border(1.dp, Color(0x5535D6A2), RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
         ) {
             Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     AmizokBrandMark(Modifier.size(32.dp))
                     Column {
-                        Text("حديث المجتمع", color = Color.White, fontWeight = FontWeight.Black, fontSize = 19.sp)
+                        Text("التعليقات", color = Color.White, fontWeight = FontWeight.Black, fontSize = 19.sp)
                         Text("${comments.size} تعليق • مجتمع أميزوك", color = Color(0xFF35D6A2), fontSize = 11.sp)
                     }
                 }
