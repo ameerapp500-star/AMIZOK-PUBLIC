@@ -31,3 +31,10 @@ Android client and Cloudflare Worker backend are implemented in the development 
 The Android build and backend validation run through GitHub Actions. A successful CI build does not by itself mean the backend is deployed or the app has been tested on a physical phone and vehicle display.
 
 Deployment remains configuration-dependent: the dedicated Cloudflare D1 database, Worker secrets, and AMIZOK Supabase Storage credentials must be correctly configured. The profile-visit migration must be applied to the live D1 database before visit analytics can be relied on. Gift coins are an internal ledger only; real-money top-ups, creator payouts, and paid subscriptions remain disabled until a payment provider and verified webhook are integrated.
+
+## Release integration boundaries
+
+- The app refreshes its in-app inbox and messages while those screens are open. Remote push delivery is not claimed as enabled until Firebase Cloud Messaging credentials and device-token registration are configured.
+- Live video broadcasting requires a configured real-time media provider and server-side credentials; no fake live stream is exposed.
+- Creator coin balances are internal application records. Real cash-out, wallet top-ups, and subscription charging remain disabled until a payment provider and verified payout process are configured.
+- Advertiser campaign payments are recorded through the existing admin-reviewed manual payment workflow; campaign delivery remains gated by approval and payment confirmation.
