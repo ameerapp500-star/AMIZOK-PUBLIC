@@ -777,30 +777,32 @@ assert 'Text(if (loadingMoreWalletTransactions) "جارٍ تحميل المزي�
 
 assert "t.created_at<? OR (t.created_at=? AND t.id<?)" in worker_source
 assert "LIMIT 51" in worker_source and "hasMore" in worker_source and "nextCursor" in worker_source
-db.execute("INSERT OR IGNORE INTO wallet_accounts (user_id) VALUES ('viewer')")
-db.execute("INSERT OR IGNORE INTO wallet_accounts (user_id) VALUES ('owner_public')")
+db.execute("INSERT INTO users (id,handle,display_name) VALUES ('wallet_pager','wallet_pager','Wallet Pager')")
+db.execute("INSERT INTO users (id,handle,display_name) VALUES ('wallet_receiver','wallet_receiver','Wallet Receiver')")
+db.execute("INSERT INTO wallet_accounts (user_id) VALUES ('wallet_pager')")
+db.execute("INSERT INTO wallet_accounts (user_id) VALUES ('wallet_receiver')")
 db.executemany(
     """INSERT INTO wallet_transactions
        (id,sender_id,recipient_id,gift_code,coins,idempotency_key,created_at)
        VALUES (?,?,?,?,?,?,?)""",
     [
-        ("wallet_a","viewer","owner_public","rose",10,"wallet-key-a","2026-12-13 10:00:00"),
-        ("wallet_b","viewer","owner_public","heart",50,"wallet-key-b","2026-12-13 10:00:00"),
-        ("wallet_c","owner_public","viewer","star",100,"wallet-key-c","2026-12-13 09:00:00"),
+        ("wallet_page_a","wallet_pager","wallet_receiver","rose",10,"wallet-page-key-a","2026-12-13 10:00:00"),
+        ("wallet_page_b","wallet_pager","wallet_receiver","heart",50,"wallet-page-key-b","2026-12-13 10:00:00"),
+        ("wallet_page_c","wallet_receiver","wallet_pager","star",100,"wallet-page-key-c","2026-12-13 09:00:00"),
     ],
 )
 wallet_sql = """SELECT t.id,t.created_at
     FROM wallet_transactions t
     WHERE (t.sender_id=? OR t.recipient_id=?)
     ORDER BY t.created_at DESC,t.id DESC LIMIT 2"""
-wallet_first = db.execute(wallet_sql,("viewer","viewer")).fetchall()
-assert [row[0] for row in wallet_first] == ["wallet_b","wallet_a"], wallet_first
+wallet_first = db.execute(wallet_sql,("wallet_pager","wallet_pager")).fetchall()
+assert [row[0] for row in wallet_first] == ["wallet_page_b","wallet_page_a"], wallet_first
 wallet_next = db.execute(
     """SELECT t.id,t.created_at FROM wallet_transactions t
        WHERE (t.sender_id=? OR t.recipient_id=?)
          AND (t.created_at<? OR (t.created_at=? AND t.id<?))
        ORDER BY t.created_at DESC,t.id DESC LIMIT 2""",
-    ("viewer","viewer",wallet_first[-1][1],wallet_first[-1][1],wallet_first[-1][0]),
+    ("wallet_pager","wallet_pager",wallet_first[-1][1],wallet_first[-1][1],wallet_first[-1][0]),
 ).fetchall()
 assert [row[0] for row in wallet_next] == ["wallet_c"], wallet_next
 
