@@ -645,3 +645,13 @@ assert db.execute("SELECT COUNT(*) FROM stories WHERE id='cleanup_story'").fetch
 assert db.execute("SELECT COUNT(*) FROM advertiser_media WHERE id='cleanup_ad_media'").fetchone()[0] == 0
 assert db.execute("SELECT creator_id FROM sounds WHERE id='cleanup_sound'").fetchone()[0] is None
 print("PASS: account deletion collects avatar, video, story, advertiser, and creator-sound media before DB cascades.")
+
+# API source-level regressions: bound JSON parsing and preserve streaming ranges.
+worker_source = Path("src/index.ts").read_text()
+assert "const MAX_JSON_BODY_BYTES = 64 * 1024;" in worker_source
+assert "const reader = request.body.getReader();" in worker_source
+assert "if (total > MAX_JSON_BODY_BYTES)" in worker_source
+assert worker_source.count('for (const name of ["Range","If-Range"])') >= 2
+assert worker_source.count('h.set("Accept-Ranges","bytes")') >= 2
+assert '"/profile/avatar": { bucket: "avatar_upload"' in worker_source
+print("PASS: JSON request size limits, media byte-range forwarding, and avatar upload throttling are present.")
