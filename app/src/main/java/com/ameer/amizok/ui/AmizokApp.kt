@@ -1881,22 +1881,24 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
         OutlinedTextField(
             value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
             placeholder = { Text("ابحث عن منشئين أو فيديوهات أو أصوات...") },
-            leadingIcon = { Icon(Icons.Default.Search, null, tint = Color(0xFFBFC0C8)) },
+            leadingIcon = { Icon(Icons.Default.Search, null, tint = Color(0xFF36E8E3)) },
             trailingIcon = {
                 if (query.isNotBlank()) IconButton(onClick = { query = "" }) {
                     Icon(Icons.Default.Close, contentDescription = "مسح البحث", tint = Color.LightGray)
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(20.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Color.White,
                 unfocusedTextColor = Color.White,
                 focusedBorderColor = Color(0xFF36E8E3),
-                unfocusedBorderColor = Color(0xFF34434D),
-                focusedContainerColor = Color(0xFF14212C),
-                unfocusedContainerColor = Color(0xFF14212C),
-                cursorColor = Color(0xFF36E8E3)
+                unfocusedBorderColor = Color(0xFF294553),
+                focusedContainerColor = Color(0xFF101923),
+                unfocusedContainerColor = Color(0xFF101923),
+                cursorColor = Color(0xFF36E8E3),
+                focusedLeadingIconColor = Color(0xFF36E8E3),
+                unfocusedLeadingIconColor = Color(0xFF36E8E3)
             )
         )
         if (displayVideos.isNotEmpty()) {
