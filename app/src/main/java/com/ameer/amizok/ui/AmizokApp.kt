@@ -1489,6 +1489,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
     var selectedStory by remember { mutableStateOf<JSONObject?>(null) }
     var storyViewerRows by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var showStoryViewers by remember { mutableStateOf(false) }
+    var loadingStoryViewers by remember { mutableStateOf(false) }
     var showStoryDeleteConfirm by remember { mutableStateOf(false) }
     var deletingStoryId by remember { mutableStateOf<String?>(null) }
     var uploadingStory by remember { mutableStateOf(false) }
@@ -1855,15 +1856,23 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                         }
                     }
                     if (story.optString("user_id") == currentUserId) {
-                        TextButton(onClick = {
-                            discoverScope.launch {
-                                runCatching {
-                                    val rows = api.storyViews(storyId)
-                                    storyViewerRows = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
-                                    showStoryViewers = true
-                                }.onFailure { searchError = it.message ?: "تعذر تحميل المشاهدات." }
+                        TextButton(
+                            enabled = !loadingStoryViewers,
+                            onClick = {
+                                if (!loadingStoryViewers) discoverScope.launch {
+                                    loadingStoryViewers = true
+                                    try {
+                                        val rows = api.storyViews(storyId)
+                                        storyViewerRows = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                                        showStoryViewers = true
+                                    } catch (error: Exception) {
+                                        searchError = error.message ?: "تعذر تحميل المشاهدات."
+                                    } finally {
+                                        loadingStoryViewers = false
+                                    }
+                                }
                             }
-                        }) { Text("مشاهدو القصة") }
+                        ) { Text(if (loadingStoryViewers) "جارٍ تحميل المشاهدين..." else "مشاهدو القصة") }
                     }
                     TextButton(onClick = { selectedStory = null }) { Text("إغلاق") }
                 }
@@ -1913,7 +1922,18 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                 if (storyViewerRows.isEmpty()) Text("ماكو مشاهدات بعد.")
                 else Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                     storyViewerRows.forEach { viewer ->
-                        Text("@"+viewer.optString("handle"), color = Color.White, modifier = Modifier.padding(vertical = 5.dp))
+                        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                            Text(
+                                viewer.optString("display_name").ifBlank { "@"+viewer.optString("handle") },
+                                color = Color.White,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                "@"+viewer.optString("handle") + " • " + viewer.optString("viewed_at"),
+                                color = Color(0xFF9CB2C1),
+                                fontSize = 11.sp
+                            )
+                        }
                     }
                 }
             },
