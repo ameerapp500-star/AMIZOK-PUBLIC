@@ -336,7 +336,12 @@ class AmizokApiClient(context: Context) {
     suspend fun startSubscriptionCheckout(creatorHandle: String): JSONObject =
         execute("/subscriptions/checkout","POST",jsonBody(JSONObject().put("creatorHandle",creatorHandle)))
 
-    suspend fun wallet(): JSONObject = execute("/wallet")
+    suspend fun wallet(beforeCreatedAt: String? = null, beforeId: String? = null): JSONObject {
+        val cursorPath = if (!beforeCreatedAt.isNullOrBlank() && !beforeId.isNullOrBlank()) {
+            "/wallet?before=${enc(beforeCreatedAt)}&beforeId=${enc(beforeId)}"
+        } else "/wallet"
+        return execute(cursorPath)
+    }
 
     suspend fun sendGift(recipientHandle: String, giftCode: String, idempotencyKey: String): JSONObject =
         execute("/wallet/gifts", "POST", jsonBody(JSONObject()
