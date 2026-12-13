@@ -3966,7 +3966,7 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                         Text("إرسال هدية", color = Color.White, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
                             value = giftRecipient,
-                            onValueChange = { giftRecipient = it.trimStart('@').take(30) },
+                            onValueChange = { giftRecipient = it.trim().trimStart('@').take(30) },
                             label = { Text("اسم حساب المستلم") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
@@ -4082,7 +4082,7 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                                 sendingGift = false
                             }
                         }
-                    ) { Text(if (sendingGift) "جارٍ الإرسال..." else "إرسال الهدية") }
+                    ) { Text(if (sendingGift) "جارٍ الإرسال..." else if (!enoughGiftCoins) "الرصيد غير كافٍ" else if (giftRecipient.equals(currentHandle, ignoreCase = true)) "اختر حساباً آخر" else "إرسال الهدية") }
                 },
                 dismissButton = { TextButton(onClick = { showWallet = false }) { Text("إغلاق") } }
             )
