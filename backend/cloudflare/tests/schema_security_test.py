@@ -766,6 +766,38 @@ print("PASS: account deletion collects avatar, video, story, advertiser, and cre
 
 # API source-level regressions: bound JSON parsing and preserve streaming ranges.
 worker_source = Path("src/index.ts").read_text()
+
+# Wallet history uses a stable (created_at,id) cursor and reports whether another page exists.
+assert "const beforeCreatedAt=String(url.searchParams.get(\"before\") ?? \"\")" in worker_source
+assert "t.created_at<? OR (t.created_at=? AND t.id<?)" in worker_source
+assert "LIMIT 51" in worker_source and "hasMore" in worker_source and "nextCursor" in worker_source
+db.execute("INSERT OR IGNORE INTO wallet_accounts (user_id) VALUES ('viewer')")
+db.execute("INSERT OR IGNORE INTO wallet_accounts (user_id) VALUES ('owner_public')")
+db.executemany(
+    """INSERT INTO wallet_transactions
+       (id,sender_id,recipient_id,gift_code,coins,idempotency_key,created_at)
+       VALUES (?,?,?,?,?,?,?)""",
+    [
+        ("wallet_a","viewer","owner_public","rose",10,"wallet-key-a","2026-12-13 10:00:00"),
+        ("wallet_b","viewer","owner_public","heart",50,"wallet-key-b","2026-12-13 10:00:00"),
+        ("wallet_c","owner_public","viewer","star",100,"wallet-key-c","2026-12-13 09:00:00"),
+    ],
+)
+wallet_sql = """SELECT t.id,t.created_at
+    FROM wallet_transactions t
+    WHERE (t.sender_id=? OR t.recipient_id=?)
+    ORDER BY t.created_at DESC,t.id DESC LIMIT 2"""
+wallet_first = db.execute(wallet_sql,("viewer","viewer")).fetchall()
+assert [row[0] for row in wallet_first] == ["wallet_b","wallet_a"], wallet_first
+wallet_next = db.execute(
+    """SELECT t.id,t.created_at FROM wallet_transactions t
+       WHERE (t.sender_id=? OR t.recipient_id=?)
+         AND (t.created_at<? OR (t.created_at=? AND t.id<?))
+       ORDER BY t.created_at DESC,t.id DESC LIMIT 2""",
+    ("viewer","viewer",wallet_first[-1][1],wallet_first[-1][1],wallet_first[-1][0]),
+).fetchall()
+assert [row[0] for row in wallet_next] == ["wallet_c"], wallet_next
+
 # A sent message and its recipient notification must commit as one D1 batch.
 assert 'await env.AMIZOK_DB.batch([\n        env.AMIZOK_DB.prepare("INSERT INTO messages' in worker_source
 assert 'env.AMIZOK_DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) VALUES (?,?,?,?,?)")' in worker_source
