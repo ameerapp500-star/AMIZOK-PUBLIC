@@ -92,6 +92,7 @@ import androidx.credentials.GetCredentialRequest
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.ameer.amizok.data.AmizokApiClient
+import com.ameer.amizok.data.ApiHttpException
 import com.ameer.amizok.data.DemoVideos
 import com.ameer.amizok.data.VideoItem
 import kotlinx.coroutines.Dispatchers
@@ -370,9 +371,19 @@ fun AmizokApp() {
                         privateAccount = current.optInt("is_private") == 1
                         bio = current.optString("bio",bio)
                     }
-                }.onFailure {
-                    api.signOut()
-                    scope.launch { clearGoogleCredentialState(context) }
+                }.onFailure { error ->
+                    // Keep the saved session when the server is temporarily unreachable.
+                    // Only clear credentials when the server confirms the session is invalid.
+                    if (error is ApiHttpException &&
+                        (error.statusCode == 401 || error.errorCode == "USER_NOT_FOUND")
+                    ) {
+                        api.signOut()
+                        account = null
+                        scope.launch { clearGoogleCredentialState(context) }
+                        notice = "انتهت جلسة الدخول. سجّل الدخول مرة ثانية."
+                    } else {
+                        notice = error.message ?: "تعذر التحقق من جلسة الدخول حالياً."
+                    }
                 }
             }
             apiRequestResult {
