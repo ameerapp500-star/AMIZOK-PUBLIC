@@ -3307,9 +3307,19 @@ private fun CommentsDialog(
                     }
                     AmizokBrandMark(Modifier.size(28.dp))
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    VideoThumbnail(video = video, api = api, modifier = Modifier.size(width = 62.dp, height = 76.dp).clip(RoundedCornerShape(7.dp)))
-                    Text(video.caption.ifBlank { "تعليقات المجتمع على هذا المنشور" }, color = Color(0xFFBDBDBD), fontSize = 12.sp, maxLines = 3, modifier = Modifier.padding(start = 10.dp))
+                Box(
+                    Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)
+                        .height(112.dp).clip(RoundedCornerShape(14.dp))
+                ) {
+                    VideoThumbnail(video = video, api = api, modifier = Modifier.fillMaxSize())
+                    Box(
+                        Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(top = 24.dp)
+                            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f))))
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                    ) {
+                        Text(video.caption.ifBlank { "تعليقات المجتمع على هذا المنشور" },
+                            color = Color.White, fontSize = 12.sp, maxLines = 2)
+                    }
                 }
                 LazyColumn(Modifier.weight(1f).padding(vertical = 12.dp)) {
                     items(comments, key = { it.optString("id", it.optString("handle") + it.optString("body")) }) { comment ->
