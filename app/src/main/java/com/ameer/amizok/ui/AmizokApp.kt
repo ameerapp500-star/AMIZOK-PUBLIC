@@ -3327,13 +3327,12 @@ private fun ProfilePage(
                     .background(Brush.verticalGradient(listOf(Color(0xFF193342), Color(0xFF101923))))
                     .padding(horizontal = 16.dp, vertical = 18.dp)
             ) {
-                Row(
+                Column(
                     Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Box(
-                        Modifier.size(88.dp)
+                        Modifier.size(104.dp)
                             .clickable(enabled = account != null && api.isSignedIn && !uploadingAvatar) {
                                 avatarPicker.launch(arrayOf("image/*"))
                             }
@@ -3356,7 +3355,7 @@ private fun ProfilePage(
                         } else {
                             Text(
                                 account?.optString("display_name")?.take(1)?.uppercase() ?: "A",
-                                color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Black
+                                color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Black
                             )
                         }
                         if (uploadingAvatar) {
@@ -3365,29 +3364,31 @@ private fun ProfilePage(
                             }
                         }
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                account?.optString("display_name", "حسابي على AMIZOK") ?: "حسابي على AMIZOK",
-                                color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp,
-                                maxLines = 1
-                            )
-                            if (account?.optBoolean("is_verified") == true) {
-                                Spacer(Modifier.width(5.dp))
-                                Box(Modifier.size(16.dp).background(Color(0xFF25BDF4), CircleShape), contentAlignment = Alignment.Center) {
-                                    Text("✓", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
-                                }
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                        Text(
+                            account?.optString("display_name", "حسابي على AMIZOK") ?: "حسابي على AMIZOK",
+                            color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp,
+                            maxLines = 1
+                        )
+                        if (account?.optBoolean("is_verified") == true) {
+                            Spacer(Modifier.width(6.dp))
+                            Box(Modifier.size(17.dp).background(Color(0xFF25BDF4), CircleShape), contentAlignment = Alignment.Center) {
+                                Text("✓", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
                             }
                         }
-                        Text(
-                            "@${currentHandle.ifBlank { "my_account" }}",
-                            color = Color(0xFF8EDFE0), fontSize = 12.sp
-                        )
-                        Text(
-                            bio.ifBlank { "أهلاً بيكم بحسابي على AMIZOK ✨" },
-                            color = Color(0xFFD5E0E7), fontSize = 12.sp, lineHeight = 18.sp, maxLines = 3
-                        )
                     }
+                    Text(
+                        "@${currentHandle.ifBlank { "my_account" }}",
+                        color = Color(0xFF8EDFE0), fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 3.dp)
+                    )
+                    Text(
+                        bio.ifBlank { "أهلاً بيكم بحسابي على AMIZOK ✨" },
+                        color = Color(0xFFD5E0E7), fontSize = 12.sp, lineHeight = 18.sp,
+                        maxLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = 7.dp)
+                    )
                 }
                 if (account != null && api.isSignedIn) {
                     Text(
@@ -3457,10 +3458,10 @@ private fun ProfilePage(
             verticalAlignment = Alignment.CenterVertically
         ) {
             listOf(
-                Triple("videos", "▦", "منشوراتي"),
+                Triple("videos", "▦", "الفيديوهات"),
+                Triple("saved", "♧", "المحفوظات"),
                 Triple("liked", "♡", "الإعجابات"),
-                Triple("private", "▣", "خاص"),
-                Triple("saved", "♧", "المحفوظات")
+                Triple("private", "▣", "خاص")
             ).forEach { (key, glyph, label) ->
                 val selected = profileTab == key
                 Column(
