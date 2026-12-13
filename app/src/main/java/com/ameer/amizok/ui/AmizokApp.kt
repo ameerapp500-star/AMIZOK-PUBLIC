@@ -2638,22 +2638,52 @@ private fun ProfilePage(
                 Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
             }
             analytics?.let { stats ->
-                Row(
+                Column(
                     Modifier.fillMaxWidth().padding(top = 8.dp)
                         .background(Color(0xFF111820), RoundedCornerShape(12.dp)).padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stats.optLong("views").toString(), color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("مشاهدات", color = Color.LightGray, fontSize = 10.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stats.optLong("views").toString(), color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("كل المشاهدات", color = Color.LightGray, fontSize = 10.sp)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stats.optLong("views_7d").toString(), color = Color(0xFF25F4EE), fontWeight = FontWeight.Bold)
+                            Text("آخر 7 أيام", color = Color.LightGray, fontSize = 10.sp)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stats.optLong("likes").toString(), color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("إعجابات", color = Color.LightGray, fontSize = 10.sp)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stats.optLong("followers").toString(), color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("متابعون", color = Color.LightGray, fontSize = 10.sp)
+                        }
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stats.optLong("likes").toString(), color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("إعجابات", color = Color.LightGray, fontSize = 10.sp)
+                    HorizontalDivider(color = Color.DarkGray)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stats.optLong("comments").toString(), color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("تعليقات", color = Color.LightGray, fontSize = 10.sp)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stats.optLong("shares").toString(), color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("مشاركات", color = Color.LightGray, fontSize = 10.sp)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stats.optLong("reposts").toString(), color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("إعادة نشر", color = Color.LightGray, fontSize = 10.sp)
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(stats.optLong("profile_views").toString(), color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("زيارات الملف", color = Color.LightGray, fontSize = 10.sp)
+                        }
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(stats.optLong("followers").toString(), color = Color.White, fontWeight = FontWeight.Bold)
-                        Text("متابعون", color = Color.LightGray, fontSize = 10.sp)
+                    HorizontalDivider(color = Color.DarkGray)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("أرباح الهدايا", color = Color.LightGray, fontSize = 11.sp)
+                        Text(stats.optLong("gift_earnings_coins").toString() + " عملة", color = Color(0xFF25F4EE), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
                 }
             }
