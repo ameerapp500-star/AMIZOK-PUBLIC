@@ -174,6 +174,12 @@ private fun readVideoDurationMs(context: Context, uri: Uri): Long {
     }
 }
 
+private suspend fun clearGoogleCredentialState(context: Context) {
+    runCatching {
+        CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+    }
+}
+
 private fun Context.findActivity(): Activity? {
     var current: Context = this
     while (current is ContextWrapper) {
@@ -364,7 +370,10 @@ fun AmizokApp() {
                         privateAccount = current.optInt("is_private") == 1
                         bio = current.optString("bio",bio)
                     }
-                }.onFailure { api.signOut() }
+                }.onFailure {
+                    api.signOut()
+                    scope.launch { clearGoogleCredentialState(context) }
+                }
             }
             apiRequestResult {
                 val remote = api.feed()
@@ -570,11 +579,7 @@ fun AmizokApp() {
                     account = null
                     liked.clear(); saved.clear(); followed.clear(); privateAccount = false
                     // Notify Google credential providers after an explicit in-app sign-out.
-                    scope.launch {
-                        runCatching {
-                            CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
-                        }
-                    }
+                    scope.launch { clearGoogleCredentialState(context) }
                 }, 
                 onPrivateChange = { value ->
                     if (privacyUpdating) {
