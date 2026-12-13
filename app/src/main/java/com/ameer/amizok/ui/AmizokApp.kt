@@ -2666,26 +2666,58 @@ private fun ProfilePage(
                                         runCatching {
                                             val source = item.videoUri ?: throw IllegalStateException("رابط الفيديو غير متوفر.")
                                             val safeId = item.id.replace(Regex("[^A-Za-z0-9_-]"), "_")
-                                            val file = File(context.filesDir, "offline_${safeId}.mp4")
-                                            withContext(Dispatchers.IO) {
+                                            val prefs = context.getSharedPreferences("amizok_offline_videos", Context.MODE_PRIVATE)
+                                            val stored = runCatching { JSONArray(prefs.getString("items", "[]")) }.getOrElse { JSONArray() }
+                                            val previousFile = (0 until stored.length()).mapNotNull { stored.optJSONObject(it) }
+                                                .firstOrNull { it.optString("id") == item.id }?.optString("file")
+                                            val file = withContext(Dispatchers.IO) {
                                                 val connection = URL(source).openConnection() as HttpURLConnection
+                                                val tempFile = File.createTempFile("offline_${safeId}_", ".part", context.filesDir)
                                                 try {
                                                     api.bearerToken()?.let { connection.setRequestProperty("Authorization", "Bearer $it") }
                                                     connection.connectTimeout = 15000
                                                     connection.readTimeout = 120000
                                                     if (connection.responseCode !in 200..299) throw IllegalStateException("تعذر تنزيل الفيديو.")
-                                                    connection.inputStream.use { input -> file.outputStream().use { output -> input.copyTo(output) } }
-                                                } finally { connection.disconnect() }
+                                                    val maxBytes = 250L * 1024L * 1024L
+                                                    val expectedBytes = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
+                                                    if (expectedBytes > maxBytes) throw IllegalStateException("حجم الفيديو يتجاوز الحد المسموح للتنزيل دون إنترنت (250 ميغابايت).")
+                                                    var downloaded = 0L
+                                                    connection.inputStream.use { input ->
+                                                        tempFile.outputStream().use { output ->
+                                                            val buffer = ByteArray(64 * 1024)
+                                                            while (true) {
+                                                                val count = input.read(buffer)
+                                                                if (count < 0) break
+                                                                downloaded += count
+                                                                if (downloaded > maxBytes) throw IllegalStateException("حجم الفيديو يتجاوز الحد المسموح للتنزيل دون إنترنت (250 ميغابايت).")
+                                                                output.write(buffer, 0, count)
+                                                            }
+                                                        }
+                                                    }
+                                                    if (downloaded == 0L || (expectedBytes >= 0L && downloaded != expectedBytes)) {
+                                                        throw IllegalStateException("اكتمل تنزيل الفيديو بصورة غير صحيحة؛ حاول مرة ثانية.")
+                                                    }
+                                                    val completedFile = File(context.filesDir, "offline_${safeId}_${System.currentTimeMillis()}.mp4")
+                                                    if (!tempFile.renameTo(completedFile)) throw IllegalStateException("تعذر حفظ ملف الفيديو بعد التنزيل.")
+                                                    completedFile
+                                                } catch (error: Throwable) {
+                                                    tempFile.delete()
+                                                    throw error
+                                                } finally {
+                                                    connection.disconnect()
+                                                }
                                             }
-                                            val prefs = context.getSharedPreferences("amizok_offline_videos", Context.MODE_PRIVATE)
-                                            val stored = runCatching { JSONArray(prefs.getString("items", "[]")) }.getOrElse { JSONArray() }
                                             val entry = JSONObject().put("id",item.id).put("file",file.name).put("caption",item.caption)
                                                 .put("creator",item.creator).put("handle",item.handle).put("likes",item.likes)
                                                 .put("comments",item.comments).put("shares",item.shares)
                                             val next = JSONArray()
                                             for (i in 0 until stored.length()) if (stored.optJSONObject(i)?.optString("id") != item.id) next.put(stored.getJSONObject(i))
                                             next.put(entry)
-                                            prefs.edit().putString("items",next.toString()).apply()
+                                            if (!prefs.edit().putString("items",next.toString()).commit()) {
+                                                file.delete()
+                                                throw IllegalStateException("تعذر حفظ قائمة الفيديوهات دون إنترنت.")
+                                            }
+                                            if (!previousFile.isNullOrBlank() && previousFile != file.name) File(context.filesDir, previousFile).delete()
                                             offlineRows = offlineRows.filterNot { it.id == item.id } + item.copy(videoUri = Uri.fromFile(file).toString())
                                             offlineError = "تم حفظ الفيديو دون إنترنت."
                                         }.onFailure { offlineError = it.message ?: "تعذر حفظ الفيديو." }
