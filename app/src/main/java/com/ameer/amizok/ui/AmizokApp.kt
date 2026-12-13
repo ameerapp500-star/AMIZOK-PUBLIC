@@ -2842,10 +2842,12 @@ private fun ProfilePage(
                                         }
                                         TextButton(onClick = {
                                             showProfileSettings = false
-                                            showHistory = true
-                                            profileScope.launch {
-                                                runCatching { historyVideos = api.historyVideos() }
-                                                    .onFailure { historyError = it.message ?: "تعذر تحميل سجل المشاهدة." }
+                                            if (!api.isSignedIn) onAuthClick() else {
+                                                showHistory = true
+                                                profileScope.launch {
+                                                    runCatching { historyVideos = api.historyVideos() }
+                                                        .onFailure { historyError = it.message ?: "تعذر تحميل سجل المشاهدة." }
+                                                }
                                             }
                                         }) { Text("فتح", color = Color(0xFF25F4EE)) }
                                     }
