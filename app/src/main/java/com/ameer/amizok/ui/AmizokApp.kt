@@ -3078,6 +3078,13 @@ private fun ProfilePage(
     var clearingHistory by remember { mutableStateOf(false) }
     var showClearHistoryConfirm by remember { mutableStateOf(false) }
     val profileScope = rememberCoroutineScope()
+    suspend fun <T> profileRequest(block: suspend () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (error: kotlinx.coroutines.CancellationException) {
+        throw error
+    } catch (error: Exception) {
+        Result.failure(error)
+    }
     var editProfile by remember { mutableStateOf(false) }
     var draftDisplayName by remember { mutableStateOf(account?.optString("display_name").orEmpty()) }
     var draftBio by remember { mutableStateOf(bio) }
@@ -3257,7 +3264,7 @@ private fun ProfilePage(
             }
             IconButton(onClick = {
                 profileScope.launch {
-                    runCatching {
+                    profileRequest {
                         val rows = api.notifications()
                         activityRows = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
                         showActivityCenter = true
@@ -3271,7 +3278,7 @@ private fun ProfilePage(
                 DropdownMenuItem(text = { Text("الإعدادات والخصوصية") }, onClick = { profileMenu = false; showProfileSettings = true })
                 DropdownMenuItem(text = { Text("رمز QR الخاص بي") }, onClick = { profileMenu = false; showQrCode = true })
                 DropdownMenuItem(text = { Text("مركز النشاط") }, onClick = { profileMenu = false; showActivityCenter = true })
-                DropdownMenuItem(text = { Text("سجل المشاهدة") }, onClick = { profileMenu = false; showHistory = true; profileScope.launch { runCatching { historyVideos = api.historyVideos() }.onFailure { historyError = it.message } } })
+                DropdownMenuItem(text = { Text("سجل المشاهدة") }, onClick = { profileMenu = false; showHistory = true; profileScope.launch { profileRequest { historyVideos = api.historyVideos() }.onFailure { historyError = it.message } } })
                 DropdownMenuItem(text = { Text("الفيديوهات دون إنترنت") }, onClick = { profileMenu = false; showOfflineVideos = true })
                 if (account != null) DropdownMenuItem(text = { Text("تسجيل الخروج") }, onClick = { profileMenu = false; onSignOut() })
             }
@@ -3667,7 +3674,7 @@ private fun ProfilePage(
                 TextButton(onClick = {
                     profileScope.launch {
                         adminError = null
-                        runCatching { adminOverview = api.adminOverview() }
+                        profileRequest { adminOverview = api.adminOverview() }
                             .onFailure { adminError = it.message ?: "تعذر تحديث لوحة الإدارة." }
                     }
                 }) { Text("تحديث اللوحة", color = Color(0xFF36E8E3), fontSize = 11.sp) }
@@ -3688,7 +3695,7 @@ private fun ProfilePage(
                     }
                     TextButton(onClick = {
                         profileScope.launch {
-                            runCatching {
+                            profileRequest {
                                 api.suspendUser(user.optString("id"), !suspended)
                                 adminOverview = api.adminOverview()
                             }.onFailure { adminError = it.message ?: "تعذر تحديث حالة المستخدم." }
@@ -3708,7 +3715,7 @@ private fun ProfilePage(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = {
                             profileScope.launch {
-                                runCatching {
+                                profileRequest {
                                     api.moderateReport(item.optString("id"), "reviewing")
                                     adminOverview = api.adminOverview()
                                 }
@@ -3716,7 +3723,7 @@ private fun ProfilePage(
                         }) { Text("قيد المراجعة", fontSize = 10.sp) }
                         TextButton(onClick = {
                             profileScope.launch {
-                                runCatching {
+                                profileRequest {
                                     api.moderateReport(item.optString("id"), "resolved")
                                     adminOverview = api.adminOverview()
                                 }
@@ -3724,7 +3731,7 @@ private fun ProfilePage(
                         }) { Text("حل البلاغ", fontSize = 10.sp) }
                         TextButton(onClick = {
                             profileScope.launch {
-                                runCatching {
+                                profileRequest {
                                     api.moderateReport(item.optString("id"), "dismissed")
                                     adminOverview = api.adminOverview()
                                 }
@@ -3743,7 +3750,7 @@ private fun ProfilePage(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TextButton(onClick = {
                             profileScope.launch {
-                                runCatching {
+                                profileRequest {
                                     api.moderateVideo(video.optString("id"), "published")
                                     adminOverview = api.adminOverview()
                                 }
@@ -3751,7 +3758,7 @@ private fun ProfilePage(
                         }) { Text("نشر", fontSize = 10.sp) }
                         TextButton(onClick = {
                             profileScope.launch {
-                                runCatching {
+                                profileRequest {
                                     api.moderateVideo(video.optString("id"), "hidden")
                                     adminOverview = api.adminOverview()
                                 }
@@ -3759,7 +3766,7 @@ private fun ProfilePage(
                         }) { Text("إخفاء", fontSize = 10.sp) }
                         TextButton(onClick = {
                             profileScope.launch {
-                                runCatching {
+                                profileRequest {
                                     api.moderateVideo(video.optString("id"), "removed")
                                     adminOverview = api.adminOverview()
                                 }
@@ -3775,7 +3782,7 @@ private fun ProfilePage(
                 onClick = {
                     profileScope.launch {
                         walletError = null
-                        runCatching { walletData = api.wallet(); showWallet = true }
+                        profileRequest { walletData = api.wallet(); showWallet = true }
                             .onFailure { walletError = it.message ?: "تعذر تحميل المحفظة." }
                     }
                 },
@@ -3814,7 +3821,7 @@ private fun ProfilePage(
             onClick = {
                 profileScope.launch {
                     historyError = null
-                    runCatching { historyVideos = api.historyVideos(); showHistory = true }
+                    profileRequest { historyVideos = api.historyVideos(); showHistory = true }
                         .onFailure { historyError = it.message ?: "تعذر تحميل سجل المشاهدة." }
                 }
             },
@@ -3918,7 +3925,7 @@ private fun ProfilePage(
                             profileMenu = false
                             if (account == null || !api.isSignedIn) onAuthClick()
                             else profileScope.launch {
-                                runCatching { walletData = api.wallet(); showWallet = true }
+                                profileRequest { walletData = api.wallet(); showWallet = true }
                                     .onFailure { walletError = it.message ?: "تعذر تحميل المحفظة." }
                             }
                         }, modifier = Modifier.fillMaxWidth()) { Text("المحفظة", modifier = Modifier.fillMaxWidth()) }
@@ -3926,7 +3933,7 @@ private fun ProfilePage(
                             profileMenu = false
                             if (account == null || !api.isSignedIn) onAuthClick()
                             else profileScope.launch {
-                                runCatching {
+                                profileRequest {
                                     val notifications = api.notifications()
                                     activityRows = (0 until notifications.length()).mapNotNull { notifications.optJSONObject(it) }
                                     api.markNotificationsRead()
@@ -3979,7 +3986,7 @@ private fun ProfilePage(
                                     onClick = {
                                         profileScope.launch {
                                             blockedAccountsError = null
-                                            runCatching { api.block(blocked.optString("handle"), false) }
+                                            profileRequest { api.block(blocked.optString("handle"), false) }
                                                 .onSuccess {
                                                     blockedRows = blockedRows.filterNot { row -> row.optString("id") == blocked.optString("id") }
                                                 }
@@ -4010,7 +4017,7 @@ private fun ProfilePage(
                                 Text("@${row.optString("handle")}", color = Color.White, modifier = Modifier.weight(1f))
                                 TextButton(onClick = {
                                     profileScope.launch {
-                                        runCatching {
+                                        profileRequest {
                                             api.respondFollowRequest(row.optString("handle"), true)
                                             val refreshedRequests = api.followRequests()
                                             requestRows = (0 until refreshedRequests.length()).mapNotNull { refreshedRequests.optJSONObject(it) }
@@ -4019,7 +4026,7 @@ private fun ProfilePage(
                                 }) { Text("قبول") }
                                 TextButton(onClick = {
                                     profileScope.launch {
-                                        runCatching {
+                                        profileRequest {
                                             api.respondFollowRequest(row.optString("handle"), false)
                                             val refreshedRequests = api.followRequests()
                                             requestRows = (0 until refreshedRequests.length()).mapNotNull { refreshedRequests.optJSONObject(it) }
@@ -4181,7 +4188,7 @@ private fun ProfilePage(
                                                 blockedAccountsError = null
                                                 showBlockedAccounts = true
                                                 profileScope.launch {
-                                                    runCatching { api.blockedUsers() }
+                                                    profileRequest { api.blockedUsers() }
                                                         .onSuccess { rows ->
                                                             blockedRows = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
                                                         }
@@ -4231,7 +4238,7 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                                         TextButton(onClick = {
                                             showProfileSettings = false
                                             if (!api.isSignedIn) onAuthClick() else profileScope.launch {
-                                                runCatching {
+                                                profileRequest {
                                                     val notifications = api.notifications()
                                                     activityRows = (0 until notifications.length()).mapNotNull { notifications.optJSONObject(it) }
                                                     api.markNotificationsRead()
@@ -4254,7 +4261,7 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                                             if (!api.isSignedIn) onAuthClick() else {
                                                 showHistory = true
                                                 profileScope.launch {
-                                                    runCatching { historyVideos = api.historyVideos() }
+                                                    profileRequest { historyVideos = api.historyVideos() }
                                                         .onFailure { historyError = it.message ?: "تعذر تحميل Watch history." }
                                                 }
                                             }
