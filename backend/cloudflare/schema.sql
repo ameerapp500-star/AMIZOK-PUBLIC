@@ -155,3 +155,11 @@ CREATE TABLE IF NOT EXISTS api_rate_limits (
   PRIMARY KEY (bucket, actor_key, window_start)
 );
 CREATE INDEX IF NOT EXISTS api_rate_limits_expiry_idx ON api_rate_limits(expires_at);
+
+CREATE TABLE IF NOT EXISTS media_deletion_queue (
+  media_key TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS media_deletion_queue_created_idx
+  ON media_deletion_queue(created_at);
+
