@@ -3843,13 +3843,62 @@ Text("Content & Activity", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bo
             val giftOptions = listOf("rose" to "وردة • 10", "heart" to "قلب • 50", "star" to "نجمة • 100", "crown" to "تاج • 500")
             AlertDialog(
                 onDismissRequest = { if (!sendingGift) showWallet = false },
-                title = { Text("محفظتي") },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Surface(
+                            color = Color(0xFF173B43),
+                            shape = RoundedCornerShape(12.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF36E8E3).copy(alpha = 0.55f))
+                        ) {
+                            Text("✦", color = Color(0xFF36E8E3), fontSize = 20.sp,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp))
+                        }
+                        Column {
+                            Text("AMIZOK WALLET", color = Color(0xFF65E6B8), fontSize = 9.sp, letterSpacing = 1.5.sp)
+                            Text("محفظتي", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("رصيد الهدايا: " + (wallet?.optLong("coins_balance") ?: 0L), color = Color(0xFF36E8E3), fontWeight = FontWeight.Bold)
-                        Text("أرباح المنشئ المسجلة: " + (wallet?.optLong("creator_earnings_coins") ?: 0L) + " عملة", color = Color.White)
-                        Text("هذه أرصدة داخلية تجريبية. الشحن والسحب النقدي غير مفعّلين قبل ربط مزود دفع موثوق.", color = Color.LightGray, fontSize = 11.sp)
-                        Divider()
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                color = Color(0xFF12343A),
+                                shape = RoundedCornerShape(16.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2C7375))
+                            ) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text("رصيد الهدايا", color = Color(0xFFB5D8D7), fontSize = 10.sp)
+                                    Text((wallet?.optLong("coins_balance") ?: 0L).toString(),
+                                        color = Color(0xFF36E8E3), fontWeight = FontWeight.Black, fontSize = 21.sp)
+                                    Text("عملة", color = Color(0xFFB5D8D7), fontSize = 9.sp)
+                                }
+                            }
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                color = Color(0xFF1C2937),
+                                shape = RoundedCornerShape(16.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF40596C))
+                            ) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text("أرباح المنشئ المسجلة", color = Color(0xFFB5C5D1), fontSize = 10.sp)
+                                    Text((wallet?.optLong("creator_earnings_coins") ?: 0L).toString(),
+                                        color = Color.White, fontWeight = FontWeight.Black, fontSize = 21.sp)
+                                    Text("عملة", color = Color(0xFFB5C5D1), fontSize = 9.sp)
+                                }
+                            }
+                        }
+                        Surface(
+                            color = Color(0xFF242B2D),
+                            shape = RoundedCornerShape(12.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF5D563C))
+                        ) {
+                            Text("هذه أرصدة داخلية تجريبية. الشحن والسحب النقدي غير مفعّلين قبل ربط مزود دفع موثوق.",
+                                color = Color(0xFFFFD28A), fontSize = 10.sp,
+                                modifier = Modifier.padding(10.dp))
+                        }
+                        Divider(color = Color(0xFF294553))
                         Text("إرسال هدية", color = Color.White, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
                             value = giftRecipient,
@@ -3880,16 +3929,38 @@ Text("Content & Activity", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bo
                                 (0 until visibleTransactionCount).forEach { index ->
                                     val tx = transactions.optJSONObject(index) ?: JSONObject()
                                     val sent = tx.optString("direction") == "sent"
-                                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                                        Text(
-                                            (if (sent) "أرسلت إلى @" + tx.optString("recipient_handle") else "استلمت من @" + tx.optString("sender_handle")) +
-                                                " • " + tx.optLong("coins") + " عملة",
-                                            color = Color.LightGray, fontSize = 11.sp
-                                        )
-                                        Text(tx.optString("gift_code").uppercase() + " • " + tx.optString("created_at"),
-                                            color = Color(0xFF858B98), fontSize = 9.sp)
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                        color = Color(0xFF121D27),
+                                        shape = RoundedCornerShape(13.dp),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF263B49))
+                                    ) {
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 9.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                        ) {
+                                            Surface(
+                                                color = if (sent) Color(0xFF382331) else Color(0xFF173B35),
+                                                shape = CircleShape
+                                            ) {
+                                                Text(if (sent) "↗" else "↙",
+                                                    color = if (sent) Color(0xFFFF8298) else Color(0xFF65E6B8),
+                                                    fontSize = 15.sp, modifier = Modifier.padding(8.dp))
+                                            }
+                                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                Text(
+                                                    (if (sent) "أرسلت إلى @" + tx.optString("recipient_handle") else "استلمت من @" + tx.optString("sender_handle")),
+                                                    color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                                                )
+                                                Text(tx.optString("gift_code").uppercase() + " • " + tx.optString("created_at"),
+                                                    color = Color(0xFF91A4B1), fontSize = 9.sp)
+                                            }
+                                            Text(tx.optLong("coins").toString(),
+                                                color = if (sent) Color(0xFFFF8298) else Color(0xFF65E6B8),
+                                                fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        }
                                     }
-                                    if (index < visibleTransactionCount - 1) Divider(color = Color(0xFF30323D))
                                 }
                             }
                         }
