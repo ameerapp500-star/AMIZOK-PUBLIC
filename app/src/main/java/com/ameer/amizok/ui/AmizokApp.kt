@@ -2330,6 +2330,8 @@ private fun ProfilePage(
     var showHistory by remember { mutableStateOf(false) }
     var historyVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var historyError by remember { mutableStateOf<String?>(null) }
+    val removingHistoryIds = remember { mutableStateListOf<String>() }
+    var clearingHistory by remember { mutableStateOf(false) }
     var showClearHistoryConfirm by remember { mutableStateOf(false) }
     val profileScope = rememberCoroutineScope()
     var editProfile by remember { mutableStateOf(false) }
@@ -3439,7 +3441,9 @@ Text("Content & Activity", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bo
                 onDismissRequest = { showHistory = false },
                 title = { Text("سجل المشاهدة") },
                 text = {
-                    if (historyVideos.isEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        historyError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                        if (historyVideos.isEmpty()) {
                         Text("ما عندك فيديوهات بسجل المشاهدة حالياً.")
                     } else {
                         LazyColumn(Modifier.heightIn(max = 420.dp)) {
@@ -3453,17 +3457,27 @@ Text("Content & Activity", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bo
                                         Text("${item.creator}  ${item.handle}", color = Color.LightGray, fontSize = 11.sp)
                                     }
                                     TextButton(
+                                        enabled = item.id !in removingHistoryIds,
                                         onClick = {
+                                            if (item.id in removingHistoryIds) return@TextButton
+                                            removingHistoryIds.add(item.id)
+                                            historyError = null
                                             profileScope.launch {
-                                                runCatching { api.removeHistoryVideo(item.id) }
-                                                    .onSuccess { historyVideos = historyVideos.filterNot { it.id == item.id } }
-                                                    .onFailure { historyError = it.message ?: "تعذر حذف الفيديو من سجل المشاهدة." }
+                                                try {
+                                                    api.removeHistoryVideo(item.id)
+                                                    historyVideos = historyVideos.filterNot { it.id == item.id }
+                                                } catch (error: Exception) {
+                                                    historyError = error.message ?: "تعذر حذف الفيديو من سجل المشاهدة."
+                                                } finally {
+                                                    removingHistoryIds.remove(item.id)
+                                                }
                                             }
                                         }
-                                    ) { Text("إزالة", color = Color(0xFFFF7188), fontSize = 11.sp) }
+                                    ) { Text(if (item.id in removingHistoryIds) "جارٍ..." else "إزالة", color = Color(0xFFFF7188), fontSize = 11.sp) }
                                 }
                                 Divider(color = Color(0xFF30323D))
                             }
+                        }
                         }
                     }
                 },
@@ -3481,16 +3495,22 @@ Text("Content & Activity", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bo
                 title = { Text("مسح سجل المشاهدة؟") },
                 text = { Text("سيتم حذف سجل المشاهدة من حسابك فقط.") },
                 confirmButton = {
-                    TextButton(onClick = {
+                    TextButton(enabled = !clearingHistory, onClick = {
+                        if (clearingHistory) return@TextButton
+                        clearingHistory = true
+                        historyError = null
                         profileScope.launch {
-                            runCatching { api.clearHistory() }
-                                .onSuccess {
-                                    historyVideos = emptyList()
-                                    showClearHistoryConfirm = false
-                                }
-                                .onFailure { historyError = it.message ?: "تعذر مسح سجل المشاهدة." }
+                            try {
+                                api.clearHistory()
+                                historyVideos = emptyList()
+                                showClearHistoryConfirm = false
+                            } catch (error: Exception) {
+                                historyError = error.message ?: "تعذر مسح سجل المشاهدة."
+                            } finally {
+                                clearingHistory = false
+                            }
                         }
-                    }) { Text("مسح") }
+                    }) { Text(if (clearingHistory) "جارٍ المسح..." else "مسح") }
                 },
                 dismissButton = { TextButton(onClick = { showClearHistoryConfirm = false }) { Text("إلغاء") } }
             )
