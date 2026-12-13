@@ -1071,6 +1071,25 @@ export default {
       return reply({ conversations: rows.results ?? [] });
     }
 
+    const conversationDeleteMatch = path.match(/^\/conversations\/([^/]+)$/);
+    if (conversationDeleteMatch && method === "DELETE") {
+      if (!me) return reply({ error: "UNAUTHORIZED" }, 401);
+      const conversationId = decodeURIComponent(conversationDeleteMatch[1]);
+      const member = await env.AMIZOK_DB.prepare(
+        "SELECT 1 FROM conversation_members WHERE conversation_id=? AND user_id=?"
+      ).bind(conversationId, me).first();
+      if (!member) return reply({ error: "CONVERSATION_NOT_FOUND" }, 404);
+      await env.AMIZOK_DB.batch([
+        env.AMIZOK_DB.prepare(
+          "DELETE FROM conversation_members WHERE conversation_id=? AND user_id=?"
+        ).bind(conversationId, me),
+        env.AMIZOK_DB.prepare(
+          "DELETE FROM conversations WHERE id=? AND NOT EXISTS (SELECT 1 FROM conversation_members WHERE conversation_id=?)"
+        ).bind(conversationId, conversationId)
+      ]);
+      return reply({ ok: true });
+    }
+
     if (method === "POST" && path === "/conversations") {
       if (!me) return reply({ error: "UNAUTHORIZED" }, 401);
       const b = await bodyJson(request);
