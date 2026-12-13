@@ -81,6 +81,12 @@ jobs:
             https://*) ;;
             *) echo "::error::AMIZOK_API_BASE_URL must use HTTPS."; exit 1 ;;
           esac
+          APP_GOOGLE_CLIENT_ID="$(grep -oE '[0-9]+-[A-Za-z0-9_-]+\\.apps\\.googleusercontent\\.com' app/build.gradle.kts | head -n1)"
+          WORKER_GOOGLE_CLIENT_ID="$(grep -oE '[0-9]+-[A-Za-z0-9_-]+\\.apps\\.googleusercontent\\.com' backend/cloudflare/wrangler.toml | head -n1)"
+          if [ -z "$APP_GOOGLE_CLIENT_ID" ] || [ "$APP_GOOGLE_CLIENT_ID" != "$WORKER_GOOGLE_CLIENT_ID" ]; then
+            echo "::error::Android and Cloudflare Google OAuth client IDs do not match."
+            exit 1
+          fi
           RESPONSE="$(curl --connect-timeout 10 --max-time 20 -fsS -X POST \
             -H 'Content-Type: application/json' --data '{}' \
             "$AMIZOK_API_BASE_URL/auth/google/nonce")"
