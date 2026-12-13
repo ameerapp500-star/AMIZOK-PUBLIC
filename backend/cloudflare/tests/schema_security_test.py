@@ -769,11 +769,6 @@ worker_source = Path("src/index.ts").read_text()
 
 # Wallet history uses a stable (created_at,id) cursor and reports whether another page exists.
 assert "const beforeCreatedAt=String(url.searchParams.get(\"before\") ?? \"\")" in worker_source
-assert '"/wallet?before=${enc(beforeCreatedAt)}&beforeId=${enc(beforeId)}"' in api_source
-assert "val loadingMoreWalletTransactions by remember" not in android_source
-assert "var loadingMoreWalletTransactions by remember" in android_source
-assert "val page = api.wallet(beforeCreatedAt, beforeId)" in android_source
-assert 'Text(if (loadingMoreWalletTransactions) "جارٍ تحميل المزيد..." else "تحميل عمليات أقدم")' in android_source
 
 assert "t.created_at<? OR (t.created_at=? AND t.id<?)" in worker_source
 assert "LIMIT 51" in worker_source and "hasMore" in worker_source and "nextCursor" in worker_source
@@ -841,6 +836,11 @@ assert 'if (method === "DELETE" && path === "/notifications")' in worker_source
 assert 'DELETE FROM notifications WHERE recipient_id=?' in worker_source
 android_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt").read_text()
 api_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
+assert '"/wallet?before=${enc(beforeCreatedAt)}&beforeId=${enc(beforeId)}"' in api_source
+assert "var loadingMoreWalletTransactions by remember" in android_source
+assert "val page = api.wallet(beforeCreatedAt, beforeId)" in android_source
+assert 'Text(if (loadingMoreWalletTransactions) "جارٍ تحميل المزيد..." else "تحميل عمليات أقدم")' in android_source
+
 assert 'execute("/notifications", "DELETE")' in api_source
 assert "api.clearNotifications()" in android_source
 assert 'showClearNotifications = true' in android_source
