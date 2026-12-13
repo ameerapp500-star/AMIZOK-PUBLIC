@@ -961,6 +961,6 @@ assert 'if (method === "DELETE" && path === "/blocks")' in worker_source
 assert 'const beforeCreatedAt=String(url.searchParams.get("before") ?? "")' in worker_source
 assert 'const beforeId=String(url.searchParams.get("beforeId") ?? "")' in worker_source
 assert 'nextCursor' in worker_source
-assert 'api.deleteConversation(conversationId)' in android_source
+assert 'api.deleteConversation(conversation.optString("id"))' in android_source
 assert 'api.blockedUsers()' in android_source or 'api.block(' in android_source
 print("PASS: Android inbox, conversation deletion, block-list and wallet/notification paging contracts.")
