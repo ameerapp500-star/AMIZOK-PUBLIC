@@ -2463,6 +2463,66 @@ private fun ProfilePage(
             }
         }
         offlineError?.let { Text(it, color = Color(0xFFFFB86B), fontSize = 11.sp) }
+        if (apiConfigured && api.isSignedIn) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("أداء حسابك", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(
+                        "حدّث إحصائيات المشاهدات والتفاعل وقت ما تحتاج.",
+                        color = Color.LightGray,
+                        fontSize = 11.sp
+                    )
+                }
+                TextButton(
+                    enabled = !refreshingCreatorStats,
+                    onClick = {
+                        profileScope.launch {
+                            refreshingCreatorStats = true
+                            creatorStatsError = null
+                            runCatching {
+                                val report = api.creatorAnalytics()
+                                analytics = report.optJSONObject("totals")
+                                val rows = report.optJSONArray("topVideos") ?: JSONArray()
+                                topVideos = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                            }.onFailure {
+                                creatorStatsError = it.message ?: "تعذر تحديث إحصائيات المنشئ."
+                            }
+                            refreshingCreatorStats = false
+                        }
+                    }
+                ) {
+                    Text(if (refreshingCreatorStats) "جارٍ التحديث..." else "تحديث الإحصائيات", color = Color(0xFF25F4EE))
+                }
+            }
+            creatorStatsError?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+            }
+            analytics?.let { stats ->
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp)
+                        .background(Color(0xFF111820), RoundedCornerShape(12.dp)).padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stats.optLong("views").toString(), color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("مشاهدات", color = Color.LightGray, fontSize = 10.sp)
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stats.optLong("likes").toString(), color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("إعجابات", color = Color.LightGray, fontSize = 10.sp)
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(stats.optLong("followers").toString(), color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("متابعون", color = Color.LightGray, fontSize = 10.sp)
+                    }
+                }
+            }
+        }
         if (topVideos.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
             Text("أفضل فيديوهاتك", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
