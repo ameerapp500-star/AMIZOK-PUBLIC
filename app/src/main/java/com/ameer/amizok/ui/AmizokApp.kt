@@ -4284,11 +4284,20 @@ private fun AuthDialog(
                         fontSize = 14.sp
                     )
                     Spacer(Modifier.height(26.dp))
+                    if (busy) {
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
+                            color = Color(0xFF36E8E3),
+                            trackColor = Color(0xFF29404E)
+                        )
+                        Spacer(Modifier.height(12.dp))
+                    }
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Color(0xFF171D24), RoundedCornerShape(16.dp))
+                            .background(Color(0xFF14212C), RoundedCornerShape(17.dp))
+                            .border(1.dp, Color(0xFF294553), RoundedCornerShape(17.dp))
                             .padding(5.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -4332,7 +4341,15 @@ private fun AuthDialog(
 
                     error?.let {
                         Spacer(Modifier.height(10.dp))
-                        Text(it, color = Color(0xFFFF7188), fontSize = 12.sp)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color(0xFF321D28),
+                            shape = RoundedCornerShape(13.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF754052))
+                        ) {
+                            Text(it, color = Color(0xFFFFA1B2), fontSize = 12.sp,
+                                modifier = Modifier.padding(11.dp), lineHeight = 18.sp)
+                        }
                     }
 
                     Spacer(Modifier.height(22.dp))
