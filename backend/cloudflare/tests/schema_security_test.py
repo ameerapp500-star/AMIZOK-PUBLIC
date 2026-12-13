@@ -865,6 +865,12 @@ assert 'DELETE FROM notifications WHERE recipient_id=?' in worker_source
 android_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt").read_text()
 api_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
 assert '"/wallet?before=${enc(beforeCreatedAt)}&beforeId=${enc(beforeId)}"' in api_source
+assert '"/notifications?before=${enc(beforeCreatedAt)}&beforeId=${enc(beforeId)}"' in api_source
+assert "val notificationPage = api.notificationsPage()" in android_source
+assert "val page = api.notificationsPage(beforeCreatedAt, beforeId)" in android_source
+assert "var loadingMoreNotifications by remember" in android_source
+assert 'else "تحميل إشعارات أقدم"' in android_source
+
 assert "var loadingMoreWalletTransactions by remember" in android_source
 assert "val page = api.wallet(beforeCreatedAt, beforeId)" in android_source
 assert "val visibleTransactionCount = if (showAllWalletTransactions) transactions.length() else minOf(transactions.length(), 8)" in android_source
