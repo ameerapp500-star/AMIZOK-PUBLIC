@@ -2843,14 +2843,22 @@ private fun ProfilePage(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             AmizokBrandMark(Modifier.size(34.dp).border(1.dp, Color(0xFF36E8E3).copy(alpha = 0.55f), RoundedCornerShape(10.dp)))
             Spacer(Modifier.width(9.dp))
-            IconButton(onClick = { profileMenu = true }) {
-                Text("‹", color = Color.White, fontSize = 30.sp)
+            IconButton(
+                onClick = { profileMenu = true },
+                modifier = Modifier.size(38.dp).background(Color(0xFF14212C), RoundedCornerShape(13.dp))
+                    .border(1.dp, Color(0xFF294553), RoundedCornerShape(13.dp))
+            ) {
+                Text("‹", color = Color.White, fontSize = 27.sp)
             }
             Text("@${currentHandle.ifBlank { "my_account" }}", color = Color.White,
                 fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            IconButton(onClick = { showProfileSettings = true }) {
-                Text("⚙", color = Color.White, fontSize = 22.sp)
+            IconButton(
+                onClick = { showProfileSettings = true },
+                modifier = Modifier.size(38.dp).background(Color(0xFF14212C), RoundedCornerShape(13.dp))
+                    .border(1.dp, Color(0xFF294553), RoundedCornerShape(13.dp))
+            ) {
+                Text("⚙", color = Color(0xFF36E8E3), fontSize = 19.sp)
             }
             IconButton(onClick = {
                 profileScope.launch {
@@ -2860,7 +2868,10 @@ private fun ProfilePage(
                         showActivityCenter = true
                     }.onFailure { adminError = it.message ?: "تعذر تحميل الإشعارات." }
                 }
-            }) { Text("♧", color = Color.White, fontSize = 22.sp) }
+            }, modifier = Modifier.size(38.dp).background(Color(0xFF14212C), RoundedCornerShape(13.dp))
+                .border(1.dp, Color(0xFF294553), RoundedCornerShape(13.dp))) {
+                Text("♧", color = Color(0xFF65E6B8), fontSize = 20.sp)
+            }
             DropdownMenu(expanded = profileMenu, onDismissRequest = { profileMenu = false }) {
                 DropdownMenuItem(text = { Text("الإعدادات والخصوصية") }, onClick = { profileMenu = false; showProfileSettings = true })
                 DropdownMenuItem(text = { Text("رمز QR الخاص بي") }, onClick = { profileMenu = false; showQrCode = true })
