@@ -412,17 +412,49 @@ class AmizokApiClient(context: Context) {
         execute("/videos/upload?caption=${enc(caption)}&visibility=${enc(visibility)}&duration_ms=0", "POST", body)
     }
 
+    private fun readBoundedImageBytes(input: java.io.InputStream): ByteArray {
+        val maxBytes = 20 * 1024 * 1024
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            if (total > maxBytes) throw IOException("حجم الصورة أكبر من الحد المسموح للعرض.")
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
+
+    private fun decodeSampledImage(bytes: ByteArray): Bitmap? {
+        if (bytes.isEmpty()) return null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sampleSize = 1
+        while (maxOf(bounds.outWidth / sampleSize, bounds.outHeight / sampleSize) > 2048) {
+            sampleSize *= 2
+        }
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+    }
+
     suspend fun loadImageBitmap(source: String, token: String? = null): Bitmap? = withContext(Dispatchers.IO) {
         runCatching {
-            if (source.startsWith("content:") || source.startsWith("file:")) {
-                appContext.contentResolver.openInputStream(Uri.parse(source))?.use { BitmapFactory.decodeStream(it) }
+            val bytes = if (source.startsWith("content:") || source.startsWith("file:")) {
+                appContext.contentResolver.openInputStream(Uri.parse(source))?.use(::readBoundedImageBytes)
             } else {
                 val builder = Request.Builder().url(source).get()
                 token?.takeIf { it.isNotBlank() }?.let { builder.header("Authorization", "Bearer $it") }
                 client.newCall(builder.build()).execute().use { response ->
-                    if (response.isSuccessful) response.body?.byteStream()?.use { BitmapFactory.decodeStream(it) } else null
+                    if (response.isSuccessful) response.body?.byteStream()?.use(::readBoundedImageBytes) else null
                 }
             }
+            bytes?.let(::decodeSampledImage)
         }.getOrNull()
     }
 
