@@ -31,8 +31,8 @@ on:
         type: string
 
 concurrency:
-  group: amizok-android-${{ github.sha }}
-  cancel-in-progress: false
+  group: amizok-android-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   debug-apk:
