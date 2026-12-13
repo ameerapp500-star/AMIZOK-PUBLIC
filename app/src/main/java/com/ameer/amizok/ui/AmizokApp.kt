@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.EditedMediaItem
@@ -85,6 +86,7 @@ import com.ameer.amizok.data.AmizokApiClient
 import com.ameer.amizok.data.DemoVideos
 import com.ameer.amizok.data.VideoItem
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
@@ -1233,6 +1235,7 @@ private fun VideoCard(
     onFollow: () -> Unit, onShare: () -> Unit, onMore: () -> Unit
 ) {
     val context = LocalContext.current
+    val viewTrackingScope = rememberCoroutineScope()
     val autoplayEnabled = remember {
         context.getSharedPreferences("amizok_ui_settings", Context.MODE_PRIVATE).getBoolean("autoplay_enabled", true)
     }
@@ -1269,17 +1272,38 @@ private fun VideoCard(
                     prepare()
                 }
             }
-            LaunchedEffect(player,video.id) {
-                while (true) {
-                    delay(1000)
-                    if (player.isPlaying && player.currentPosition >= 1000L) {
-                        onView(player.currentPosition)
-                        break
+            DisposableEffect(player, video.id) {
+                var recordedView = false
+                var progressJob: Job? = null
+                val listener = object : Player.Listener {
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        if (isPlaying && !recordedView && progressJob == null) {
+                            progressJob = viewTrackingScope.launch {
+                                repeat(40) {
+                                    if (player.isPlaying && player.currentPosition >= 1000L) {
+                                        recordedView = true
+                                        onView(player.currentPosition)
+                                        progressJob = null
+                                        return@launch
+                                    }
+                                    delay(250)
+                                }
+                                progressJob = null
+                            }
+                        } else if (!isPlaying) {
+                            progressJob?.cancel()
+                            progressJob = null
+                        }
                     }
+                }
+                player.addListener(listener)
+                onDispose {
+                    progressJob?.cancel()
+                    player.removeListener(listener)
+                    player.release()
                 }
             }
             LaunchedEffect(player, playbackSpeed) { player.setPlaybackSpeed(playbackSpeed) }
-            DisposableEffect(player) { onDispose { player.release() } }
             AndroidView(
                 factory = { ctx -> PlayerView(ctx).apply { this.player = player; useController = false } },
                 modifier = Modifier.fillMaxSize().clickable {
