@@ -3173,17 +3173,27 @@ private fun ProfilePage(
                 val selected = profileTab == key
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                        .background(if (selected) Color(0xFF173541) else Color(0xFF101923))
+                        .background(
+                            Brush.verticalGradient(
+                                if (selected) listOf(Color(0xFF1A4651), Color(0xFF142A38))
+                                else listOf(Color(0xFF141C26), Color(0xFF0F151D))
+                            )
+                        )
                         .border(
                             1.dp,
-                            if (selected) Color(0xFF36E8E3).copy(alpha = 0.55f) else Color(0xFF263744),
+                            if (selected) Color(0xFF36E8E3).copy(alpha = 0.72f) else Color(0xFF263744),
                             RoundedCornerShape(16.dp)
                         )
                         .clickable { profileTab = key }
                         .padding(vertical = 11.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(glyph, color = if (selected) Color(0xFF36E8E3) else Color(0xFF85858D), fontSize = 22.sp)
+                    Text(
+                        glyph,
+                        color = if (selected) Color(0xFF7EFFFF) else Color(0xFF85858D),
+                        fontSize = 22.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+                    )
                     Spacer(Modifier.height(4.dp))
                     Text(label, color = if (selected) Color.White else Color(0xFF9AAAB5),
                         fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
