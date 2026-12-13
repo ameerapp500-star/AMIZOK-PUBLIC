@@ -19,6 +19,18 @@ import com.ameer.amizok.data.AmizokApiClient
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
+private fun advertiserStatusLabel(status: String): String = when (status) {
+    "pending" -> "قيد مراجعة الحساب"
+    "approved" -> "معتمد"
+    "rejected" -> "مرفوض"
+    "pending_review" -> "بانتظار مراجعة الإعلان"
+    "pending_payment" -> "بانتظار الدفع"
+    "active" -> "نشطة"
+    "paused" -> "متوقفة"
+    "completed" -> "منتهية"
+    else -> "غير محددة"
+}
+
 @Composable
 internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin: Boolean) {
     val scope = rememberCoroutineScope()
@@ -155,7 +167,7 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, if(status=="approved") Color(0xFF4D9E81) else Color(0xFF8B7040))
             ) {
-                Text("حالة حساب المعلن: " + status,
+                Text("حالة حساب المعلن: " + advertiserStatusLabel(status),
                     color=if(status=="approved") Color(0xFF8BE0A2) else Color(0xFFFFD28A),
                     fontWeight=FontWeight.SemiBold, fontSize=12.sp,
                     modifier=Modifier.padding(horizontal=12.dp, vertical=8.dp))
@@ -197,7 +209,7 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
             else for(i in 0 until own.length()) {
                 val row=own.optJSONObject(i) ?: JSONObject()
                 val remaining=(row.optInt("price_iqd")-row.optInt("paid_iqd")).coerceAtLeast(0)
-                Text(row.optString("title")+" • "+row.optString("status")+" • "+row.optInt("package_days")+" يوم\nمشاهدات: "+row.optLong("impressions")+" • نقرات: "+row.optLong("clicks")+"\nالسعر: "+row.optInt("price_iqd")+" • المدفوع: "+row.optLong("paid_iqd")+" • المتبقي: "+remaining+" د.ع",
+                Text(row.optString("title")+" • "+advertiserStatusLabel(row.optString("status"))+" • "+row.optInt("package_days")+" يوم\nمشاهدات: "+row.optLong("impressions")+" • نقرات: "+row.optLong("clicks")+"\nالسعر: "+row.optInt("price_iqd")+" • المدفوع: "+row.optLong("paid_iqd")+" • المتبقي: "+remaining+" د.ع",
                     color=Color.White,fontSize=11.sp,modifier=Modifier.fillMaxWidth().padding(vertical=5.dp)
                         .background(Color(0xFF17232E),RoundedCornerShape(15.dp))
                         .border(1.dp, Color(0xFF294553),RoundedCornerShape(15.dp)).padding(12.dp))
@@ -238,7 +250,7 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
                 if(state!="pending_review" && state!="pending_payment" && !(state=="active" && row.optInt("paid_iqd")<row.optInt("price_iqd"))) continue
                 shown++
                 val id=row.optString("id")
-                Text(row.optString("business_name")+" • "+row.optString("title")+" • "+state+" • "+row.optInt("package_days")+" يوم",color=Color.White,fontSize=11.sp)
+                Text(row.optString("business_name")+" • "+row.optString("title")+" • "+advertiserStatusLabel(state)+" • "+row.optInt("package_days")+" يوم",color=Color.White,fontSize=11.sp)
                 Text("السعر المتفق عليه: "+row.optInt("price_iqd")+" د.ع • المستلم: "+row.optInt("paid_iqd")+" د.ع",color=Color.LightGray,fontSize=10.sp)
                 if(state=="pending_review") {
                     OutlinedTextField(campaignPrices[id].orEmpty(),{campaignPrices=campaignPrices+(id to it.filter(Char::isDigit))},label={Text("سعر الحملة بالدينار العراقي")},modifier=Modifier.fillMaxWidth(),singleLine=true)
