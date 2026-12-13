@@ -1506,8 +1506,8 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
         Spacer(Modifier.height(14.dp))
         OutlinedTextField(
             value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("ابحث عن فيديو أو صانع محتوى أو هاشتاغ") },
-            leadingIcon = { Icon(Icons.Default.Search, null, tint = Color(0xFF25F4EE)) },
+            placeholder = { Text("Search creators, videos, sounds...") },
+            leadingIcon = { Icon(Icons.Default.Search, null, tint = Color(0xFFBFC0C8)) },
             trailingIcon = {
                 if (query.isNotBlank()) IconButton(onClick = { query = "" }) {
                     Icon(Icons.Default.Close, contentDescription = "مسح البحث", tint = Color.LightGray)
@@ -1573,34 +1573,6 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text("استكشف حسب اهتمامك", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("الكل", "طبخ", "سفر", "تقنية", "رياضة", "ألعاب", "فن").forEachIndexed { index, category ->
-                Surface(
-                    onClick = { query = if (index == 0) "" else category },
-                    color = if ((index == 0 && query.isBlank()) || query == category) Color(0xFF12383A) else Color(0xFF111F2A),
-                    shape = RoundedCornerShape(18.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, if ((index == 0 && query.isBlank()) || query == category) Color(0xFF25F4EE) else Color(0x334B7185))
-                ) {
-                    Text(category, color = Color.White, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp), fontSize = 12.sp)
-                }
-            }
-        }
-        if (query.isBlank() && trendingTags.isNotEmpty()) {
-            Spacer(Modifier.height(10.dp))
-            Text("هاشتاغات رائجة", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                trendingTags.forEach { tag ->
-                    Surface(
-                        onClick = { query = tag },
-                        color = Color(0xFF242631),
-                        shape = RoundedCornerShape(18.dp)
-                    ) {
-                        Text(tag, color = Color(0xFF25F4EE), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), fontSize = 12.sp)
-                    }
-                }
-            }
-        }
         if (query.isBlank() && displayVideos.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -3425,16 +3397,14 @@ private fun CommentsDialog(
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Box(Modifier.width(38.dp).height(4.dp).background(Color(0xFF59636B), RoundedCornerShape(8.dp)))
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp),
+                Row(verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp)) {
-                    TextButton(onClick = onDismiss, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)) {
-                        Text("✕", color = Color.White, fontSize = 18.sp)
-                    }
+                    Spacer(Modifier.width(42.dp))
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Comments (${comments.size})", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                        Text(" ", color = Color(0xFF9BAAB4), fontSize = 11.sp)
                     }
-                    AmizokBrandMark(Modifier.size(28.dp))
+                    Text("×", color = Color.White, fontSize = 27.sp,
+                        modifier = Modifier.width(42.dp).clickable { onDismiss() })
                 }
                 Row(
                     Modifier.fillMaxWidth().padding(top = 8.dp),
