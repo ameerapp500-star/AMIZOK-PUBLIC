@@ -2,7 +2,7 @@ name: AMIZOK Backend Validation
 
 on:
   push:
-    branches: [ main, final-release-bundle ]
+    branches: [ main, final-release-bundle, amizok-comprehensive-development ]
     paths:
       - 'backend/cloudflare/**'
       - '.github/workflows/backend.yml'
