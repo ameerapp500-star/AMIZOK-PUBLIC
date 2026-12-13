@@ -334,6 +334,14 @@ analytics = db.execute("""
 """,("owner_public",)*5).fetchone()
 assert analytics[0] >= 1 and analytics[1] == 1 and analytics[2] == 1, analytics
 print("PASS: daily unique view tracking and creator analytics SQL.")
+trend = db.execute("""
+    SELECT vv.view_day AS day,COUNT(*) AS views
+    FROM video_views vv JOIN videos v ON v.id=vv.video_id
+    WHERE v.user_id=? AND vv.view_day>=date('now','-6 days')
+    GROUP BY vv.view_day ORDER BY vv.view_day ASC
+""",("owner_public",)).fetchall()
+assert len(trend) == 1 and trend[0][1] == 1, trend
+print("PASS: creator daily views trend is grouped and scoped to owned videos.")
 
 # Verify share events persist and aggregate per video and creator.
 db.executemany(
