@@ -1389,8 +1389,8 @@ export default {
           "INSERT INTO wallet_transactions (id,sender_id,recipient_id,gift_code,coins,idempotency_key) SELECT ?,?,?,?,?,? WHERE changes()=1"
         ).bind(transactionId,me,recipient.id,giftCode,coins,idempotencyKey),
         env.AMIZOK_DB.prepare(
-          "INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM wallet_transactions WHERE id=?)"
-        ).bind(id(),recipient.id,me,"gift",transactionId,transactionId)
+          "INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) SELECT ?,?,?,?,? WHERE changes()=1"
+        ).bind(id(),recipient.id,me,"gift",transactionId)
       ]);
       const created=await env.AMIZOK_DB.prepare("SELECT id FROM wallet_transactions WHERE id=?").bind(transactionId).first();
       if (!created) {
