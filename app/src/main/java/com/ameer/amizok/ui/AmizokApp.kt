@@ -405,6 +405,7 @@ fun AmizokApp() {
             }
         }
     ) { padding ->
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         when (selectedTab) {
             MainTab.Home -> VideoFeed(
                 videos = if (savedMode) savedFeed else videos, sponsoredAds = sponsoredAds, api = api,
@@ -572,6 +573,7 @@ fun AmizokApp() {
                 }
             )
             MainTab.Create -> Unit
+        }
         }
     }
 
