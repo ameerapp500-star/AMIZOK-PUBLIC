@@ -2301,7 +2301,7 @@ private fun ProfilePage(
                 Triple("videos", "منشوراتي", Icons.Default.Home),
                 Triple("liked", "الإعجابات", Icons.Default.Favorite),
                 Triple("private", "خاص", Icons.Default.Person),
-                Triple("saved", "المحفوظات", Icons.Default.BookmarkBorder)
+                Triple("saved", "المحفوظات", Icons.Default.Bookmark)
             ).forEach { (key, label, icon) ->
                 val selected = profileTab == key
                 Column(Modifier.weight(1f).clickable { profileTab = key }.padding(vertical = 8.dp),
