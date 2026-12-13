@@ -241,7 +241,8 @@ export default {
     const me = await currentUser(request, env);
     if (me) {
       const accountState = await env.AMIZOK_DB.prepare("SELECT is_suspended FROM users WHERE id=?").bind(me).first<any>();
-      if (accountState && Number(accountState.is_suspended ?? 0) === 1 && path !== "/auth/me" && path !== "/account") {
+      if (!accountState) return reply({ error: "UNAUTHORIZED" }, 401);
+      if (Number(accountState.is_suspended ?? 0) === 1 && path !== "/auth/me" && path !== "/account") {
         return reply({ error: "ACCOUNT_SUSPENDED" }, 403);
       }
     }
