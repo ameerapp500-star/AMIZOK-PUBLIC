@@ -657,4 +657,8 @@ assert '"/profile/avatar": { bucket: "avatar_upload"' in worker_source
 assert "SELECT id,coins,recipient_id,gift_code FROM wallet_transactions WHERE sender_id=? AND idempotency_key=?" in worker_source
 assert 'error:"IDEMPOTENCY_KEY_REUSED"' in worker_source
 assert "prior.recipient_id !== recipient.id || prior.gift_code !== giftCode" in worker_source
-print("PASS: JSON request size limits, media byte-range forwarding, avatar throttling, and wallet idempotency request binding are present.")
+assert 'INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM wallet_transactions WHERE id=?)' in worker_source
+assert "const concurrent=await env.AMIZOK_DB.prepare(" in worker_source
+assert "concurrent.recipient_id !== recipient.id || concurrent.gift_code !== giftCode" in worker_source
+assert "duplicate:true,transactionId:concurrent.id" in worker_source
+print("PASS: JSON request size limits, media byte-range forwarding, avatar throttling, and atomic wallet gift retry handling are present.")
