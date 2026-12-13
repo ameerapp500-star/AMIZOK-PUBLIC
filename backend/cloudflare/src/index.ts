@@ -1165,12 +1165,21 @@ export default {
       const allowed = me === story.user_id || (!blocked && (!story.is_private || !!follows));
       if (!allowed) return reply({ error:"STORY_UNAVAILABLE" },404);
       if (action === "media" && method === "GET") {
-        const stored = await fetch(storageObjectUrl(env,String(story.media_key)),{headers:storageHeaders(env)});
+        // Forward byte-range requests so story videos can buffer and seek without
+        // downloading the entire object before playback.
+        const upstreamHeaders = storageHeaders(env);
+        for (const name of ["Range","If-Range"]) {
+          const value = request.headers.get(name);
+          if (value) upstreamHeaders.set(name,value);
+        }
+        const stored = await fetch(storageObjectUrl(env,String(story.media_key)),{headers:upstreamHeaders});
+        if (stored.status === 404) return reply({ error:"MEDIA_NOT_FOUND" },404);
         if (!stored.ok) return reply({ error:"MEDIA_READ_FAILED" },502);
         const h = new Headers();
-        for (const name of ["Content-Type","Content-Length","ETag","Last-Modified"]) {
+        for (const name of ["Content-Type","Content-Length","Content-Range","ETag","Last-Modified"]) {
           const value=stored.headers.get(name); if(value) h.set(name,value);
         }
+        h.set("Accept-Ranges","bytes");
         h.set("Cache-Control","private, max-age=300"); h.set("Access-Control-Allow-Origin","*");
         return new Response(stored.body,{status:stored.status,headers:h});
       }
