@@ -1219,7 +1219,7 @@ private fun VideoFeed(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.clickable { onFeedModeChange(true) }
                     ) {
-                        Text("Following", color = if (followingOnly) Color.White else Color(0xFFB5C5D1),
+                        Text("أتابعهم", color = if (followingOnly) Color.White else Color(0xFFB5C5D1),
                             fontSize = 14.sp, fontWeight = if (followingOnly) FontWeight.Bold else FontWeight.Medium)
                         if (followingOnly) Box(Modifier.padding(top = 4.dp).width(22.dp).height(3.dp)
                             .background(Color(0xFF36E8E3), RoundedCornerShape(4.dp)))
@@ -1228,7 +1228,7 @@ private fun VideoFeed(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier.clickable { onFeedModeChange(false) }
                     ) {
-                        Text("For You", color = if (!followingOnly) Color.White else Color(0xFFB5C5D1),
+                        Text("لك", color = if (!followingOnly) Color.White else Color(0xFFB5C5D1),
                             fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         if (!followingOnly) Box(Modifier.padding(top = 4.dp).width(22.dp).height(3.dp)
                             .background(Color(0xFF36E8E3), RoundedCornerShape(4.dp)))
@@ -1241,11 +1241,11 @@ private fun VideoFeed(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onDiscover, modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.Default.Search, contentDescription = "Search", tint = Color.White,
+                        Icon(Icons.Default.Search, contentDescription = "بحث", tint = Color.White,
                             modifier = Modifier.size(22.dp))
                     }
                     IconButton(onClick = onInbox, modifier = Modifier.size(38.dp)) {
-                        Icon(Icons.Default.ChatBubble, contentDescription = "Inbox", tint = Color.White,
+                        Icon(Icons.Default.ChatBubble, contentDescription = "الرسائل", tint = Color.White,
                             modifier = Modifier.size(20.dp))
                     }
                 }
@@ -1445,7 +1445,7 @@ private fun VideoCard(
                 }
             }
             TextButton(onClick = { clearMode = !clearMode }) {
-                Text(if (clearMode) "إظهار" else "Clear", color = Color.White, fontSize = 11.sp)
+                Text(if (clearMode) "إظهار" else "إخفاء", color = Color.White, fontSize = 11.sp)
             }
         }
         if (!clearMode) {
@@ -1721,7 +1721,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
         Spacer(Modifier.height(14.dp))
         OutlinedTextField(
             value = query, onValueChange = { query = it }, modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Search creators, videos, sounds...") },
+            placeholder = { Text("ابحث عن منشئين أو فيديوهات أو أصوات...") },
             leadingIcon = { Icon(Icons.Default.Search, null, tint = Color(0xFFBFC0C8)) },
             trailingIcon = {
                 if (query.isNotBlank()) IconButton(onClick = { query = "" }) {
@@ -1763,8 +1763,8 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                         Modifier.align(Alignment.CenterStart).fillMaxWidth(0.78f).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("Trending Challenge:", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
-                        Text("#KitchenMasters 🍳", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
+                        Text("فيديو مميز من المجتمع", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                        Text("اكتشف محتوى جديداً", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
                         Text("▶  ${featuredVideo.likes}", color = Color(0xFFD4D4D8), fontSize = 12.sp)
                         Surface(
                             onClick = { query = featuredVideo.handle.removePrefix("@") },
@@ -1772,7 +1772,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                             shape = RoundedCornerShape(12.dp),
                             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF25DDE8))
                         ) {
-                            Text("Join Now", color = Color.White,
+                            Text("استكشف الآن", color = Color.White,
                                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
                                 fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
@@ -1793,9 +1793,9 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     Text("🔥 #العراق_سياحة", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text("450M views", color = Color(0xFF92939C), fontSize = 11.sp)
+                    Text("منشورات يشاركها المجتمع", color = Color(0xFF92939C), fontSize = 11.sp)
                 }
-                TextButton(onClick = { query = "العراق سياحة" }) { Text("See all  ›", color = Color(0xFFB7B7C0)) }
+                TextButton(onClick = { query = "العراق سياحة" }) { Text("عرض الكل  ›", color = Color(0xFFB7B7C0)) }
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 displayVideos.take(8).forEach { video ->
@@ -1809,7 +1809,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
             }
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("♫ Trending Sounds", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("♫ أصوات مستخدمة", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 TextButton(onClick = { query = "الصوت" }) { Text("See all  ›", color = Color(0xFFB7B7C0)) }
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1830,7 +1830,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                 Text("⭐ #صناع_المحتوى", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 TextButton(onClick = { query = "صناع المحتوى" }) { Text("See all  ›", color = Color(0xFFB7B7C0)) }
             }
-            Text("890M views", color = Color(0xFF92939C), fontSize = 11.sp)
+            Text("منشئو محتوى من المجتمع", color = Color(0xFF92939C), fontSize = 11.sp)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 displayVideos.drop(1).take(8).forEach { video ->
                     Column(Modifier.width(116.dp).clickable { query = video.handle.removePrefix("@") }) {
@@ -1919,7 +1919,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
             }
         } else {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("🏆  #Challenges", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("🏆 تحديات المجتمع", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text("See all  ›", color = Color(0xFFB7B7C0), fontSize = 12.sp)
             }
         }
@@ -2928,15 +2928,15 @@ private fun ProfilePage(
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            ProfileCount(analytics?.optLong("following")?.toString() ?: following.toString(), "Following")
-            ProfileCount(analytics?.optLong("followers")?.toString() ?: "0", "Followers")
-            ProfileCount(analytics?.optLong("likes")?.toString() ?: likes.toString(), "Likes")
+            ProfileCount(analytics?.optLong("following")?.toString() ?: following.toString(), "يتابع")
+            ProfileCount(analytics?.optLong("followers")?.toString() ?: "0", "متابع")
+            ProfileCount(analytics?.optLong("likes")?.toString() ?: likes.toString(), "إعجاب")
         }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { editProfile = true }, modifier = Modifier.weight(1f).height(44.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16434A)),
-                shape = RoundedCornerShape(16.dp)) { Text("Edit Profile", color = Color.White, fontWeight = FontWeight.SemiBold) }
+                shape = RoundedCornerShape(16.dp)) { Text("تعديل الملف الشخصي", color = Color.White, fontWeight = FontWeight.SemiBold) }
             Button(onClick = {
                 val share = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
@@ -2945,7 +2945,7 @@ private fun ProfilePage(
                 runCatching { context.startActivity(Intent.createChooser(share, "Share Profile")) }
             }, modifier = Modifier.weight(1f).height(44.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34202C)),
-                shape = RoundedCornerShape(16.dp)) { Text("Share Profile", color = Color.White, fontWeight = FontWeight.SemiBold) }
+                shape = RoundedCornerShape(16.dp)) { Text("مشاركة الملف الشخصي", color = Color.White, fontWeight = FontWeight.SemiBold) }
             IconButton(onClick = onSaved, modifier = Modifier.size(44.dp).background(Color(0xFF172C37), RoundedCornerShape(16.dp)).border(1.dp, Color(0xFF2A414F), RoundedCornerShape(16.dp))) {
                 Icon(Icons.Default.Bookmark, contentDescription = "المحفوظات", tint = Color.White)
             }
