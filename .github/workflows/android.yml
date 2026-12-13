@@ -2,7 +2,7 @@ name: AMIZOK Android Build
 
 on:
   push:
-    branches: [ main, final-release-bundle ]
+    branches: [ main, final-release-bundle, amizok-six-screens-google-auth-audit ]
     paths:
       - 'app/**'
       - 'build.gradle.kts'

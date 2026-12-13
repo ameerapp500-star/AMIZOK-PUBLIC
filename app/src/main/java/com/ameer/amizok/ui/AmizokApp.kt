@@ -1378,6 +1378,12 @@ private fun VideoCard(
                 ActionStat(Icons.Default.Bookmark, if (isSaved) "محفوظ" else "حفظ", isSaved, onSave)
                 Spacer(Modifier.height(18.dp))
                 ActionStat(Icons.Default.Share, video.shares, false, onShare)
+                Spacer(Modifier.height(16.dp))
+                Box(Modifier.size(48.dp).background(Color(0xFF17171D), CircleShape).border(1.dp, Color(0xFF4A4A55), CircleShape), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(30.dp).background(Brush.sweepGradient(listOf(Color(0xFF25F4EE), Color(0xFFFE2C55), Color(0xFF22232A), Color(0xFF25F4EE))), CircleShape), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(12.dp).background(Color(0xFF17171D), CircleShape))
+                    }
+                }
             }
         }
     }
@@ -1550,7 +1556,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                     ) {
                         Text("Trending Challenge:", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
                         Text("#KitchenMasters 🍳", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
-                        Text("♧  1.2M videos", color = Color(0xFFD4D4D8), fontSize = 12.sp)
+                        Text("▶  ${featuredVideo.likes}", color = Color(0xFFD4D4D8), fontSize = 12.sp)
                         Surface(
                             onClick = { query = featuredVideo.handle.removePrefix("@") },
                             color = Color(0xFF171522),
@@ -2236,12 +2242,19 @@ private fun ProfilePage(
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text(account?.optString("display_name", "حسابي على AMIZOK") ?: "حسابي على AMIZOK",
-            color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp,
-            modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        Text(bio.ifBlank { "أهلاً بيكم بحسابي على AMIZOK ✨" }, color = Color(0xFFE1E1E5),
-            fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            Text(account?.optString("display_name", "حسابي على AMIZOK") ?: "حسابي على AMIZOK", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+            if (account?.optBoolean("is_verified") == true) {
+                Spacer(Modifier.width(5.dp))
+                Box(Modifier.size(17.dp).background(Color(0xFF25BDF4), CircleShape), contentAlignment = Alignment.Center) {
+                    Text("✓", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                }
+            }
+        }
+        Text("@${currentHandle.ifBlank { "my_account" }}", color = Color(0xFF9A9AA4), fontSize = 12.sp,
+            modifier = Modifier.fillMaxWidth().padding(top = 3.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(bio.ifBlank { "أهلاً بيكم بحسابي على AMIZOK ✨" }, color = Color(0xFFE1E1E5), fontSize = 13.sp,
+            modifier = Modifier.fillMaxWidth().padding(top = 7.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             ProfileCount(analytics?.optLong("following")?.toString() ?: following.toString(), "Following")
@@ -2300,11 +2313,12 @@ private fun ProfilePage(
                         Column(
                             Modifier.weight(1f).padding(vertical = 1.dp)
                         ) {
-                            VideoThumbnail(
-                                video = item,
-                                api = api,
-                                modifier = Modifier.fillMaxWidth().aspectRatio(0.72f).clip(RoundedCornerShape(2.dp))
-                            )
+                            Box(Modifier.fillMaxWidth().aspectRatio(0.72f)) {
+                                VideoThumbnail(video = item, api = api, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(2.dp)))
+                                Box(Modifier.align(Alignment.BottomStart).padding(5.dp).background(Color(0x99000000), RoundedCornerShape(5.dp)).padding(horizontal = 5.dp, vertical = 3.dp)) {
+                                    Text("▶", color = Color.White, fontSize = 9.sp)
+                                }
+                            }
                             
                             TextButton(
                                 enabled = offlineBusyId != item.id,
@@ -2758,6 +2772,7 @@ private fun ProfilePage(
                             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                                 Text("Settings and privacy", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                             }
+                            Text("⌕", color = Color.White, fontSize = 25.sp, modifier = Modifier.padding(horizontal = 6.dp))
                             Text("?", color = Color.White, fontSize = 21.sp, modifier = Modifier.padding(horizontal = 8.dp))
                         }
                         Spacer(Modifier.height(18.dp))
@@ -3430,6 +3445,7 @@ private fun CommentsDialog(
                     Spacer(Modifier.width(42.dp))
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Comments (${comments.size})", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                        Text("تعليقات الفيديو", color = Color(0xFF92939C), fontSize = 10.sp)
                     }
                     Text("×", color = Color.White, fontSize = 27.sp,
                         modifier = Modifier.width(42.dp).clickable { onDismiss() })
@@ -3467,7 +3483,14 @@ private fun CommentsDialog(
                                     Text(comment.optString("handle").take(1).uppercase().ifBlank { "A" }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
                                 Column(Modifier.weight(1f)) {
-                                    Text("@${comment.optString("handle")}", color = Color(0xFF25F4EE), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text("@${comment.optString("handle")}", color = Color(0xFF25F4EE), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        if (comment.optString("handle") == video.handle.removePrefix("@")) {
+                                            Surface(color = Color(0xFFFF7A35), shape = RoundedCornerShape(4.dp)) {
+                                                Text("Creator", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+                                            }
+                                        }
+                                    }
                                     Text(comment.optString("body"), color = Color.White, modifier = Modifier.padding(top = 3.dp), fontSize = 13.sp)
                                 }
                                 Text("♡", color = Color(0xFFFF426F), fontSize = 19.sp)

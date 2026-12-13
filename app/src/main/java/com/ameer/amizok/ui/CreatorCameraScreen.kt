@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.FlipCameraAndroid
 import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.FilterVintage
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
@@ -66,6 +67,7 @@ internal fun CreatorCameraScreen(
     var useFrontCamera by remember { mutableStateOf(false) }
     var flashEnabled by remember { mutableStateOf(false) }
     var gridEnabled by remember { mutableStateOf(false) }
+    var filterEnabled by remember { mutableStateOf(false) }
     var selectedZoom by remember { mutableFloatStateOf(1f) }
     var selectedDurationSeconds by remember { mutableIntStateOf(60) }
     var recordingHandle by remember { mutableStateOf<androidx.camera.video.Recording?>(null) }
@@ -115,6 +117,9 @@ internal fun CreatorCameraScreen(
                 update = { it.controller = controller },
                 modifier = Modifier.fillMaxSize()
             )
+            if (filterEnabled) {
+                Box(Modifier.fillMaxSize().background(Color(0x22FF9B61)))
+            }
             if (gridEnabled) {
                 Canvas(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 36.dp)) {
                     val stroke = 1.dp.toPx()
@@ -189,6 +194,7 @@ internal fun CreatorCameraScreen(
                 controller.enableTorch(flashEnabled)
             }
             CameraTool(Icons.Default.GridOn, "شبكة", gridEnabled) { gridEnabled = !gridEnabled }
+            CameraTool(Icons.Default.FilterVintage, "فلتر", filterEnabled) { filterEnabled = !filterEnabled }
         }
 
         Column(
