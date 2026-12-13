@@ -555,6 +555,12 @@ class AmizokApiClient(context: Context) {
                         "ACCOUNT_SUSPENDED" -> "تم إيقاف هذا الحساب من الإدارة. تواصل مع الدعم للمراجعة."
                         "CANNOT_SUSPEND_SELF" -> "ما تكدر توقف حسابك الإداري."
                         "FORBIDDEN" -> "ما عندك صلاحية لتنفيذ هذا الإجراء."
+                        "GIFT_REQUEST_INVALID" -> "بيانات الهدية غير مكتملة. تحقق من اسم الحساب والهدية."
+                        "RECIPIENT_NOT_FOUND" -> "ما لقينا هذا الحساب. تأكد من اسم المستخدم."
+                        "CANNOT_GIFT_SELF" -> "ما تكدر ترسل هدية لنفس حسابك."
+                        "USER_UNAVAILABLE" -> "ما تكدر ترسل هدية لهذا الحساب."
+                        "INSUFFICIENT_COINS" -> "رصيد العملات ما يكفي لإرسال هذه الهدية."
+                        "IDEMPOTENCY_KEY_REUSED" -> "تعذر تأكيد الهدية بسبب تكرار طلب سابق. حدّث المحفظة وحاول مرة ثانية."
                         else -> json.optString("message", code.ifBlank { "تعذر الاتصال بالخادم" })
                     }
                     throw IOException(message)
