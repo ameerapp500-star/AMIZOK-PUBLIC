@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit
 class AmizokApiClient(context: Context) {
     private val appContext = context.applicationContext
     private val baseUrl = BuildConfig.AMIZOK_API_BASE_URL.trim().trimEnd('/')
-    private val preferences = appContext.getSharedPreferences("amizok_session", Context.MODE_PRIVATE)
+    private val sessionStore = SecureSessionStore(appContext)
     private val client = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS)
@@ -35,12 +35,12 @@ class AmizokApiClient(context: Context) {
         .build()
 
     val isConfigured: Boolean get() = baseUrl.startsWith("https://")
-    val isSignedIn: Boolean get() = !preferences.getString("token", null).isNullOrBlank()
-    fun bearerToken(): String? = preferences.getString("token", null)
+    val isSignedIn: Boolean get() = !sessionStore.getToken().isNullOrBlank()
+    fun bearerToken(): String? = sessionStore.getToken()
     fun mediaUrl(path: String): String = if (path.startsWith("http")) path else baseUrl + path
 
     fun signOut() {
-        preferences.edit().remove("token").apply()
+        sessionStore.clear()
     }
 
     suspend fun register(handle: String, displayName: String, email: String?, password: String): JSONObject {
@@ -470,7 +470,7 @@ class AmizokApiClient(context: Context) {
             val builder = Request.Builder()
                 .url(baseUrl + path)
                 .header("Accept", "application/json")
-            preferences.getString("token", null)?.let { builder.header("Authorization", "Bearer $it") }
+            sessionStore.getToken()?.let { builder.header("Authorization", "Bearer $it") }
             when (method) {
                 "GET" -> builder.get()
                 "POST" -> builder.post(body ?: jsonBody(JSONObject()))
@@ -505,7 +505,7 @@ class AmizokApiClient(context: Context) {
         if (token.isBlank()) {
             throw IOException("تمت الاستجابة من الخادم بدون رمز جلسة. لم يتم تسجيل الدخول؛ حاول مرة ثانية.")
         }
-        preferences.edit().putString("token", token).apply()
+        sessionStore.setToken(token)
     }
 
     private fun jsonBody(json: JSONObject): RequestBody =
