@@ -44,6 +44,7 @@ The workflow no longer provisions or binds Cloudflare R2. Do not enable paid Clo
 ## API routes
 
 - `GET /health` — health check.
+- API abuse throttling is enforced per hashed client IP for login, registration and Google sign-in attempts, and per account for video/story/advertiser uploads and abuse reports. Expired counters are cleaned by the hourly Worker cron.
 - `GET /admin/overview` — allowlisted admin-only overview of user/video totals, creator coin ledger totals, recent users, and recent reports. Access is denied unless the authenticated account handle is listed in the server-side `ADMIN_HANDLES` secret. `POST /admin/users/{id}/suspend` lets an allowlisted admin suspend or restore an account; suspended accounts are denied normal API access. Admins cannot suspend their own account.
 - `POST /advertiser/apply`, `GET /advertiser/me`, `POST /advertiser/media`, and `POST /advertiser/campaigns` — advertiser onboarding, media upload, and campaign submission. Campaigns support Iraqi province targeting and 7/15/30-day packages; they remain hidden until advertiser approval, campaign review, and full payment are recorded.
 - `GET /ads/active?province=...` and `POST /ads/{id}/impression|click` — deliver approved sponsored campaigns and record deduplicated signed-in viewer events.
@@ -68,7 +69,7 @@ All authenticated API routes require `Authorization: Bearer <AMIZOK session toke
 
 - Test registration, login, video upload, playback, range seeking, privacy, and deletion against the deployed Worker on real Android devices.
 - CORS currently allows all origins for initial testing; restrict it to official AMIZOK app origins before production.
-- Add rate limiting, email verification, account recovery, abuse controls, and privacy/visibility integration tests before public release.
+- Rate limits are now applied to the highest-risk authentication, upload and report endpoints. Add broader per-route rate limits, email verification, account recovery, and end-to-end abuse/privacy integration tests before public release.
 - Supabase Free projects have limited storage and bandwidth and may be paused after inactivity. Monitor usage; do not promise unlimited hosting.
 - Gift balances are internal accounting units only, not cash or redeemable funds. Creator subscription plans are catalog entries only; checkout remains disabled. Local advertiser campaigns use manual, administrator-verified payments only (cash, Zain Cash, SuperQi, or bank transfer); they are not an automatic payment gateway. Do not promise automatic coin top-ups, paid creator subscriptions, or creator cash payouts until a payment provider, signed webhooks, refunds, entitlement lifecycle, and compliance review are configured and tested.
 - Live audio/video streaming requires a dedicated real-time media provider; story video playback does not implement live streaming.
