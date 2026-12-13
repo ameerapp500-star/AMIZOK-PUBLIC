@@ -799,7 +799,7 @@ wallet_next = db.execute(
        ORDER BY t.created_at DESC,t.id DESC LIMIT 2""",
     ("wallet_pager","wallet_pager",wallet_first[-1][1],wallet_first[-1][1],wallet_first[-1][0]),
 ).fetchall()
-assert [row[0] for row in wallet_next] == ["wallet_c"], wallet_next
+assert [row[0] for row in wallet_next] == ["wallet_page_c"], wallet_next
 
 # A sent message and its recipient notification must commit as one D1 batch.
 assert 'await env.AMIZOK_DB.batch([\n        env.AMIZOK_DB.prepare("INSERT INTO messages' in worker_source
