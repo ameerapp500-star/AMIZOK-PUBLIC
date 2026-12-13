@@ -2815,8 +2815,8 @@ private fun ProfilePage(
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { editProfile = true }, modifier = Modifier.weight(1f).height(44.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF303137)),
-                shape = RoundedCornerShape(24.dp)) { Text("Edit Profile", color = Color.White) }
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16434A)),
+                shape = RoundedCornerShape(16.dp)) { Text("Edit Profile", color = Color.White, fontWeight = FontWeight.SemiBold) }
             Button(onClick = {
                 val share = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
@@ -2824,9 +2824,9 @@ private fun ProfilePage(
                 }
                 runCatching { context.startActivity(Intent.createChooser(share, "Share Profile")) }
             }, modifier = Modifier.weight(1f).height(44.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF303137)),
-                shape = RoundedCornerShape(24.dp)) { Text("Share Profile", color = Color.White) }
-            IconButton(onClick = onSaved, modifier = Modifier.size(44.dp).background(Color(0xFF303137), CircleShape)) {
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF34202C)),
+                shape = RoundedCornerShape(16.dp)) { Text("Share Profile", color = Color.White, fontWeight = FontWeight.SemiBold) }
+            IconButton(onClick = onSaved, modifier = Modifier.size(44.dp).background(Color(0xFF172C37), RoundedCornerShape(16.dp)).border(1.dp, Color(0xFF2A414F), RoundedCornerShape(16.dp))) {
                 Icon(Icons.Default.Bookmark, contentDescription = "المحفوظات", tint = Color.White)
             }
         }
