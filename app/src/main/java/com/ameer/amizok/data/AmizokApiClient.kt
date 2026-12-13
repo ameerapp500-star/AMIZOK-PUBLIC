@@ -216,6 +216,13 @@ class AmizokApiClient(context: Context) {
 
     suspend fun notifications(): JSONArray =
         execute("/notifications").optJSONArray("notifications") ?: JSONArray()
+    suspend fun notificationsPage(beforeCreatedAt: String? = null, beforeId: String? = null): JSONObject {
+        val cursorPath = if (!beforeCreatedAt.isNullOrBlank() && !beforeId.isNullOrBlank()) {
+            "/notifications?before=${enc(beforeCreatedAt)}&beforeId=${enc(beforeId)}"
+        } else "/notifications"
+        return execute(cursorPath)
+    }
+
 
     suspend fun followRequests(): JSONArray =
         execute("/follow/requests").optJSONArray("requests") ?: JSONArray()
