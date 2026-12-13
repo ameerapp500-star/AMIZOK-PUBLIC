@@ -2197,10 +2197,32 @@ private fun ProfilePage(
             creatorStatsError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
         }
         Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            listOf("videos" to "الفيديوهات", "private" to "خاص", "reposts" to "إعادة النشر", "saved" to "المحفوظات", "liked" to "الإعجابات").forEach { (key, label) ->
-                Surface(onClick = { profileTab = key }, color = if (profileTab == key) Color(0xFF12383A) else Color(0xFF1B2630), shape = RoundedCornerShape(18.dp)) {
-                    Text(label, color = if (profileTab == key) Color.White else Color.LightGray, modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp), fontSize = 11.sp)
+        Row(
+            Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 6.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf(
+                Triple("videos", "الفيديوهات", Icons.Default.Home),
+                Triple("private", "خاص", Icons.Default.Person),
+                Triple("reposts", "إعادة النشر", Icons.Default.Share),
+                Triple("saved", "المحفوظات", Icons.Default.Bookmark),
+                Triple("liked", "الإعجابات", Icons.Default.Favorite)
+            ).forEach { (key, label, icon) ->
+                val selected = profileTab == key
+                Column(
+                    modifier = Modifier.weight(1f).clickable { profileTab = key }.padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(icon, contentDescription = label,
+                        tint = if (selected) Color(0xFF25F4EE) else Color(0xFF87949D),
+                        modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.height(5.dp))
+                    Text(label, color = if (selected) Color.White else Color(0xFF87949D), fontSize = 9.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                    Spacer(Modifier.height(7.dp))
+                    Box(Modifier.fillMaxWidth(0.62f).height(2.dp)
+                        .background(if (selected) Color(0xFF25F4EE) else Color.Transparent, RoundedCornerShape(2.dp)))
                 }
             }
         }
