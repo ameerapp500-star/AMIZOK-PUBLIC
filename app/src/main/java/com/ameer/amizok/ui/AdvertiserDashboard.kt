@@ -3,6 +3,9 @@ package com.ameer.amizok.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -70,10 +73,59 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
     }
     if (!enabled) return
 
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp).background(Color(0xFF11131B), RoundedCornerShape(14.dp)).padding(12.dp)) {
-        Text("مركز المعلنين في AMIZOK", color = Color(0xFFFF6B87), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text("إعلانات لجميع المحافظات العراقية.", color = Color.LightGray, fontSize = 11.sp)
-        message?.let { Text(it, color = Color(0xFFFFC66D), fontSize = 11.sp) }
+    Column(
+        Modifier.fillMaxWidth().padding(top = 16.dp)
+            .background(
+                Brush.verticalGradient(listOf(Color(0xFF172633), Color(0xFF0D141D), Color(0xFF101923))),
+                RoundedCornerShape(24.dp)
+            )
+            .border(1.dp, Color(0xFF31505F), RoundedCornerShape(24.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth()
+                .background(
+                    Brush.horizontalGradient(listOf(Color(0xFF1C3948), Color(0xFF15232F))),
+                    RoundedCornerShape(18.dp)
+                )
+                .border(1.dp, Color(0xFF3B6572), RoundedCornerShape(18.dp))
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                color = Color(0xFF36E8E3).copy(alpha = 0.13f),
+                shape = RoundedCornerShape(13.dp),
+                border = BorderStroke(1.dp, Color(0xFF36E8E3).copy(alpha = 0.45f))
+            ) {
+                Text("A", color = Color(0xFF36E8E3), fontSize = 21.sp, fontWeight = FontWeight.Black,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("AMIZOK BUSINESS", color = Color(0xFF65E6B8), fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                Text("مركز المعلنين", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("إعلانات لجميع المحافظات العراقية", color = Color(0xFFB5C5D1), fontSize = 10.sp)
+            }
+        }
+        if (busy) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = Color(0xFF36E8E3),
+                trackColor = Color(0xFF263744)
+            )
+        }
+        message?.let {
+            Surface(
+                color = Color(0xFF202C32),
+                shape = RoundedCornerShape(13.dp),
+                border = BorderStroke(1.dp, Color(0xFF3B5962))
+            ) {
+                Text(it, color = Color(0xFFFFD28A), fontSize = 11.sp,
+                    modifier = Modifier.fillMaxWidth().padding(11.dp))
+            }
+        }
 
         if (profile == null || profile?.optString("status") == "rejected") {
             Text("طلب اعتماد نشاطك التجاري", color = Color.White, fontWeight = FontWeight.Bold)
@@ -98,7 +150,16 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
             },modifier=Modifier.fillMaxWidth()) { Text("إرسال طلب اعتماد المعلن") }
         } else {
             val status = profile?.optString("status").orEmpty()
-            Text("حالة حساب المعلن: " + status,color=if(status=="approved") Color(0xFF8BE0A2) else Color(0xFFFFC66D))
+            Surface(
+                color = if(status=="approved") Color(0xFF16352F) else Color(0xFF352B1B),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, if(status=="approved") Color(0xFF4D9E81) else Color(0xFF8B7040))
+            ) {
+                Text("حالة حساب المعلن: " + status,
+                    color=if(status=="approved") Color(0xFF8BE0A2) else Color(0xFFFFD28A),
+                    fontWeight=FontWeight.SemiBold, fontSize=12.sp,
+                    modifier=Modifier.padding(horizontal=12.dp, vertical=8.dp))
+            }
             profile?.optString("review_note")?.takeIf { it.isNotBlank() }?.let { Text("ملاحظة الإدارة: " + it,color=Color.LightGray,fontSize=11.sp) }
             if (status == "approved") {
                 Text("إنشاء حملة إعلانية",color=Color.White,fontWeight=FontWeight.Bold)
@@ -137,7 +198,9 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
                 val row=own.optJSONObject(i) ?: JSONObject()
                 val remaining=(row.optInt("price_iqd")-row.optInt("paid_iqd")).coerceAtLeast(0)
                 Text(row.optString("title")+" • "+row.optString("status")+" • "+row.optInt("package_days")+" يوم\nمشاهدات: "+row.optLong("impressions")+" • نقرات: "+row.optLong("clicks")+"\nالسعر: "+row.optInt("price_iqd")+" • المدفوع: "+row.optLong("paid_iqd")+" • المتبقي: "+remaining+" د.ع",
-                    color=Color.White,fontSize=11.sp,modifier=Modifier.fillMaxWidth().padding(vertical=4.dp).background(Color(0xFF20232E),RoundedCornerShape(8.dp)).padding(8.dp))
+                    color=Color.White,fontSize=11.sp,modifier=Modifier.fillMaxWidth().padding(vertical=5.dp)
+                        .background(Color(0xFF17232E),RoundedCornerShape(15.dp))
+                        .border(1.dp, Color(0xFF294553),RoundedCornerShape(15.dp)).padding(12.dp))
             }
         }
 
