@@ -2,9 +2,12 @@ package com.ameer.amizok.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -106,14 +109,16 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Surface(
-                color = Color(0xFF36E8E3).copy(alpha = 0.13f),
-                shape = RoundedCornerShape(13.dp),
-                border = BorderStroke(1.dp, Color(0xFF36E8E3).copy(alpha = 0.45f))
-            ) {
-                Text("A", color = Color(0xFF36E8E3), fontSize = 21.sp, fontWeight = FontWeight.Black,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
-            }
+            Image(
+                painter = painterResource(com.ameer.amizok.R.drawable.amizok_logo),
+                contentDescription = "شعار AMIZOK",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(46.dp)
+                    .background(Color(0xFF36E8E3).copy(alpha = 0.13f), RoundedCornerShape(13.dp))
+                    .border(1.dp, Color(0xFF36E8E3).copy(alpha = 0.45f), RoundedCornerShape(13.dp))
+                    .padding(2.dp)
+                    .clip(RoundedCornerShape(11.dp))
+            )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("AMIZOK BUSINESS", color = Color(0xFF65E6B8), fontSize = 9.sp,
                     fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
