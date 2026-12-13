@@ -3015,13 +3015,18 @@ private fun ConversationDialog(
                                 scope.launch {
                                     sending = true
                                     error = null
-                                    runCatching {
+                                    try {
                                         api.sendMessage(conversationId, body)
                                         refreshMessages()
                                         draft = ""
                                         onUpdated()
-                                    }.onFailure { error = it.message ?: "تعذر إرسال الرسالة." }
-                                    sending = false
+                                    } catch (failure: kotlinx.coroutines.CancellationException) {
+                                        throw failure
+                                    } catch (failure: Exception) {
+                                        error = failure.message ?: "تعذر إرسال الرسالة."
+                                    } finally {
+                                        sending = false
+                                    }
                                 }
                             }
                         }
@@ -3114,10 +3119,12 @@ private fun ProfilePage(
                 if (uploadingAvatar) return@launch
                 uploadingAvatar = true
                 try {
-                    runCatching {
-                        val result = api.uploadAvatar(uri)
-                        avatarPath = result.optString("avatar_url") + "?v=" + System.currentTimeMillis()
-                    }.onFailure { adminError = it.message ?: "تعذر تحديث صورة الحساب." }
+                    val result = api.uploadAvatar(uri)
+                    avatarPath = result.optString("avatar_url") + "?v=" + System.currentTimeMillis()
+                } catch (failure: kotlinx.coroutines.CancellationException) {
+                    throw failure
+                } catch (failure: Exception) {
+                    adminError = failure.message ?: "تعذر تحديث صورة الحساب."
                 } finally {
                     uploadingAvatar = false
                 }
@@ -3504,15 +3511,18 @@ private fun ProfilePage(
                         profileScope.launch {
                             refreshingCreatorStats = true
                             creatorStatsError = null
-                            runCatching {
+                            try {
                                 val report = api.creatorAnalytics()
                                 analytics = report.optJSONObject("totals")
                                 val rows = report.optJSONArray("topVideos") ?: JSONArray()
                                 topVideos = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
-                            }.onFailure {
-                                creatorStatsError = it.message ?: "تعذر تحديث إحصائيات المنشئ."
+                            } catch (failure: kotlinx.coroutines.CancellationException) {
+                                throw failure
+                            } catch (failure: Exception) {
+                                creatorStatsError = failure.message ?: "تعذر تحديث إحصائيات المنشئ."
+                            } finally {
+                                refreshingCreatorStats = false
                             }
-                            refreshingCreatorStats = false
                         }
                     }
                 ) {
