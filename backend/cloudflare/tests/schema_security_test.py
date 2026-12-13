@@ -899,7 +899,7 @@ assert 'var notificationTypeFilter by remember { mutableStateOf("all") }' in and
 assert '"social" -> item.optString("kind") in setOf("like", "comment", "comment_reply", "share", "repost")' in android_source
 assert '"follow" -> item.optString("kind") in setOf("follow", "follow_request", "follow_accepted")' in android_source
 assert '"communication" -> item.optString("kind") in setOf("message", "gift")' in android_source
-assert 'Text("النوع: $filterLabel"' in android_source
+assert 'Text("تصفية الإشعارات"' in android_source and 'label = { Text(filterLabel' in android_source
 assert 'Text("حساب خاص", color = Color(0xFF9CB2C1), fontSize = 10.sp)' in android_source
 
 # Privacy changes are committed to UI state only after the API succeeds.
