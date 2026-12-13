@@ -1491,15 +1491,26 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
     var showStoryViewers by remember { mutableStateOf(false) }
     var showStoryDeleteConfirm by remember { mutableStateOf(false) }
     var deletingStoryId by remember { mutableStateOf<String?>(null) }
+    var uploadingStory by remember { mutableStateOf(false) }
     var currentUserId by remember { mutableStateOf("") }
     val storyPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
+        if (uri != null && !uploadingStory) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
             discoverScope.launch {
-                runCatching {
+                uploadingStory = true
+                searchError = null
+                try {
                     api.uploadStory(uri)
                     val rows = api.stories()
                     stories = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
-                }.onFailure { searchError = it.message ?: "تعذر نشر القصة." }
+                    searchError = "تم نشر القصة وتحديث القائمة."
+                } catch (error: Exception) {
+                    searchError = error.message ?: "تعذر نشر القصة."
+                } finally {
+                    uploadingStory = false
+                }
             }
         }
     }
@@ -1564,12 +1575,12 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    onClick = { storyPicker.launch(arrayOf("image/*", "video/*")) },
+                    onClick = { if (!uploadingStory) storyPicker.launch(arrayOf("image/*", "video/*")) },
                     color = Color(0xFF111F2A), shape = RoundedCornerShape(16.dp)
                 ) {
                     Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("+", color = Color(0xFF25F4EE), fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                        Text("أضف قصة", color = Color.White, fontSize = 11.sp)
+                        Text(if (uploadingStory) "…" else "+", color = Color(0xFF25F4EE), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text(if (uploadingStory) "جارٍ نشر القصة..." else "أضف قصة", color = Color.White, fontSize = 11.sp)
                     }
                 }
                 stories.forEach { story ->
