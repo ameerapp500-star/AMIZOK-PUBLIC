@@ -2703,7 +2703,7 @@ private fun ProfilePage(
                     Column(horizontalAlignment = Alignment.End) {
                         Text(item.optLong("views").toString(), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         Text("مشاهدة", color = Color.LightGray, fontSize = 10.sp)
-                        Text("إعجابات " + item.optLong("likes") + " • إعادة نشر " + item.optLong("reposts"), color = Color.LightGray, fontSize = 9.sp)
+                        Text("إعجابات " + item.optLong("likes") + " • تعليقات " + item.optLong("comments") + " • مشاركات " + item.optLong("shares") + " • إعادة نشر " + item.optLong("reposts"), color = Color.LightGray, fontSize = 9.sp, maxLines = 2)
                     }
                 }
             }
