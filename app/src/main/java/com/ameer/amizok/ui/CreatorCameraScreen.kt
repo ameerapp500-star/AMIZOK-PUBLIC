@@ -24,11 +24,13 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.FlipCameraAndroid
 import androidx.compose.material.icons.filled.GridOn
+import androidx.compose.material.icons.filled.FilterVintage
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -65,6 +67,8 @@ internal fun CreatorCameraScreen(
     var useFrontCamera by remember { mutableStateOf(false) }
     var flashEnabled by remember { mutableStateOf(false) }
     var gridEnabled by remember { mutableStateOf(false) }
+    var filterEnabled by remember { mutableStateOf(false) }
+    var selectedZoom by remember { mutableFloatStateOf(1f) }
     var selectedDurationSeconds by remember { mutableIntStateOf(60) }
     var recordingHandle by remember { mutableStateOf<androidx.camera.video.Recording?>(null) }
     val controller = remember {
@@ -113,6 +117,9 @@ internal fun CreatorCameraScreen(
                 update = { it.controller = controller },
                 modifier = Modifier.fillMaxSize()
             )
+            if (filterEnabled) {
+                Box(Modifier.fillMaxSize().background(Color(0x22FF9B61)))
+            }
             if (gridEnabled) {
                 Canvas(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 36.dp)) {
                     val stroke = 1.dp.toPx()
@@ -137,47 +144,70 @@ internal fun CreatorCameraScreen(
         }
 
         Row(
-            Modifier.align(Alignment.TopCenter).fillMaxWidth()
-                .background(Color(0x99000000)).padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onClose, enabled = !recording) {
-                Icon(Icons.Default.Close, null, tint = Color.White)
+                Icon(Icons.Default.Close, null, tint = Color.White, modifier = Modifier.size(28.dp))
             }
-            Spacer(Modifier.weight(1f))
-            Text("AMIZOK", color = Color.White, fontSize = 17.sp)
-            Spacer(Modifier.weight(1f))
+        }
+        Row(
+            Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             IconButton(onClick = {
                 useFrontCamera = !useFrontCamera
                 controller.cameraSelector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
             }, enabled = hasPermission && !recording) {
-                Icon(Icons.Default.FlipCameraAndroid, null, tint = Color.White)
+                Icon(Icons.Default.FlipCameraAndroid, null, tint = Color.White, modifier = Modifier.size(28.dp))
             }
         }
 
         Column(
-            Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
+            Modifier.align(Alignment.CenterEnd).padding(end = 10.dp, top = 44.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(22.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            CameraTool(Icons.Default.FlashOn, "الفلاش", flashEnabled) {
+            Column(
+                Modifier.background(Color(0x66000000), RoundedCornerShape(22.dp)).padding(horizontal = 5.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                listOf(0.3f, 0.5f, 1f, 2f, 3f).forEach { zoom ->
+                    val zoomLabel = if (zoom == 1f) "1x" else "${zoom}x"
+                    Text(
+                        zoomLabel,
+                        color = if (selectedZoom == zoom) Color.White else Color(0xFFDDDDDD),
+                        fontSize = 11.sp,
+                        fontWeight = if (selectedZoom == zoom) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.clip(CircleShape)
+                            .background(if (selectedZoom == zoom) Color(0x66555555) else Color.Transparent)
+                            .clickable(enabled = hasPermission && !recording) {
+                                selectedZoom = zoom
+                                runCatching { controller.setZoomRatio(zoom) }
+                            }.padding(horizontal = 8.dp, vertical = 5.dp)
+                    )
+                }
+            }
+            CameraTool(Icons.Default.FlashOn, "فلاش", flashEnabled) {
                 flashEnabled = !flashEnabled
                 controller.enableTorch(flashEnabled)
             }
-            CameraTool(Icons.Default.GridOn, "الشبكة", gridEnabled) { gridEnabled = !gridEnabled }
+            CameraTool(Icons.Default.GridOn, "شبكة", gridEnabled) { gridEnabled = !gridEnabled }
+            CameraTool(Icons.Default.FilterVintage, "فلتر", filterEnabled) { filterEnabled = !filterEnabled }
         }
 
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .background(Color(0xAA000000)).padding(horizontal = 22.dp, vertical = 20.dp),
+                .background(Color(0x44000000)).padding(horizontal = 22.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(15 to "15ث", 60 to "60ث", 180 to "3د").forEach { (seconds, label) ->
+                listOf(15 to "15s", 60 to "60s", 180 to "3m").forEach { (seconds, label) ->
                     Surface(
                         onClick = { selectedDurationSeconds = seconds },
                         enabled = !recording,
-                        color = if (selectedDurationSeconds == seconds) Color(0xFF25F4EE) else Color(0x55333333),
+                        color = if (selectedDurationSeconds == seconds) Color(0xAAFFFFFF) else Color(0x55333333),
                         shape = RoundedCornerShape(18.dp)
                     ) {
                         Text(label, color = if (selectedDurationSeconds == seconds) Color.Black else Color.White,
