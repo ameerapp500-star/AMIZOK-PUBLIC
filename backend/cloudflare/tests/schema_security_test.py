@@ -739,6 +739,7 @@ assert 'throw new Error("VIDEO_UPLOAD_SIZE_MISMATCH")' in worker_source
 assert "body: boundedBody" in worker_source
 assert 'if (method === "DELETE" && path === "/notifications")' in worker_source
 assert 'DELETE FROM notifications WHERE recipient_id=?' in worker_source
+android_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt").read_text()
 api_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
 assert 'execute("/notifications", "DELETE")' in api_source
 assert "api.clearNotifications()" in android_source
