@@ -163,30 +163,32 @@ internal fun CreatorCameraScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                Modifier.background(Color(0x77000000), RoundedCornerShape(18.dp)).padding(horizontal = 5.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                Modifier.background(Color(0x66000000), RoundedCornerShape(22.dp)).padding(horizontal = 5.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 listOf(0.3f, 0.5f, 1f, 2f, 3f).forEach { zoom ->
+                    val zoomLabel = if (zoom == 1f) "1x" else "${zoom}x"
                     Text(
-                        if (zoom == 1f) "1x" else "${zoom}x",
+                        zoomLabel,
                         color = if (selectedZoom == zoom) Color.White else Color(0xFFDDDDDD),
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = if (selectedZoom == zoom) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.clip(CircleShape).background(if (selectedZoom == zoom) Color(0x66555555) else Color.Transparent)
+                        modifier = Modifier.clip(CircleShape)
+                            .background(if (selectedZoom == zoom) Color(0x66555555) else Color.Transparent)
                             .clickable(enabled = hasPermission && !recording) {
                                 selectedZoom = zoom
                                 runCatching { controller.setZoomRatio(zoom) }
-                            }.padding(horizontal = 6.dp, vertical = 8.dp)
+                            }.padding(horizontal = 8.dp, vertical = 5.dp)
                     )
                 }
             }
-            CameraTool(Icons.Default.FlashOn, "الفلاش", flashEnabled) {
+            CameraTool(Icons.Default.FlashOn, "فلاش", flashEnabled) {
                 flashEnabled = !flashEnabled
                 controller.enableTorch(flashEnabled)
             }
-            CameraTool(Icons.Default.GridOn, "الشبكة", gridEnabled) { gridEnabled = !gridEnabled }
+            CameraTool(Icons.Default.GridOn, "شبكة", gridEnabled) { gridEnabled = !gridEnabled }
         }
 
         Column(
@@ -195,11 +197,11 @@ internal fun CreatorCameraScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(15 to "15ث", 60 to "60ث", 180 to "3د").forEach { (seconds, label) ->
+                listOf(15 to "15s", 60 to "60s", 180 to "3m").forEach { (seconds, label) ->
                     Surface(
                         onClick = { selectedDurationSeconds = seconds },
                         enabled = !recording,
-                        color = if (selectedDurationSeconds == seconds) Color(0xFF25F4EE) else Color(0x55333333),
+                        color = if (selectedDurationSeconds == seconds) Color(0xAAFFFFFF) else Color(0x55333333),
                         shape = RoundedCornerShape(18.dp)
                     ) {
                         Text(label, color = if (selectedDurationSeconds == seconds) Color.Black else Color.White,
