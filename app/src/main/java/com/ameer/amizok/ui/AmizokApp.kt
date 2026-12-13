@@ -371,7 +371,6 @@ fun AmizokApp() {
                 containerColor = Color(0xFF101820),
                 contentColor = Color.White,
                 tonalElevation = 10.dp,
-                windowInsets = WindowInsets(0.dp)
             ) {
                 MainTab.entries.forEach { tab ->
                     val icon = when (tab) {
@@ -2733,7 +2732,12 @@ private fun ProfilePage(
             }
         }
     }
-    Column(Modifier.fillMaxSize().background(Color(0xFF08090D)).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp)) {
+    Column(
+        Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Color(0xFF101D29), Color(0xFF080B10), Color(0xFF080B10))))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             AmizokBrandMark(Modifier.size(34.dp).border(1.dp, Color(0xFF25F4EE).copy(alpha = 0.55f), RoundedCornerShape(10.dp)))
             Spacer(Modifier.width(9.dp))
@@ -3958,12 +3962,19 @@ Text("Content & Activity", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bo
 
 @Composable
 private fun ProfileCount(number: String, label: String) {
-    Column(
-        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    Surface(
+        color = Color(0xFF14212C),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+            .border(1.dp, Color(0xFF2A414F), RoundedCornerShape(18.dp))
     ) {
-        Text(number, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        Text(label, color = Color(0xFFAAAAAA), fontSize = 10.sp)
+        Column(
+            modifier = Modifier.padding(horizontal = 17.dp, vertical = 11.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(number, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
+            Text(label, color = Color(0xFF9CB2C1), fontSize = 10.sp, fontWeight = FontWeight.Medium)
+        }
     }
 }
 
