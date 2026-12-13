@@ -4546,11 +4546,15 @@ private fun CommentsDialog(
     ) {
         Surface(
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            color = Color(0xFF08090D),
+            color = Color(0xFF0C141D),
             modifier = Modifier.fillMaxWidth().fillMaxHeight(0.84f).padding(top = 18.dp)
                 .border(1.dp, Color(0x553F5968), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
         ) {
-            Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+            Column(
+                Modifier.fillMaxSize()
+                    .background(Brush.verticalGradient(listOf(Color(0xFF142431), Color(0xFF0C141D))))
+                    .padding(horizontal = 18.dp, vertical = 16.dp)
+            ) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Box(Modifier.width(38.dp).height(4.dp).background(Color(0xFF59636B), RoundedCornerShape(8.dp)))
                 }
@@ -4572,8 +4576,11 @@ private fun CommentsDialog(
                     listOf(false to "Top", true to "Newest").forEach { (newest, label) ->
                         Surface(
                             onClick = { newestFirst = newest },
-                            color = if (newestFirst == newest) Color(0xFF303039) else Color(0xFF171D24),
-                            shape = RoundedCornerShape(18.dp)
+                            color = if (newestFirst == newest) Color(0xFF173B43) else Color(0xFF14212C),
+                            shape = RoundedCornerShape(18.dp),
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp, if (newestFirst == newest) Color(0xFF36E8E3) else Color(0xFF2A414F)
+                            )
                         ) {
                             Text(label, color = Color.White, fontSize = 11.sp,
                                 modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp))
@@ -4593,14 +4600,15 @@ private fun CommentsDialog(
                                 .padding(horizontal = 10.dp)
                         ) {
                             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                Box(Modifier.size(34.dp).background(Color(0xFF303030), CircleShape), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(36.dp).background(Color(0xFF173B43), CircleShape)
+                                    .border(1.dp, Color(0xFF36E8E3).copy(alpha = 0.45f), CircleShape), contentAlignment = Alignment.Center) {
                                     Text(comment.optString("handle").take(1).uppercase().ifBlank { "A" }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
                                 Column(Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text("@${comment.optString("handle")}", color = Color(0xFF36E8E3), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                         if (comment.optString("handle") == video.handle.removePrefix("@")) {
-                                            Surface(color = Color(0xFFFF7A35), shape = RoundedCornerShape(4.dp)) {
+                                            Surface(color = Color(0xFF173B43), shape = RoundedCornerShape(6.dp)) {
                                                 Text("Creator", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
                                             }
                                         }
