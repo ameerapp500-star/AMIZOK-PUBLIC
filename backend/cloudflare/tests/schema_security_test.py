@@ -766,6 +766,10 @@ print("PASS: account deletion collects avatar, video, story, advertiser, and cre
 
 # API source-level regressions: bound JSON parsing and preserve streaming ranges.
 worker_source = Path("src/index.ts").read_text()
+# A sent message and its recipient notification must commit as one D1 batch.
+assert 'await env.AMIZOK_DB.batch([\n        env.AMIZOK_DB.prepare("INSERT INTO messages' in worker_source
+assert 'env.AMIZOK_DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) VALUES (?,?,?,?,?)")' in worker_source
+
 assert "const MAX_JSON_BODY_BYTES = 64 * 1024;" in worker_source
 assert "const reader = request.body.getReader();" in worker_source
 assert "if (total > MAX_JSON_BODY_BYTES)" in worker_source
