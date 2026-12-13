@@ -221,7 +221,10 @@ fun AmizokApp() {
     var trimStartSeconds by remember { mutableFloatStateOf(0f) }
     var trimEndSeconds by remember { mutableFloatStateOf(0f) }
     var hasSavedDraft by remember { mutableStateOf(false) }
+    var hasSavedImageDraft by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
+        val imageDraftPrefs = context.getSharedPreferences("amizok_image_draft", Context.MODE_PRIVATE)
+        hasSavedImageDraft = !imageDraftPrefs.getString("image_uri", null).isNullOrBlank()
         val prefs = context.getSharedPreferences("amizok_publish_draft", Context.MODE_PRIVATE)
         val savedUri = prefs.getString("video_uri", null)
         if (!savedUri.isNullOrBlank()) {
@@ -639,10 +642,28 @@ fun AmizokApp() {
                         shape = RoundedCornerShape(16.dp)
                     ) { Text("اختيار فيديو وتحريره", fontWeight = FontWeight.Bold) }
                     OutlinedButton(
-                        onClick = { showCreateOptions = false; imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp")) },
+                        onClick = {
+                            showCreateOptions = false
+                            if (hasSavedImageDraft) {
+                                val prefs = context.getSharedPreferences("amizok_image_draft", Context.MODE_PRIVATE)
+                                val savedUri = prefs.getString("image_uri", null)
+                                if (!savedUri.isNullOrBlank()) {
+                                    runCatching {
+                                        pendingImageUri = Uri.parse(savedUri)
+                                        publishCaption = prefs.getString("caption", "") ?: ""
+                                        publishVisibility = prefs.getString("visibility", "public") ?: "public"
+                                    }.onFailure { notice = "تعذر استرجاع مسودة الصورة." }
+                                } else {
+                                    hasSavedImageDraft = false
+                                    imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
+                                }
+                            } else {
+                                imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = RoundedCornerShape(16.dp)
-                    ) { Text("نشر صورة في الصفحة الرئيسية") }
+                    ) { Text(if (hasSavedImageDraft) "استكمال مسودة الصورة" else "نشر صورة في الصفحة الرئيسية") }
                     OutlinedButton(
                         onClick = { showCreateOptions = false; storyUploadPicker.launch(arrayOf("image/*", "video/*")) },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -924,18 +945,40 @@ fun AmizokApp() {
                             } else {
                                 videos.add(0, VideoItem(id = "local-image-${System.currentTimeMillis()}", creator = "حسابي", handle = "@my_account", caption = caption.ifBlank { "صورة جديدة على AMIZOK 📷" }, music = "صورة", likes = "0", comments = "0", shares = "0", backgroundStart = 0xFF24123C, backgroundEnd = 0xFF092C35, videoUri = selectedUri.toString(), mediaType = "image"))
                             }
+                            context.getSharedPreferences("amizok_image_draft", Context.MODE_PRIVATE).edit().clear().apply()
+                            hasSavedImageDraft = false
                             pendingImageUri = null
                             selectedTab = MainTab.Home
                             notice = "تم نشر الصورة في الصفحة الرئيسية."
                         } catch (error: Exception) {
-                            notice = error.message ?: "تعذر نشر الصورة."
+                            context.getSharedPreferences("amizok_image_draft", Context.MODE_PRIVATE).edit()
+                                .putString("image_uri", selectedUri.toString())
+                                .putString("caption", publishCaption)
+                                .putString("visibility", publishVisibility)
+                                .apply()
+                            hasSavedImageDraft = true
+                            notice = (error.message ?: "تعذر نشر الصورة.") + " تم الاحتفاظ بمسودة الصورة."
                         } finally {
                             isPublishing = false
                         }
                     }
                 }) { Text(if (isPublishing) "جارٍ النشر..." else "نشر الصورة") }
             },
-            dismissButton = { TextButton(enabled = !isPublishing, onClick = { pendingImageUri = null }) { Text("إلغاء") } }
+            dismissButton = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(enabled = !isPublishing, onClick = {
+                        context.getSharedPreferences("amizok_image_draft", Context.MODE_PRIVATE).edit()
+                            .putString("image_uri", selectedUri.toString())
+                            .putString("caption", publishCaption)
+                            .putString("visibility", publishVisibility)
+                            .apply()
+                        hasSavedImageDraft = true
+                        pendingImageUri = null
+                        notice = "تم حفظ مسودة الصورة على هذا الجهاز."
+                    }) { Text("حفظ كمسودة") }
+                    TextButton(enabled = !isPublishing, onClick = { pendingImageUri = null }) { Text("إلغاء") }
+                }
+            }
         )
     }
 
