@@ -839,6 +839,8 @@ api_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient
 assert '"/wallet?before=${enc(beforeCreatedAt)}&beforeId=${enc(beforeId)}"' in api_source
 assert "var loadingMoreWalletTransactions by remember" in android_source
 assert "val page = api.wallet(beforeCreatedAt, beforeId)" in android_source
+assert "val visibleTransactionCount = if (showAllWalletTransactions) transactions.length() else minOf(transactions.length(), 8)" in android_source
+
 assert 'Text(if (loadingMoreWalletTransactions) "جارٍ تحميل المزيد..." else "تحميل عمليات أقدم")' in android_source
 
 assert 'execute("/notifications", "DELETE")' in api_source
