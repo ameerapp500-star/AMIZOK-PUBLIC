@@ -15,6 +15,7 @@ db.executescript(Path("migrations/0009_profile_visits.sql").read_text())
 db.executescript(Path("migrations/0010_advertising.sql").read_text())
 db.executescript(Path("migrations/0011_platform_finances.sql").read_text())
 db.executescript(Path("migrations/0012_image_posts.sql").read_text())
+db.executescript(Path("migrations/0013_api_rate_limits.sql").read_text())
 
 users = [
     ("owner_public", "public_owner", 0),
@@ -114,10 +115,36 @@ required_tables = {
     "blocks", "reports", "sounds", "video_sounds", "video_views",
     "auth_identities", "google_auth_nonces", "video_shares", "video_reposts", "stories", "story_views", "wallet_accounts", "wallet_transactions",
     "advertiser_profiles", "ad_campaigns", "ad_campaign_events", "advertiser_payments", "advertiser_media", "platform_expenses",
+    "api_rate_limits",
 }
 tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 assert required_tables <= tables, required_tables - tables
 assert not list(db.execute("PRAGMA foreign_key_check"))
+
+# Rate-limit counters are isolated by endpoint, actor and fixed time window.
+db.execute(
+    "INSERT INTO api_rate_limits (bucket,actor_key,window_start,hit_count,expires_at) VALUES ('login','ip:test-hash',1000,1,1900)"
+)
+db.execute(
+    """INSERT INTO api_rate_limits (bucket,actor_key,window_start,hit_count,expires_at)
+       VALUES ('login','ip:test-hash',1000,1,1900)
+       ON CONFLICT(bucket,actor_key,window_start)
+       DO UPDATE SET hit_count=api_rate_limits.hit_count+1"""
+)
+assert db.execute(
+    "SELECT hit_count FROM api_rate_limits WHERE bucket='login' AND actor_key='ip:test-hash' AND window_start=1000"
+).fetchone() == (2,)
+assert db.execute(
+    "SELECT COUNT(*) FROM api_rate_limits WHERE bucket='register' AND actor_key='ip:test-hash'"
+).fetchone() == (0,)
+try:
+    db.execute(
+        "INSERT INTO api_rate_limits (bucket,actor_key,window_start,hit_count,expires_at) VALUES ('bad','actor',1000,-1,1900)"
+    )
+    raise AssertionError("Negative rate-limit counters must be rejected.")
+except sqlite3.IntegrityError:
+    pass
+
 
 # Google identities are provider-scoped, unique, and cascade with their AMIZOK account.
 db.execute(
