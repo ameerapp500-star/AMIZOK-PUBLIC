@@ -1501,6 +1501,47 @@ private fun ActionStat(icon: androidx.compose.ui.graphics.vector.ImageVector, va
 }
 
 @Composable
+private fun AmizokScreenHeader(
+    title: String,
+    subtitle: String,
+    eyebrow: String,
+    showStatus: Boolean = false
+) {
+    Row(
+        Modifier.fillMaxWidth()
+            .padding(bottom = 16.dp)
+            .background(
+                Brush.horizontalGradient(
+                    listOf(Color(0xFF142A38), Color(0xFF101923), Color(0xFF171923))
+                ),
+                RoundedCornerShape(22.dp)
+            )
+            .border(1.dp, Color(0xFF294553), RoundedCornerShape(22.dp))
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        AmizokBrandMark(Modifier.size(46.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(eyebrow, color = Color(0xFF65E6B8), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text(title, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
+            Text(subtitle, color = Color(0xFF9CB2C1), fontSize = 10.sp, maxLines = 1)
+        }
+        if (showStatus) {
+            Row(
+                Modifier.background(Color(0xFF123B35), RoundedCornerShape(20.dp))
+                    .padding(horizontal = 9.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(Modifier.size(6.dp).background(Color(0xFF65E6B8), CircleShape))
+                Text("نشط", color = Color(0xFFB8F7DF), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+@Composable
 private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
@@ -1587,17 +1628,12 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
             .sortedByDescending { it.value }.take(12).map { it.key }
     }
     Column(modifier.fillMaxSize().background(Color(0xFF08090D)).padding(horizontal = 16.dp, vertical = 14.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(11.dp)
-        ) {
-            AmizokBrandMark(Modifier.size(42.dp))
-            Column {
-                Text("استكشاف", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                Text("اكتشف الفيديوهات والحسابات والمواضيع الرائجة", color = Color(0xFF9CB2C1), fontSize = 11.sp)
-            }
-        }
+        AmizokScreenHeader(
+            title = "استكشاف",
+            subtitle = "اكتشف الفيديوهات والحسابات والمواضيع الرائجة",
+            eyebrow = "DISCOVER"
+        )
+
         if (api.isConfigured && api.isSignedIn) {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -2159,21 +2195,13 @@ private fun InboxPage(
     }
 
     Column(modifier.fillMaxSize().background(Color(0xFF08090D)).padding(18.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(11.dp)
-        ) {
-            AmizokBrandMark(Modifier.size(42.dp))
-            Column {
-                Text("AMIZOK", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                Text("مركز التواصل والإشعارات", color = Color(0xFF9CB2C1), fontSize = 11.sp)
-            }
-            Spacer(Modifier.weight(1f))
-            Box(
-                Modifier.size(8.dp).background(Color(0xFF25F4EE), CircleShape)
-            )
-        }
+        AmizokScreenHeader(
+            title = "AMIZOK",
+            subtitle = "مركز التواصل والإشعارات",
+            eyebrow = "YOUR COMMUNITY",
+            showStatus = true
+        )
+
         val unreadCount = notifications.count { it.optInt("is_read") != 1 }
         Row(
             modifier = Modifier.fillMaxWidth(),
