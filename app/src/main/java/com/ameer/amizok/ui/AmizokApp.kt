@@ -1588,7 +1588,35 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                     Surface(
                         onClick = {
                             selectedStory = story
-                            discoverScope.launch { runCatching { api.recordStoryView(story.optString("id")) } }
+                            val storyId = story.optString("id")
+                            val isOwnStory = story.optString("user_id") == currentUserId
+                            if (!isOwnStory && story.optInt("viewed") != 1) {
+                                stories = stories.map { item ->
+                                    if (item.optString("id") == storyId) {
+                                        JSONObject(item.toString()).put("viewed", 1)
+                                    } else item
+                                }
+                                discoverScope.launch {
+                                    try {
+                                        val result = api.recordStoryView(storyId)
+                                        val count = result.optInt("views", -1)
+                                        if (count >= 0) {
+                                            stories = stories.map { item ->
+                                                if (item.optString("id") == storyId) {
+                                                    JSONObject(item.toString()).put("view_count", count)
+                                                } else item
+                                            }
+                                        }
+                                    } catch (error: Exception) {
+                                        stories = stories.map { item ->
+                                            if (item.optString("id") == storyId) {
+                                                JSONObject(item.toString()).put("viewed", 0)
+                                            } else item
+                                        }
+                                        searchError = error.message ?: "تعذر تسجيل مشاهدة القصة."
+                                    }
+                                }
+                            }
                         },
                         color = Color(0xFF111F2A), shape = RoundedCornerShape(16.dp)
                     ) {
