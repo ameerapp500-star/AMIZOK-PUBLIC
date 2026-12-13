@@ -104,6 +104,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONArray
 import org.json.JSONObject
+
+private suspend fun <T> apiRequestResult(block: suspend () -> T): Result<T> = try {
+    Result.success(block())
+} catch (error: kotlinx.coroutines.CancellationException) {
+    throw error
+} catch (error: Exception) {
+    Result.failure(error)
+}
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 
@@ -338,7 +346,7 @@ fun AmizokApp() {
 
     LaunchedEffect(api.isConfigured, api.isSignedIn, followingOnly, savedMode, adProvince) {
         if (api.isConfigured && api.isSignedIn && !savedMode) {
-            runCatching { sponsoredAds = api.activeAds(adProvince) }
+            apiRequestResult { sponsoredAds = api.activeAds(adProvince) }
                 .onFailure { sponsoredAds = JSONArray() }
         } else {
             sponsoredAds = JSONArray()
@@ -348,7 +356,7 @@ fun AmizokApp() {
     LaunchedEffect(api.isConfigured) {
         if (api.isConfigured) {
             if (api.isSignedIn) {
-                runCatching {
+                apiRequestResult {
                     val current = api.currentUser().optJSONObject("user")
                     account = current
                     if (current != null) {
@@ -357,7 +365,7 @@ fun AmizokApp() {
                     }
                 }.onFailure { api.signOut() }
             }
-            runCatching {
+            apiRequestResult {
                 val remote = api.feed()
                 applyRemoteFeed(remote)
                 if (api.isSignedIn) {
@@ -449,13 +457,13 @@ fun AmizokApp() {
                 },
                 onAdImpression = { campaignId ->
                     if (api.isSignedIn && campaignId.isNotBlank()) scope.launch {
-                        runCatching { api.recordAdEvent(campaignId, "impression") }
+                        apiRequestResult { api.recordAdEvent(campaignId, "impression") }
                     }
                 },
                 onAdClick = { ad ->
                     val campaignId = ad.optString("id")
                     if (api.isSignedIn && campaignId.isNotBlank()) scope.launch {
-                        runCatching { api.recordAdEvent(campaignId, "click") }
+                        apiRequestResult { api.recordAdEvent(campaignId, "click") }
                     }
                     val destination = ad.optString("destination_url").ifBlank { "" }
                     val phone = ad.optString("contact_phone").ifBlank { "" }
@@ -473,7 +481,7 @@ fun AmizokApp() {
                 onExitSaved = {
                     savedMode = false
                     if (api.isConfigured) scope.launch {
-                        runCatching { val remote = api.feed(followingOnly); applyRemoteFeed(remote) }
+                        apiRequestResult { val remote = api.feed(followingOnly); applyRemoteFeed(remote) }
                     }
                 },
                 onFeedModeChange = { onlyFollowing ->
@@ -481,7 +489,7 @@ fun AmizokApp() {
                     followingOnly = onlyFollowing
                     if (onlyFollowing && api.isConfigured && !api.isSignedIn) showAuth = true
                     else if (api.isConfigured) scope.launch {
-                        runCatching {
+                        apiRequestResult {
                             val remote = api.feed(onlyFollowing)
                             applyRemoteFeed(remote)
                         }.onFailure { notice = it.message ?: "تعذر تحميل الخلاصة." }
@@ -497,7 +505,7 @@ fun AmizokApp() {
                     else {
                         if (willLike) liked.add(id) else liked.remove(id)
                         if (api.isConfigured && id.toLongOrNull() == null && !id.startsWith("local-")) {
-                            scope.launch { runCatching { api.like(id,willLike) }.onFailure { notice = it.message ?: "تعذر تحديث الإعجاب." } }
+                            scope.launch { apiRequestResult { api.like(id,willLike) }.onFailure { notice = it.message ?: "تعذر تحديث الإعجاب." } }
                         }
                     }
                 },
@@ -508,7 +516,7 @@ fun AmizokApp() {
                         if (willSave) saved.add(id) else saved.remove(id)
                         if (savedMode && !willSave) savedFeed.removeAll { it.id == id }
                         if (api.isConfigured && id.toLongOrNull() == null && !id.startsWith("local-")) {
-                            scope.launch { runCatching { api.save(id,willSave) }.onFailure { notice = it.message ?: "تعذر تحديث المحفوظات." } }
+                            scope.launch { apiRequestResult { api.save(id,willSave) }.onFailure { notice = it.message ?: "تعذر تحديث المحفوظات." } }
                         }
                     }
                 },
@@ -519,19 +527,19 @@ fun AmizokApp() {
                     else {
                         if (willFollow) followed.add(handle) else followed.remove(handle)
                         if (api.isConfigured && handle != "@my_account") {
-                            scope.launch { runCatching { api.follow(handle,willFollow) }.onFailure { notice = it.message ?: "تعذر تحديث المتابعة." } }
+                            scope.launch { apiRequestResult { api.follow(handle,willFollow) }.onFailure { notice = it.message ?: "تعذر تحديث المتابعة." } }
                         }
                     }
                 },
                 onView = { id, watchedMs ->
                     if (api.isConfigured && api.isSignedIn && id.toLongOrNull() == null && !id.startsWith("local-")) {
-                        scope.launch { runCatching { api.recordView(id,watchedMs) } }
+                        scope.launch { apiRequestResult { api.recordView(id,watchedMs) } }
                     }
                 },
                 onShare = { video ->
                     if (api.isConfigured && api.isSignedIn && video.id.toLongOrNull() == null && !video.id.startsWith("local-")) {
                         scope.launch {
-                            runCatching { api.recordShare(video.id) }
+                            apiRequestResult { api.recordShare(video.id) }
                                 .onSuccess { result ->
                                     val updated = video.copy(shares = result.optLong("shares").toString())
                                     val feedIndex = videos.indexOfFirst { it.id == video.id }
@@ -565,7 +573,7 @@ fun AmizokApp() {
                     } else if (api.isConfigured) {
                         privacyUpdating = true
                         scope.launch {
-                            runCatching { api.updateProfile(isPrivate = value) }
+                            apiRequestResult { api.updateProfile(isPrivate = value) }
                                 .onSuccess {
                                     privateAccount = value
                                     account = account?.let {
@@ -582,7 +590,7 @@ fun AmizokApp() {
                 },
                 onProfileSave = { name, newBio ->
                     if (api.isConfigured && api.isSignedIn) scope.launch {
-                        runCatching {
+                        apiRequestResult {
                             api.updateProfile(displayName = name, bio = newBio)
                             bio = newBio
                             account = account?.let { JSONObject(it.toString()).put("display_name", name).put("bio", newBio) }
@@ -592,7 +600,7 @@ fun AmizokApp() {
                 },
                 onSaved = {
                     if (api.isConfigured && api.isSignedIn) scope.launch {
-                        runCatching {
+                        apiRequestResult {
                             val remote = api.savedVideos()
                             savedFeed.clear(); savedFeed.addAll(remote)
                             savedMode = true
@@ -1070,7 +1078,7 @@ fun AmizokApp() {
                 account = user
                 showAuth = false
                 scope.launch {
-                    runCatching {
+                    apiRequestResult {
                         val current = api.currentUser().optJSONObject("user")
                         if (current != null) {
                             account = current
@@ -1107,7 +1115,7 @@ fun AmizokApp() {
                             showMore = false
                             if (video != null && api.isConfigured && api.isSignedIn) {
                                 scope.launch {
-                                    runCatching {
+                                    apiRequestResult {
                                         api.deleteVideo(video.id)
                                         videos.removeAll { it.id == video.id }
                                         savedFeed.removeAll { it.id == video.id }
@@ -1125,7 +1133,7 @@ fun AmizokApp() {
                         showMore = false
                         if (video != null && api.isConfigured && api.isSignedIn) {
                             scope.launch {
-                                runCatching { api.repost(video.id,true) }
+                                apiRequestResult { api.repost(video.id,true) }
                                     .onSuccess { notice = "تمت إعادة نشر الفيديو في حسابك." }
                                     .onFailure { notice = it.message ?: "تعذر إعادة نشر الفيديو." }
                             }
@@ -1137,7 +1145,7 @@ fun AmizokApp() {
                         showMore = false
                         if (video != null && api.isConfigured && api.isSignedIn) {
                             scope.launch {
-                                runCatching { api.report("video",video.id,"inappropriate") }
+                                apiRequestResult { api.report("video",video.id,"inappropriate") }
                                     .onSuccess { notice = "تم إرسال البلاغ للمراجعة." }
                                     .onFailure { notice = it.message ?: "تعذر إرسال البلاغ." }
                             }
@@ -1149,7 +1157,7 @@ fun AmizokApp() {
                         showMore = false
                         if (video != null && api.isConfigured && api.isSignedIn) {
                             scope.launch {
-                                runCatching {
+                                apiRequestResult {
                                     api.block(video.handle,true)
                                     val remote = api.feed(followingOnly)
                                     applyRemoteFeed(remote)
@@ -2103,7 +2111,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                         Row(
                             Modifier.fillMaxWidth().clickable {
                                 discoverScope.launch {
-                                    runCatching {
+                                    apiRequestResult {
                                         val details = api.userProfile(user.optString("handle"))
                                         val plans = api.subscriptionPlans(user.optString("handle"))
                                         profileDetails = details
@@ -2128,7 +2136,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                                         val handle = user.optString("handle")
                                         followStates[handle] = "busy"
                                         discoverScope.launch {
-                                            runCatching { api.follow(handle, true) }
+                                            apiRequestResult { api.follow(handle, true) }
                                                 .onSuccess { result -> followStates[handle] = result.optString("status", "accepted") }
                                                 .onFailure { followStates[handle] = ""; searchError = it.message ?: "تعذرت المتابعة." }
                                         }
