@@ -487,7 +487,37 @@ visible_stories = db.execute("""
 visible_ids = {row[0] for row in visible_stories}
 assert "story_public" in visible_ids and "story_private" in visible_ids, visible_ids
 assert "story_blocked" not in visible_ids and "story_expired" not in visible_ids, visible_ids
+
 print("PASS: story privacy, block filtering, and expiry visibility.")
+
+# Expiry cleanup is deliberately bounded: only rows whose media keys were
+# processed in the current 500-item batch may be deleted from D1.
+db.executemany(
+    "INSERT INTO stories (id,user_id,media_key,media_type,size_bytes,expires_at) VALUES (?,?,?,'image',100,'2000-01-01 00:00:00')",
+    [
+        (f"batch_expired_{i}", "owner_public", f"stories/batch_expired_{i}.jpg")
+        for i in range(502)
+    ],
+)
+batch = db.execute(
+    "SELECT id,media_key FROM stories WHERE expires_at<=CURRENT_TIMESTAMP ORDER BY expires_at ASC LIMIT 500"
+).fetchall()
+assert len(batch) == 500, len(batch)
+db.executemany("DELETE FROM stories WHERE id=?", [(row[0],) for row in batch])
+remaining_after_first_batch = db.execute(
+    "SELECT COUNT(*) FROM stories WHERE expires_at<=CURRENT_TIMESTAMP"
+).fetchone()[0]
+assert remaining_after_first_batch == 3, remaining_after_first_batch
+next_batch = db.execute(
+    "SELECT id,media_key FROM stories WHERE expires_at<=CURRENT_TIMESTAMP ORDER BY expires_at ASC LIMIT 500"
+).fetchall()
+assert len(next_batch) == 3, len(next_batch)
+db.executemany("DELETE FROM stories WHERE id=?", [(row[0],) for row in next_batch])
+assert db.execute(
+    "SELECT COUNT(*) FROM stories WHERE expires_at<=CURRENT_TIMESTAMP"
+).fetchone()[0] == 0
+print("PASS: expired-story cleanup removes only processed media rows and drains backlogs over multiple batches.")
+
 
 # Creator subscription plans: validate price bounds, one plan per creator, and pending is not active.
 db.execute("""INSERT INTO creator_subscription_plans
