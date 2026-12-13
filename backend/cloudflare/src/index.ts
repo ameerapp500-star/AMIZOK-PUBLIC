@@ -856,10 +856,12 @@ export default {
     if (method === "GET" && path === "/search") {
       const query = (url.searchParams.get("q") ?? "").trim().slice(0,80);
       if (query.length < 2) return reply({ users:[], videos:[] });
-      const pattern = "%" + query.replace(/[\\%_]/g, (ch) => "\\" + ch) + "%";
+      const escapedQuery = query.replace(/[\\%_]/g, (ch) => "\\" + ch);
+      const pattern = "%" + escapedQuery + "%";
+      const prefixPattern = escapedQuery + "%";
       const users = await env.AMIZOK_DB.prepare(
-        "SELECT id,handle,display_name,bio,is_private FROM users WHERE (lower(handle) LIKE lower(?) ESCAPE '\\' OR lower(display_name) LIKE lower(?) ESCAPE '\\') AND (? IS NULL OR id<>?) ORDER BY handle LIMIT 20"
-      ).bind(pattern,pattern,me,me).all();
+        "SELECT id,handle,display_name,bio,is_private FROM users WHERE (lower(handle) LIKE lower(?) ESCAPE '\\' OR lower(display_name) LIKE lower(?) ESCAPE '\\') AND (? IS NULL OR id<>?) ORDER BY CASE WHEN lower(handle)=lower(?) THEN 0 WHEN lower(handle) LIKE lower(?) ESCAPE '\\' THEN 1 WHEN lower(display_name)=lower(?) THEN 2 WHEN lower(display_name) LIKE lower(?) ESCAPE '\\' THEN 3 ELSE 4 END, lower(handle) LIMIT 20"
+      ).bind(pattern,pattern,me,me,query,prefixPattern,query,prefixPattern).all();
       const videos = await env.AMIZOK_DB.prepare(`
         SELECT v.id,v.caption,'/videos/' || v.id || '/media' AS media_url,v.media_type,v.duration_ms,v.created_at,
           u.handle,u.display_name,
