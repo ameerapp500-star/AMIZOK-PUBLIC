@@ -206,6 +206,7 @@ fun AmizokApp() {
     var showMore by remember { mutableStateOf(false) }
     var moreVideo by remember { mutableStateOf<VideoItem?>(null) }
     var privateAccount by remember { mutableStateOf(false) }
+    var privacyUpdating by remember { mutableStateOf(false) }
     var followingOnly by remember { mutableStateOf(false) }
     var bio by remember { mutableStateOf("أهلاً بيكم بحسابي على AMIZOK ✨") }
     var pendingVideoUri by remember { mutableStateOf<Uri?>(null) }
@@ -508,7 +509,7 @@ fun AmizokApp() {
             MainTab.Inbox -> InboxPage(api = api, onNeedAuth = { showAuth = true }, modifier = Modifier.padding(padding))
             MainTab.Profile -> ProfilePage(
                 videos.filter { it.handle == "@my_account" || it.creator == "حسابي" || it.handle == "@" + account?.optString("handle") },
-                liked.size, followed.size, saved.size, privateAccount, bio,
+                liked.size, followed.size, saved.size, privateAccount, privacyUpdating, bio,
                 account = account,
                 api = api,
                 apiConfigured = api.isConfigured,
@@ -516,10 +517,26 @@ fun AmizokApp() {
                 onAddFriends = { savedMode = false; selectedTab = MainTab.Discover },
                 onSignOut = { api.signOut(); account = null; liked.clear(); saved.clear(); followed.clear(); privateAccount = false },
                 onPrivateChange = { value ->
-                    privateAccount = value
-                    if (api.isConfigured && api.isSignedIn) scope.launch {
-                        runCatching { api.updateProfile(isPrivate = value) }
-                            .onFailure { notice = it.message ?: "تعذر تحديث الخصوصية." }
+                    if (privacyUpdating) {
+                        Unit
+                    } else if (api.isConfigured && !api.isSignedIn) {
+                        notice = "سجّل الدخول أولاً حتى نحدّث إعداد الخصوصية."
+                    } else if (api.isConfigured) {
+                        privacyUpdating = true
+                        scope.launch {
+                            runCatching { api.updateProfile(isPrivate = value) }
+                                .onSuccess {
+                                    privateAccount = value
+                                    account = account?.let {
+                                        JSONObject(it.toString()).put("is_private", if (value) 1 else 0)
+                                    }
+                                    notice = if (value) "تم تفعيل الحساب الخاص." else "أصبح الحساب عاماً."
+                                }
+                                .onFailure { notice = it.message ?: "تعذر تحديث الخصوصية؛ بقي الإعداد السابق." }
+                            privacyUpdating = false
+                        }
+                    } else {
+                        privateAccount = value
                     }
                 },
                 onProfileSave = { name, newBio ->
@@ -2502,7 +2519,7 @@ private fun ConversationDialog(
 @Composable
 private fun ProfilePage(
     myVideos: List<VideoItem>, likes: Int, following: Int, saved: Int,
-    privateAccount: Boolean, bio: String, account: JSONObject?, api: AmizokApiClient, apiConfigured: Boolean,
+    privateAccount: Boolean, privacyUpdating: Boolean, bio: String, account: JSONObject?, api: AmizokApiClient, apiConfigured: Boolean,
     onAuthClick: () -> Unit, onAddFriends: () -> Unit, onSignOut: () -> Unit,
     onPrivateChange: (Boolean) -> Unit, onProfileSave: (String, String) -> Unit, onSaved: () -> Unit
 ) {
@@ -3149,7 +3166,7 @@ private fun ProfilePage(
         historyError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text("حساب خاص", color = Color.White, modifier = Modifier.weight(1f))
-            Switch(checked = privateAccount, onCheckedChange = onPrivateChange)
+            Switch(checked = privateAccount, onCheckedChange = onPrivateChange, enabled = !privacyUpdating)
         }
         TextButton(onClick = {
             draftDisplayName = account?.optString("display_name").orEmpty()
