@@ -3421,7 +3421,7 @@ private fun ProfilePage(
                                     profileScope.launch {
                                         offlineBusyId = item.id
                                         offlineError = null
-                                        runCatching {
+                                        try {
                                             val source = item.videoUri ?: throw IllegalStateException("رابط الفيديو غير متوفر.")
                                             val safeId = item.id.replace(Regex("[^A-Za-z0-9_-]"), "_")
                                             val prefs = context.getSharedPreferences("amizok_offline_videos", Context.MODE_PRIVATE)
@@ -3478,8 +3478,13 @@ private fun ProfilePage(
                                             if (!previousFile.isNullOrBlank() && previousFile != file.name) File(context.filesDir, previousFile).delete()
                                             offlineRows = offlineRows.filterNot { it.id == item.id } + item.copy(videoUri = Uri.fromFile(file).toString())
                                             offlineError = "تم حفظ الفيديو دون إنترنت."
-                                        }.onFailure { offlineError = it.message ?: "تعذر حفظ الفيديو." }
-                                        offlineBusyId = null
+                                        } catch (failure: kotlinx.coroutines.CancellationException) {
+                                            throw failure
+                                        } catch (failure: Exception) {
+                                            offlineError = failure.message ?: "تعذر حفظ الفيديو."
+                                        } finally {
+                                            offlineBusyId = null
+                                        }
                                     }
                                 }
                             ) { Text(if (offlineBusyId == item.id) "جارٍ التنزيل" else "حفظ دون إنترنت", fontSize = 10.sp) }
