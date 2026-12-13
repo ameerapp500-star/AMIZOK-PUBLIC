@@ -1359,6 +1359,23 @@ private fun VideoCard(
                 Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Box(
+                    Modifier.size(48.dp).background(
+                        Brush.sweepGradient(listOf(Color(0xFF25F4EE), Color(0xFFFE2C55), Color(0xFF25F4EE))),
+                        CircleShape
+                    ).padding(2.dp).background(Color(0xFF151515), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(video.creator.take(1).uppercase().ifBlank { "A" }, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
+                }
+                if (video.handle != "@my_account") {
+                    Box(
+                        Modifier.padding(top = 3.dp).background(Color(0xFFFE2C55), CircleShape)
+                            .clickable { onFollow() }.padding(horizontal = 9.dp, vertical = 1.dp),
+                        contentAlignment = Alignment.Center
+                    ) { Text("+", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black) }
+                }
+                Spacer(Modifier.height(12.dp))
                 ActionStat(Icons.Default.Favorite, if (isLiked) "أعجبك" else video.likes, isLiked, onLike)
                 Spacer(Modifier.height(18.dp))
                 ActionStat(Icons.Default.ChatBubble, video.comments, false, onComment)
@@ -3341,6 +3358,7 @@ private fun CommentsDialog(
     var error by remember { mutableStateOf<String?>(null) }
     var myHandle by remember { mutableStateOf("") }
     var replyTo by remember { mutableStateOf<JSONObject?>(null) }
+    var newestFirst by remember { mutableStateOf(false) }
     val comments = remember(video.id) { mutableStateListOf<JSONObject>() }
     val scope = rememberCoroutineScope()
     val remoteVideo = api.isConfigured && video.id.toLongOrNull() == null && !video.id.startsWith("local-")
@@ -3405,8 +3423,27 @@ private fun CommentsDialog(
                             color = Color.White, fontSize = 12.sp, maxLines = 2)
                     }
                 }
-                LazyColumn(Modifier.weight(1f).padding(vertical = 12.dp)) {
-                    items(comments, key = { it.optString("id", it.optString("handle") + it.optString("body")) }) { comment ->
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    listOf(false to "الأعلى", true to "الأحدث").forEach { (newest, label) ->
+                        Surface(
+                            onClick = { newestFirst = newest },
+                            color = if (newestFirst == newest) Color(0xFF303039) else Color(0xFF171D24),
+                            shape = RoundedCornerShape(18.dp)
+                        ) {
+                            Text(label, color = Color.White, fontSize = 11.sp,
+                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp))
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text("${comments.size} تعليق", color = Color(0xFF9BAAB4), fontSize = 10.sp)
+                }
+                LazyColumn(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                    val orderedComments = if (newestFirst) comments.sortedByDescending { it.optString("created_at") } else comments.toList()
+                    items(orderedComments, key = { it.optString("id", it.optString("handle") + it.optString("body")) }) { comment ->
                         val parentId = comment.optString("parent_id")
                         Column(
                             Modifier.fillMaxWidth()
@@ -3455,6 +3492,18 @@ private fun CommentsDialog(
                     }
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    listOf("😂", "😍", "🔥", "👏", "🙏", "❤️", "😮", "🍕").forEach { emoji ->
+                        Text(
+                            emoji,
+                            fontSize = 23.sp,
+                            modifier = Modifier.clickable { draft = (draft + emoji).take(1000) }
+                        )
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = draft, onValueChange = { draft = it.take(1000) },
