@@ -1361,7 +1361,7 @@ private fun VideoCard(
 @Composable
 private fun ActionStat(icon: androidx.compose.ui.graphics.vector.ImageVector, value: String, active: Boolean, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onClick() }) {
-        Icon(icon, contentDescription = null, tint = if (active) Color(0xFF168CFF) else Color.White, modifier = Modifier.size(29.dp))
+        Icon(icon, contentDescription = null, tint = if (active) Color(0xFFFE2C55) else Color.White, modifier = Modifier.size(29.dp))
         Text(value, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
     }
 }
