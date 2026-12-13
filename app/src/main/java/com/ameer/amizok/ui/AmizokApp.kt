@@ -2180,7 +2180,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                                     .padding(12.dp)
                             ) {
                                 VideoThumbnail(video = video, api = api,
-                                    modifier = Modifier.fillMaxWidth().aspectRatio(0.72f).clip(RoundedCornerShape(9.dp)))
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(0.70f).clip(RoundedCornerShape(9.dp)))
                                 Spacer(Modifier.height(8.dp))
                                 Text(video.creator, color = Color(0xFF36E8E3), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
                                 Text(video.caption, color = Color.White, fontSize = 11.sp, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
@@ -3305,7 +3305,7 @@ private fun ProfilePage(
         ) {
             Column(
                 Modifier.fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF193342), Color(0xFF101923))))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF172B38), Color(0xFF0D141C))))
                     .padding(horizontal = 16.dp, vertical = 18.dp)
             ) {
                 Column(
@@ -3424,40 +3424,46 @@ private fun ProfilePage(
             }
         }
 
-        // Compact profile sections: a single segmented strip is easier to scan.
-        Row(
-            Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 8.dp)
-                .background(Color(0xFF101923), RoundedCornerShape(16.dp))
-                .border(1.dp, Color(0xFF263B49), RoundedCornerShape(16.dp))
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-            verticalAlignment = Alignment.CenterVertically
+        // New TikTok-inspired AMIZOK profile navigation: clean icon tabs with an active underline.
+        Column(
+            Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp)
+                .background(Color(0xFF0D141C), RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
         ) {
-            listOf(
-                Triple("videos", "▦", "الفيديوهات"),
-                Triple("saved", "♧", "المحفوظات"),
-                Triple("liked", "♡", "الإعجابات"),
-                Triple("private", "▣", "خاص")
-            ).forEach { (key, glyph, label) ->
-                val selected = profileTab == key
-                Column(
-                    Modifier.weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (selected) Color(0xFF1B4B56) else Color.Transparent)
-                        .clickable { profileTab = key }
-                        .padding(vertical = 9.dp, horizontal = 2.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(glyph, color = if (selected) Color(0xFF7EFFFF) else Color(0xFF8B9BA5), fontSize = 19.sp)
-                    Text(
-                        label,
-                        color = if (selected) Color.White else Color(0xFF9AAAB5),
-                        fontSize = 9.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        maxLines = 1
-                    )
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf(
+                    Triple("videos", "▦", "الفيديوهات"),
+                    Triple("saved", "♧", "المحفوظات"),
+                    Triple("liked", "♡", "الإعجابات"),
+                    Triple("private", "▣", "خاص")
+                ).forEach { (key, glyph, label) ->
+                    val selected = profileTab == key
+                    Column(
+                        Modifier.weight(1f).clickable { profileTab = key }
+                            .padding(top = 12.dp, bottom = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(glyph, color = if (selected) Color(0xFF36E8E3) else Color(0xFF82919D), fontSize = 23.sp)
+                        Text(
+                            label,
+                            color = if (selected) Color.White else Color(0xFF82919D),
+                            fontSize = 10.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1
+                        )
+                        Spacer(Modifier.height(9.dp))
+                        Box(
+                            Modifier.fillMaxWidth(0.58f).height(3.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(if (selected) Color(0xFF36E8E3) else Color.Transparent)
+                        )
+                    }
                 }
             }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF263744)))
         }
         if (profileTab == "videos") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
