@@ -247,6 +247,9 @@ class AmizokApiClient(context: Context) {
     suspend fun block(handle: String, blocked: Boolean): JSONObject =
         execute("/blocks", if (blocked) "POST" else "DELETE", jsonBody(JSONObject().put("handle", handle)))
 
+    suspend fun blockedUsers(): JSONArray =
+        execute("/blocks").optJSONArray("users") ?: JSONArray()
+
     suspend fun recordView(videoId: String, watchedMs: Long): JSONObject =
         execute("/videos/${enc(videoId)}/view", "POST", jsonBody(JSONObject().put("watchedMs", watchedMs)))
 
