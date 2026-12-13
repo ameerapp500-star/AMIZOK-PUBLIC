@@ -5,7 +5,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-// AMIZOK signature palette: deep charcoal with the original electric blue and green mark.
+// AMIZOK reference palette: deep charcoal, electric cyan and coral pink.
 private val AmizokColors = darkColorScheme(
     primary = Color(0xFF25F4EE),
     onPrimary = Color(0xFF061011),
