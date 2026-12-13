@@ -3262,204 +3262,88 @@ private fun ProfilePage(
         }
     }
     Column(
-        Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF101D29), Color(0xFF080B10), Color(0xFF080B10))))
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+        Modifier.fillMaxSize().background(Color(0xFF080B10)).verticalScroll(rememberScrollState())
     ) {
-        // Clean, compact profile header: keep secondary actions in the menu.
         Row(
-            Modifier.fillMaxWidth().padding(bottom = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
+            Modifier.fillMaxWidth().padding(start=18.dp,end=12.dp,top=12.dp,bottom=10.dp),
+            verticalAlignment=Alignment.CenterVertically
         ) {
-            AmizokBrandMark(
-                Modifier.size(40.dp)
-                    .border(1.dp, Color(0x5536E8E3), RoundedCornerShape(13.dp))
-            )
-            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("ملفي الشخصي", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("مساحتك على AMIZOK", color = Color(0xFF8FA5B3), fontSize = 10.sp)
+                Text("AMIZOK",color=Color(0xFF36E8E3),fontSize=11.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)
+                Text("الملف الشخصي",color=Color.White,fontSize=21.sp,fontWeight=FontWeight.ExtraBold)
             }
-            IconButton(
-                onClick = { profileMenu = true },
-                modifier = Modifier.size(40.dp).background(Color(0xFF14212C), CircleShape)
-                    .border(1.dp, Color(0xFF294553), CircleShape)
-            ) { Text("⋮", color = Color.White, fontSize = 23.sp) }
-            DropdownMenu(expanded = profileMenu, onDismissRequest = { profileMenu = false }) {
-                DropdownMenuItem(text = { Text("الإعدادات والخصوصية") }, onClick = { profileMenu = false; showProfileSettings = true })
-                DropdownMenuItem(text = { Text("رمز QR الخاص بي") }, onClick = { profileMenu = false; showQrCode = true })
-                DropdownMenuItem(text = { Text("مركز النشاط") }, onClick = { profileMenu = false; showActivityCenter = true })
-                DropdownMenuItem(text = { Text("سجل المشاهدة") }, onClick = { profileMenu = false; showHistory = true; profileScope.launch { profileRequest { historyVideos = api.historyVideos() }.onFailure { historyError = it.message } } })
-                DropdownMenuItem(text = { Text("الفيديوهات دون إنترنت") }, onClick = { profileMenu = false; showOfflineVideos = true })
-                if (account != null) DropdownMenuItem(text = { Text("تسجيل الخروج") }, onClick = { profileMenu = false; onSignOut() })
+            IconButton(onClick={profileMenu=true},modifier=Modifier.size(42.dp).clip(CircleShape).background(Color(0xFF14212C)).border(1.dp,Color(0xFF294553),CircleShape)) {
+                Text("⋮",color=Color.White,fontSize=23.sp)
+            }
+            DropdownMenu(expanded=profileMenu,onDismissRequest={profileMenu=false}) {
+                DropdownMenuItem(text={Text("الإعدادات والخصوصية")},onClick={profileMenu=false;showProfileSettings=true})
+                DropdownMenuItem(text={Text("رمز QR الخاص بي")},onClick={profileMenu=false;showQrCode=true})
+                DropdownMenuItem(text={Text("مركز النشاط")},onClick={profileMenu=false;showActivityCenter=true})
+                DropdownMenuItem(text={Text("سجل المشاهدة")},onClick={profileMenu=false;showHistory=true;profileScope.launch { profileRequest { historyVideos=api.historyVideos() }.onFailure { historyError=it.message } }})
+                DropdownMenuItem(text={Text("الفيديوهات دون إنترنت")},onClick={profileMenu=false;showOfflineVideos=true})
+                if(account!=null) DropdownMenuItem(text={Text("تسجيل الخروج")},onClick={profileMenu=false;onSignOut()})
             }
         }
-
-        // Profile identity card: avatar, name and bio share one visual hierarchy.
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFF111D28),
-            shape = RoundedCornerShape(26.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF294553))
-        ) {
-            Column(
-                Modifier.fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF172B38), Color(0xFF0D141C))))
-                    .padding(horizontal = 16.dp, vertical = 18.dp)
+        Column(Modifier.fillMaxWidth().padding(horizontal=18.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+            Box(
+                Modifier.size(100.dp).clickable(enabled=account!=null&&api.isSignedIn&&!uploadingAvatar){avatarPicker.launch(arrayOf("image/*"))}
+                    .background(Brush.sweepGradient(listOf(Color(0xFF36E8E3),Color(0xFF527BFF),Color(0xFFFF7188),Color(0xFF36E8E3))),CircleShape)
+                    .padding(3.dp).background(Color(0xFF080B10),CircleShape).padding(3.dp),
+                contentAlignment=Alignment.Center
             ) {
-                Column(
-                    Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(
-                        Modifier.size(104.dp)
-                            .clickable(enabled = account != null && api.isSignedIn && !uploadingAvatar) {
-                                avatarPicker.launch(arrayOf("image/*"))
-                            }
-                            .background(
-                                Brush.sweepGradient(listOf(Color(0xFF36E8E3), Color(0xFF527BFF), Color(0xFFFF7188), Color(0xFF36E8E3))),
-                                CircleShape
-                            )
-                            .padding(3.dp)
-                            .background(Color(0xFF08090D), CircleShape)
-                            .padding(3.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (avatarBitmap != null) {
-                            Image(
-                                avatarBitmap!!.asImageBitmap(),
-                                contentDescription = "صورة الحساب",
-                                modifier = Modifier.fillMaxSize().clip(CircleShape),
-                                contentScale = ContentScale.Crop
-                            )
-                        } else {
-                            Text(
-                                account?.optString("display_name")?.take(1)?.uppercase() ?: "A",
-                                color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Black
-                            )
-                        }
-                        if (uploadingAvatar) {
-                            Box(Modifier.fillMaxSize().background(Color(0xAA080B10), CircleShape), contentAlignment = Alignment.Center) {
-                                CircularProgressIndicator(Modifier.size(27.dp), color = Color(0xFF36E8E3), strokeWidth = 3.dp)
-                            }
-                        }
+                if(avatarBitmap!=null) Image(avatarBitmap!!.asImageBitmap(),contentDescription="صورة الحساب",modifier=Modifier.fillMaxSize().clip(CircleShape),contentScale=ContentScale.Crop)
+                else Text(account?.optString("display_name")?.take(1)?.uppercase()?: "A",color=Color.White,fontSize=35.sp,fontWeight=FontWeight.Black)
+                if(uploadingAvatar) Box(Modifier.fillMaxSize().background(Color(0xAA080B10),CircleShape),contentAlignment=Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(26.dp),color=Color(0xFF36E8E3),strokeWidth=3.dp)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.Center) {
+                Text(account?.optString("display_name","حسابي على AMIZOK")?:"حسابي على AMIZOK",color=Color.White,fontWeight=FontWeight.ExtraBold,fontSize=21.sp,maxLines=1)
+                if(account?.optBoolean("is_verified")==true) {
+                    Spacer(Modifier.width(6.dp))
+                    Box(Modifier.size(17.dp).background(Color(0xFF25BDF4),CircleShape),contentAlignment=Alignment.Center) {
+                        Text("✓",color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Black)
                     }
-                    Spacer(Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        Text(
-                            account?.optString("display_name", "حسابي على AMIZOK") ?: "حسابي على AMIZOK",
-                            color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp,
-                            maxLines = 1
-                        )
-                        if (account?.optBoolean("is_verified") == true) {
-                            Spacer(Modifier.width(6.dp))
-                            Box(Modifier.size(17.dp).background(Color(0xFF25BDF4), CircleShape), contentAlignment = Alignment.Center) {
-                                Text("✓", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black)
-                            }
-                        }
-                    }
-                    Text(
-                        "@${currentHandle.ifBlank { "my_account" }}",
-                        color = Color(0xFF8EDFE0), fontSize = 12.sp,
-                        modifier = Modifier.padding(top = 3.dp)
-                    )
-                    Text(
-                        bio.ifBlank { "أهلاً بيكم بحسابي على AMIZOK ✨" },
-                        color = Color(0xFFD5E0E7), fontSize = 12.sp, lineHeight = 18.sp,
-                        maxLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(top = 7.dp)
-                    )
-                }
-                if (account != null && api.isSignedIn) {
-                    Text(
-                        if (uploadingAvatar) "جارٍ رفع صورة الحساب..." else "اضغط على الصورة لتحديثها",
-                        color = if (uploadingAvatar) Color(0xFF36E8E3) else Color(0xFF65E6B8),
-                        fontSize = 10.sp,
-                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 9.dp)
-                    )
-                }
-                Spacer(Modifier.height(15.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Button(
-                        onClick = { editProfile = true },
-                        modifier = Modifier.weight(1f).height(44.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF17616A)),
-                        shape = RoundedCornerShape(14.dp)
-                    ) { Text("تعديل الملف", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp) }
-                    OutlinedButton(
-                        onClick = {
-                            val share = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, "AMIZOK • @${currentHandle}")
-                            }
-                            runCatching { context.startActivity(Intent.createChooser(share, "مشاركة الملف الشخصي")) }
-                        },
-                        modifier = Modifier.weight(1f).height(44.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF456273)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
-                    ) { Text("مشاركة الحساب", fontWeight = FontWeight.SemiBold, fontSize = 12.sp) }
                 }
             }
-        }
-
-        // One aligned statistics strip instead of separate floating counters.
-        Surface(
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-            color = Color(0xFF101923),
-            shape = RoundedCornerShape(18.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF263B49))
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 6.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ProfileCount(analytics?.optLong("following")?.toString() ?: following.toString(), "يتابع", Modifier.weight(1f))
-                Box(Modifier.width(1.dp).height(30.dp).background(Color(0xFF294553)))
-                ProfileCount(analytics?.optLong("followers")?.toString() ?: "0", "متابع", Modifier.weight(1f))
-                Box(Modifier.width(1.dp).height(30.dp).background(Color(0xFF294553)))
-                ProfileCount(analytics?.optLong("likes")?.toString() ?: likes.toString(), "إعجاب", Modifier.weight(1f))
+            Text("@${currentHandle.ifBlank { "my_account" }}",color=Color(0xFF36E8E3),fontSize=12.sp)
+            Text(bio.ifBlank{"أهلاً بيكم بحسابي على AMIZOK ✨"},color=Color(0xFFD0DCE4),fontSize=12.sp,lineHeight=18.sp,maxLines=3,textAlign=androidx.compose.ui.text.style.TextAlign.Center,modifier=Modifier.fillMaxWidth().padding(top=7.dp))
+            if(account!=null&&api.isSignedIn) Text(if(uploadingAvatar)"جارٍ رفع صورة الحساب..." else "اضغط على الصورة لتحديثها",color=Color(0xFF65E6B8),fontSize=10.sp,modifier=Modifier.padding(top=5.dp))
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)) {
+                Button(onClick={editProfile=true},modifier=Modifier.weight(1f).height(42.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF17616A)),shape=RoundedCornerShape(12.dp)) {
+                    Text("تعديل الملف",color=Color.White,fontWeight=FontWeight.Bold,fontSize=12.sp)
+                }
+                OutlinedButton(
+                    onClick={
+                        val share=Intent(Intent.ACTION_SEND).apply { type="text/plain";putExtra(Intent.EXTRA_TEXT,"AMIZOK • @${currentHandle}") }
+                        runCatching { context.startActivity(Intent.createChooser(share,"مشاركة الملف الشخصي")) }
+                    },
+                    modifier=Modifier.weight(1f).height(42.dp),shape=RoundedCornerShape(12.dp),
+                    border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF456273)),
+                    colors=ButtonDefaults.outlinedButtonColors(contentColor=Color.White)
+                ) { Text("مشاركة الحساب",fontWeight=FontWeight.Bold,fontSize=12.sp) }
             }
         }
-
-        // New TikTok-inspired AMIZOK profile navigation: clean icon tabs with an active underline.
-        Column(
-            Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 8.dp)
-                .background(Color(0xFF0D141C), RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                listOf(
-                    Triple("videos", "▦", "الفيديوهات"),
-                    Triple("saved", "♧", "المحفوظات"),
-                    Triple("liked", "♡", "الإعجابات"),
-                    Triple("private", "▣", "خاص")
-                ).forEach { (key, glyph, label) ->
-                    val selected = profileTab == key
-                    Column(
-                        Modifier.weight(1f).clickable { profileTab = key }
-                            .padding(top = 12.dp, bottom = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(glyph, color = if (selected) Color(0xFF36E8E3) else Color(0xFF82919D), fontSize = 23.sp)
-                        Text(
-                            label,
-                            color = if (selected) Color.White else Color(0xFF82919D),
-                            fontSize = 10.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1
-                        )
+        Surface(modifier=Modifier.fillMaxWidth().padding(start=18.dp,end=18.dp,top=16.dp),color=Color(0xFF111923),shape=RoundedCornerShape(16.dp),border=androidx.compose.foundation.BorderStroke(1.dp,Color(0xFF263B49))) {
+            Row(Modifier.fillMaxWidth().padding(vertical=13.dp,horizontal=4.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
+                ProfileCount(analytics?.optLong("following")?.toString()?:following.toString(),"يتابع",Modifier.weight(1f))
+                Box(Modifier.width(1.dp).height(30.dp).background(Color(0xFF294553)))
+                ProfileCount(analytics?.optLong("followers")?.toString()?:"0","متابع",Modifier.weight(1f))
+                Box(Modifier.width(1.dp).height(30.dp).background(Color(0xFF294553)))
+                ProfileCount(analytics?.optLong("likes")?.toString()?:likes.toString(),"إعجاب",Modifier.weight(1f))
+            }
+        }
+        Column(Modifier.fillMaxWidth().padding(top=18.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
+                listOf(Triple("videos","▦","الفيديوهات"),Triple("saved","♧","المحفوظات"),Triple("liked","♡","الإعجابات"),Triple("private","▣","خاص")).forEach { (key,glyph,label) ->
+                    val selected=profileTab==key
+                    Column(Modifier.weight(1f).clickable{profileTab=key}.padding(top=10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                        Text(glyph,color=if(selected)Color(0xFF36E8E3) else Color(0xFF82919D),fontSize=23.sp)
+                        Text(label,color=if(selected)Color.White else Color(0xFF82919D),fontSize=10.sp,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,maxLines=1)
                         Spacer(Modifier.height(9.dp))
-                        Box(
-                            Modifier.fillMaxWidth(0.58f).height(3.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(if (selected) Color(0xFF36E8E3) else Color.Transparent)
-                        )
+                        Box(Modifier.fillMaxWidth(0.58f).height(3.dp).clip(RoundedCornerShape(3.dp)).background(if(selected)Color(0xFF36E8E3) else Color.Transparent))
                     }
                 }
             }
