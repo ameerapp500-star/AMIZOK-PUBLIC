@@ -1489,6 +1489,8 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
     var selectedStory by remember { mutableStateOf<JSONObject?>(null) }
     var storyViewerRows by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var showStoryViewers by remember { mutableStateOf(false) }
+    var showStoryDeleteConfirm by remember { mutableStateOf(false) }
+    var deletingStoryId by remember { mutableStateOf<String?>(null) }
     var currentUserId by remember { mutableStateOf("") }
     val storyPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -1837,15 +1839,9 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
             confirmButton = {
                 Row {
                     if (story.optString("user_id") == currentUserId) {
-                        TextButton(onClick = {
-                            discoverScope.launch {
-                                runCatching {
-                                    api.deleteStory(storyId)
-                                    stories = stories.filterNot { it.optString("id") == storyId }
-                                    selectedStory = null
-                                }.onFailure { searchError = it.message ?: "تعذر حذف القصة." }
-                            }
-                        }) { Text("حذف القصة", color = MaterialTheme.colorScheme.error) }
+                        TextButton(onClick = { showStoryDeleteConfirm = true }) {
+                            Text("حذف القصة", color = MaterialTheme.colorScheme.error)
+                        }
                     }
                     if (story.optString("user_id") == currentUserId) {
                         TextButton(onClick = {
@@ -1860,6 +1856,41 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                     }
                     TextButton(onClick = { selectedStory = null }) { Text("إغلاق") }
                 }
+            }
+        )
+    }
+    if (showStoryDeleteConfirm && selectedStory != null) {
+        val pendingStoryId = selectedStory?.optString("id").orEmpty()
+        AlertDialog(
+            onDismissRequest = { if (deletingStoryId == null) showStoryDeleteConfirm = false },
+            title = { Text("تأكيد حذف القصة") },
+            text = { Text("متأكد تريد تحذف هاي القصة؟ ما تگدر تسترجعها بعد الحذف.") },
+            confirmButton = {
+                TextButton(
+                    enabled = deletingStoryId == null,
+                    onClick = {
+                        if (pendingStoryId.isNotBlank() && deletingStoryId == null) {
+                            deletingStoryId = pendingStoryId
+                            discoverScope.launch {
+                                runCatching {
+                                    api.deleteStory(pendingStoryId)
+                                    stories = stories.filterNot { it.optString("id") == pendingStoryId }
+                                    selectedStory = null
+                                    showStoryDeleteConfirm = false
+                                }.onFailure {
+                                    searchError = it.message ?: "تعذر حذف القصة."
+                                }
+                                deletingStoryId = null
+                            }
+                        }
+                    }
+                ) { Text(if (deletingStoryId == pendingStoryId) "جارٍ الحذف..." else "حذف نهائياً", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = deletingStoryId == null,
+                    onClick = { showStoryDeleteConfirm = false }
+                ) { Text("إلغاء") }
             }
         )
     }
