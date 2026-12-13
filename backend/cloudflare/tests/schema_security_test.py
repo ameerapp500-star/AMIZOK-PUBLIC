@@ -293,6 +293,36 @@ search_users = db.execute(
 ).fetchall()
 assert search_users[0][1] == "public_owner", search_users
 assert any(row[1] == "xpublic_owner" for row in search_users), search_users
+# Private-account bios stay hidden in discovery until the viewer is an accepted follower.
+db.execute(
+    "INSERT INTO users (id,handle,display_name,bio,is_private) VALUES ('search_private','public_private','Private Search','secret bio',1)"
+)
+private_search_sql = """SELECT id,handle,display_name,
+    CASE WHEN is_private=1 AND (? IS NULL OR id<>?)
+         AND NOT EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=users.id AND f.status='accepted')
+         THEN '' ELSE bio END AS bio,is_private
+    FROM users
+    WHERE (lower(handle) LIKE lower(?) ESCAPE '\\' OR lower(display_name) LIKE lower(?) ESCAPE '\\')
+      AND (? IS NULL OR id<>?)
+    ORDER BY CASE WHEN lower(handle)=lower(?) THEN 0
+                  WHEN lower(handle) LIKE lower(?) ESCAPE '\\' THEN 1
+                  WHEN lower(display_name)=lower(?) THEN 2
+                  WHEN lower(display_name) LIKE lower(?) ESCAPE '\\' THEN 3
+                  ELSE 4 END, lower(handle) LIMIT 20"""
+def search_private_bio(viewer_id):
+    return db.execute(
+        private_search_sql,
+        (viewer_id,viewer_id,viewer_id,"%public%","%public%",viewer_id,viewer_id,
+         "public","public%","public","public%"),
+    ).fetchone()
+assert search_private_bio(None)[3] == "", search_private_bio(None)
+assert search_private_bio("viewer")[3] == "", search_private_bio("viewer")
+db.execute(
+    "INSERT INTO follows (follower_id,followed_id,status) VALUES ('viewer','search_private','accepted')"
+)
+assert search_private_bio("viewer")[3] == "secret bio", search_private_bio("viewer")
+db.execute("DELETE FROM users WHERE id='search_private'")
+
 db.execute("DELETE FROM users WHERE id='search_partial'")
 search_videos = db.execute("""
     SELECT v.id,v.caption,'/videos/' || v.id || '/media' AS media_url,v.duration_ms,v.created_at,
