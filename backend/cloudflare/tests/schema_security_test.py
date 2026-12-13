@@ -28,34 +28,6 @@ db.executemany(
     [(uid, handle, handle, private) for uid, handle, private in users],
 )
 
-# Wallet gifts debit once, credit creator earnings through the DB trigger,
-# and create exactly one notification even when the same request is retried.
-db.executemany(
-    "INSERT INTO wallet_accounts (user_id,coins_balance) VALUES (?,?)",
-    [("viewer",100),("owner_public",0)],
-)
-def apply_gift(transaction_id, notification_id, sender, recipient, gift_code, coins, key):
-    db.execute(
-        "UPDATE wallet_accounts SET coins_balance=coins_balance-? WHERE user_id=? AND coins_balance>=? AND NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE sender_id=? AND idempotency_key=?)",
-        (coins,sender,coins,sender,key),
-    )
-    db.execute(
-        "INSERT INTO wallet_transactions (id,sender_id,recipient_id,gift_code,coins,idempotency_key) SELECT ?,?,?,?,?,? WHERE changes()=1",
-        (transaction_id,sender,recipient,gift_code,coins,key),
-    )
-    db.execute(
-        "INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) SELECT ?,?,?,?,? WHERE changes()=1",
-        (notification_id,recipient,sender,"gift",transaction_id),
-    )
-apply_gift("gift_tx_1","gift_notice_1","viewer","owner_public","heart",50,"gift-request-key-001")
-assert db.execute("SELECT coins_balance FROM wallet_accounts WHERE user_id='viewer'").fetchone() == (50,)
-assert db.execute("SELECT creator_earnings_coins FROM wallet_accounts WHERE user_id='owner_public'").fetchone() == (50,)
-apply_gift("gift_tx_retry","gift_notice_retry","viewer","owner_public","heart",50,"gift-request-key-001")
-assert db.execute("SELECT coins_balance FROM wallet_accounts WHERE user_id='viewer'").fetchone() == (50,)
-assert db.execute("SELECT creator_earnings_coins FROM wallet_accounts WHERE user_id='owner_public'").fetchone() == (50,)
-assert db.execute("SELECT COUNT(*) FROM wallet_transactions WHERE sender_id='viewer' AND idempotency_key='gift-request-key-001'").fetchone() == (1,)
-assert db.execute("SELECT COUNT(*) FROM notifications WHERE recipient_id='owner_public' AND kind='gift'").fetchone() == (1,)
-
 # Profile visits are unique per visitor per day and exclude self-visits at the API layer.
 db.execute("INSERT OR IGNORE INTO profile_visits (profile_id,visitor_id,visit_day) VALUES ('owner_public','viewer','2026-12-12')")
 db.execute("INSERT OR IGNORE INTO profile_visits (profile_id,visitor_id,visit_day) VALUES ('owner_public','viewer','2026-12-12')")
@@ -490,6 +462,33 @@ SELECT 'gift_tx_overdraft','viewer','owner_private','crown',100,'gift-overdraft'
 assert db.execute("SELECT COUNT(*) FROM wallet_transactions WHERE id='gift_tx_overdraft'").fetchone()[0] == 0
 assert db.execute("SELECT creator_earnings_coins FROM wallet_accounts WHERE user_id='owner_private'").fetchone()[0] == 30
 print("PASS: wallet gift debits, unique idempotency, no overdrafts, and creator earnings trigger.")
+
+# Retry safety: repeated delivery of the same gift creates one ledger row,
+# one creator-earnings credit and one recipient notification.
+db.execute("UPDATE wallet_accounts SET coins_balance=100 WHERE user_id='viewer'")
+db.execute("INSERT OR IGNORE INTO wallet_accounts (user_id,coins_balance) VALUES ('owner_public',0)")
+db.execute("UPDATE wallet_accounts SET creator_earnings_coins=0 WHERE user_id='owner_public'")
+def apply_gift_retry(transaction_id, notification_id, sender, recipient, gift_code, coins, key):
+    db.execute(
+        "UPDATE wallet_accounts SET coins_balance=coins_balance-? WHERE user_id=? AND coins_balance>=? AND NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE sender_id=? AND idempotency_key=?)",
+        (coins,sender,coins,sender,key),
+    )
+    db.execute(
+        "INSERT INTO wallet_transactions (id,sender_id,recipient_id,gift_code,coins,idempotency_key) SELECT ?,?,?,?,?,? WHERE changes()=1",
+        (transaction_id,sender,recipient,gift_code,coins,key),
+    )
+    db.execute(
+        "INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) SELECT ?,?,?,?,? WHERE changes()=1",
+        (notification_id,recipient,sender,"gift",transaction_id),
+    )
+apply_gift_retry("gift_retry_1","gift_notice_1","viewer","owner_public","heart",50,"gift-request-key-001")
+apply_gift_retry("gift_retry_2","gift_notice_2","viewer","owner_public","heart",50,"gift-request-key-001")
+assert db.execute("SELECT coins_balance FROM wallet_accounts WHERE user_id='viewer'").fetchone() == (50,)
+assert db.execute("SELECT creator_earnings_coins FROM wallet_accounts WHERE user_id='owner_public'").fetchone() == (50,)
+assert db.execute("SELECT COUNT(*) FROM wallet_transactions WHERE sender_id='viewer' AND idempotency_key='gift-request-key-001'").fetchone() == (1,)
+assert db.execute("SELECT COUNT(*) FROM notifications WHERE recipient_id='owner_public' AND kind='gift'").fetchone() == (1,)
+print("PASS: concurrent-style gift retries debit and credit once and create one notification.")
+
 
 # Story visibility follows private-account and block rules, and expired stories never surface.
 db.executemany(
