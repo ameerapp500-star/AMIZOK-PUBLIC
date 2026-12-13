@@ -44,7 +44,7 @@ The workflow no longer provisions or binds Cloudflare R2. Do not enable paid Clo
 ## API routes
 
 - `GET /health` — health check.
-- API abuse throttling is enforced per hashed client IP for login, registration and Google sign-in attempts, and per account for video/story/advertiser uploads and abuse reports. Expired counters are cleaned by the hourly Worker cron.
+- API abuse throttling uses hashed client-IP keys for login, registration and Google sign-in, and per-account limits for uploads, reports, profile changes, follows, comments, messaging, video engagement, story views/deletion, gifts, advertiser actions, password changes, and destructive account/history actions. Expired counters are cleaned by the hourly Worker cron.
 - `GET /admin/overview` — allowlisted admin-only overview of user/video totals, creator coin ledger totals, recent users, and recent reports. Access is denied unless the authenticated account handle is listed in the server-side `ADMIN_HANDLES` secret. `POST /admin/users/{id}/suspend` lets an allowlisted admin suspend or restore an account; suspended accounts are denied normal API access. Admins cannot suspend their own account.
 - `POST /advertiser/apply`, `GET /advertiser/me`, `POST /advertiser/media`, and `POST /advertiser/campaigns` — advertiser onboarding, media upload, and campaign submission. Campaigns support Iraqi province targeting and 7/15/30-day packages; they remain hidden until advertiser approval, campaign review, and full payment are recorded.
 - `GET /ads/active?province=...` and `POST /ads/{id}/impression|click` — deliver approved sponsored campaigns and record deduplicated signed-in viewer events.
