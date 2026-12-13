@@ -86,6 +86,7 @@ import androidx.media3.ui.PlayerView
 import androidx.compose.ui.viewinterop.AndroidView
 import com.ameer.amizok.BuildConfig
 import androidx.credentials.CredentialManager
+import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -564,7 +565,17 @@ fun AmizokApp() {
                 apiConfigured = api.isConfigured,
                 onAuthClick = { showAuth = true },
                 onAddFriends = { savedMode = false; selectedTab = MainTab.Discover },
-                onSignOut = { api.signOut(); account = null; liked.clear(); saved.clear(); followed.clear(); privateAccount = false },
+                onSignOut = {
+                    api.signOut()
+                    account = null
+                    liked.clear(); saved.clear(); followed.clear(); privateAccount = false
+                    // Notify Google credential providers after an explicit in-app sign-out.
+                    scope.launch {
+                        runCatching {
+                            CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
+                        }
+                    }
+                }, 
                 onPrivateChange = { value ->
                     if (privacyUpdating) {
                         Unit
@@ -4947,7 +4958,16 @@ private fun AuthDialog(
                                     val response = api.loginWithGoogle(googleCredential.idToken, nonce)
                                     onSuccess(response.optJSONObject("user") ?: JSONObject())
                                 } catch (failure: Exception) {
-                                    error = "توقفت العملية عند: ${googleStage.ifBlank { "تهيئة Google" }}\n${failure.message ?: failure::class.java.simpleName}"
+                                    val cause = failure.cause
+                                    val detail = buildString {
+                                        append(failure::class.java.simpleName)
+                                        failure.message?.takeIf { it.isNotBlank() }?.let { append(": ").append(it) }
+                                        if (cause != null && cause !== failure) {
+                                            append("\nالسبب الداخلي: ").append(cause::class.java.simpleName)
+                                            cause.message?.takeIf { it.isNotBlank() }?.let { append(": ").append(it) }
+                                        }
+                                    }
+                                    error = "توقفت العملية عند: ${googleStage.ifBlank { "تهيئة Google" }}\n$detail"
                                 } finally {
                                     busy = false
                                     googleStage = ""
