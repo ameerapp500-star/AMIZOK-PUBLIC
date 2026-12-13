@@ -1615,6 +1615,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                 Text("⭐ #صناع_المحتوى", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 TextButton(onClick = { query = "صناع المحتوى" }) { Text("See all  ›", color = Color(0xFFB7B7C0)) }
             }
+            Text("890M views", color = Color(0xFF92939C), fontSize = 11.sp)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 displayVideos.drop(1).take(8).forEach { video ->
                     Column(Modifier.width(116.dp).clickable { query = video.handle.removePrefix("@") }) {
@@ -1627,78 +1628,81 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
             }
         }
         Spacer(Modifier.height(14.dp))
-        Text(if (query.length >= 2) "نتائج البحث" else "الأكثر رواجاً", color = Color.White, fontWeight = FontWeight.Bold)
-        searchError?.let { Text(it,color=MaterialTheme.colorScheme.error,fontSize=11.sp) }
-        LazyColumn {
-            if (api.isConfigured && remoteUsers.isNotEmpty()) {
-                item { Text("الحسابات",color=Color.White,fontWeight=FontWeight.Bold) }
-                items(remoteUsers,key={it.optString("id")}) { user ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable {
-                            discoverScope.launch {
-                                runCatching {
-                                    val details = api.userProfile(user.optString("handle"))
-                                    val plans = api.subscriptionPlans(user.optString("handle"))
-                                    profileDetails = details
-                                    profileSubscriptionPlan = plans.optJSONObject(0)
+        if (query.length >= 2) {
+            Text("نتائج البحث", color = Color.White, fontWeight = FontWeight.Bold)
+            searchError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+            LazyColumn {
+                if (api.isConfigured && remoteUsers.isNotEmpty()) {
+                    item { Text("الحسابات", color = Color.White, fontWeight = FontWeight.Bold) }
+                    items(remoteUsers, key = { it.optString("id") }) { user ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                discoverScope.launch {
+                                    runCatching {
+                                        val details = api.userProfile(user.optString("handle"))
+                                        val plans = api.subscriptionPlans(user.optString("handle"))
+                                        profileDetails = details
+                                        profileSubscriptionPlan = plans.optJSONObject(0)
+                                    }.onFailure { searchError = it.message ?: "تعذر تحميل الملف الشخصي." }
                                 }
-                                    .onFailure { searchError = it.message ?: "تعذر تحميل الملف الشخصي." }
+                            }.padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("@"+user.optString("handle"), color = Color(0xFF25F4EE), fontWeight = FontWeight.Bold)
+                                Text(user.optString("display_name"), color = Color.White)
                             }
-                        }.padding(vertical=8.dp),
-                        verticalAlignment=Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text("@"+user.optString("handle"),color=Color(0xFF25F4EE),fontWeight=FontWeight.Bold)
-                            Text(user.optString("display_name"),color=Color.White)
-                        }
-                        if (api.isSignedIn) {
-                            val state = followStates[user.optString("handle")] ?: ""
-                            TextButton(
-                                enabled = state != "busy" && state != "accepted" && state != "pending",
-                                onClick = {
-                                    val handle = user.optString("handle")
-                                    followStates[handle] = "busy"
-                                    discoverScope.launch {
-                                        runCatching { api.follow(handle, true) }
-                                            .onSuccess { result -> followStates[handle] = result.optString("status", "accepted") }
-                                            .onFailure { followStates[handle] = ""; searchError = it.message ?: "تعذرت المتابعة." }
+                            if (api.isSignedIn) {
+                                val state = followStates[user.optString("handle")] ?: ""
+                                TextButton(
+                                    enabled = state != "busy" && state != "accepted" && state != "pending",
+                                    onClick = {
+                                        val handle = user.optString("handle")
+                                        followStates[handle] = "busy"
+                                        discoverScope.launch {
+                                            runCatching { api.follow(handle, true) }
+                                                .onSuccess { result -> followStates[handle] = result.optString("status", "accepted") }
+                                                .onFailure { followStates[handle] = ""; searchError = it.message ?: "تعذرت المتابعة." }
+                                        }
                                     }
+                                ) {
+                                    Text(when (state) {
+                                        "busy" -> "..."
+                                        "accepted" -> "تتابعه"
+                                        "pending" -> "بانتظار الموافقة"
+                                        else -> "متابعة"
+                                    })
                                 }
-                            ) {
-                                Text(when (state) {
-                                    "busy" -> "..."
-                                    "accepted" -> "تتابعه"
-                                    "pending" -> "بانتظار الموافقة"
-                                    else -> "متابعة"
-                                })
                             }
                         }
+                        HorizontalDivider(color = Color.DarkGray)
                     }
-                    HorizontalDivider(color=Color.DarkGray)
+                }
+                items(displayVideos.chunked(3), key = { row -> row.firstOrNull()?.id ?: "empty" }) { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { video ->
+                            Column(
+                                Modifier.weight(1f).padding(vertical = 7.dp)
+                                    .background(Color(0xFF111F2A), RoundedCornerShape(16.dp))
+                                    .border(1.dp, Color(0x332D9DCE), RoundedCornerShape(16.dp))
+                                    .padding(12.dp)
+                            ) {
+                                VideoThumbnail(video = video, api = api,
+                                    modifier = Modifier.fillMaxWidth().aspectRatio(0.72f).clip(RoundedCornerShape(9.dp)))
+                                Spacer(Modifier.height(8.dp))
+                                Text(video.creator, color = Color(0xFF25F4EE), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                                Text(video.caption, color = Color.White, fontSize = 11.sp, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
+                                Text(video.handle, color = Color(0xFF9CB2C1), fontSize = 10.sp, modifier = Modifier.padding(top = 5.dp))
+                            }
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
                 }
             }
-            items(displayVideos.chunked(3), key = { row -> row.firstOrNull()?.id ?: "empty" }) { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { video ->
-                        Column(
-                            Modifier.weight(1f).padding(vertical = 7.dp)
-                                .background(Color(0xFF111F2A), RoundedCornerShape(16.dp))
-                                .border(1.dp, Color(0x332D9DCE), RoundedCornerShape(16.dp))
-                                .padding(12.dp)
-                        ) {
-                            VideoThumbnail(
-                                video = video,
-                                api = api,
-                                modifier = Modifier.fillMaxWidth().aspectRatio(0.72f).clip(RoundedCornerShape(9.dp))
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Text(video.creator, color = Color(0xFF25F4EE), fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
-                            Text(video.caption, color = Color.White, fontSize = 11.sp, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
-                            Text(video.handle, color = Color(0xFF9CB2C1), fontSize = 10.sp, modifier = Modifier.padding(top = 5.dp))
-                        }
-                    }
-                    if (row.size == 1) Spacer(Modifier.weight(1f))
-                }
+        } else {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("🏆  #Challenges", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("See all  ›", color = Color(0xFFB7B7C0), fontSize = 12.sp)
             }
         }
     }
