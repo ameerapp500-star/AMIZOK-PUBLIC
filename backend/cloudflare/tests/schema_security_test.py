@@ -699,4 +699,8 @@ assert 'INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) SELE
 assert "const concurrent=await env.AMIZOK_DB.prepare(" in worker_source
 assert "concurrent.recipient_id !== recipient.id || concurrent.gift_code !== giftCode" in worker_source
 assert "duplicate:true,transactionId:concurrent.id" in worker_source
-print("PASS: JSON request size limits, media byte-range forwarding, avatar throttling, and atomic wallet gift retry handling are present.")
+assert '"user","video","comment","message","story"' in worker_source
+assert 'SELECT user_id FROM stories WHERE id=? AND expires_at>CURRENT_TIMESTAMP' in worker_source
+assert 'CANNOT_REPORT_OWN_CONTENT' in worker_source
+assert "INSERT INTO reports (id,reporter_id,target_type,target_id,reason)" in worker_source
+print("PASS: JSON limits, media ranges, avatar throttling, wallet retry safety, and story-report authorization are present.")
