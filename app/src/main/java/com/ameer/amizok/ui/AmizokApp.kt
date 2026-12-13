@@ -2837,7 +2837,22 @@ private fun ProfilePage(
                 Text("المحفظة والهدايا")
             }
             walletError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
-            OutlinedButton(onClick = { planMessage = null; showPlanEditor = true }, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = {
+                creatorPlan?.let { plan ->
+                    planTitle = plan.optString("title", "داعم المنشئ")
+                    planDescription = plan.optString("description")
+                    planPrice = plan.optInt("monthly_price_minor", 499).toString()
+                    val perks = plan.optJSONArray("perks") ?: JSONArray()
+                    planPerks = (0 until perks.length()).map { perks.optString(it) }.joinToString(", ")
+                } ?: run {
+                    planTitle = "داعم المنشئ"
+                    planDescription = ""
+                    planPrice = "499"
+                    planPerks = ""
+                }
+                planMessage = null
+                showPlanEditor = true
+            }, modifier = Modifier.fillMaxWidth()) {
                 Text(if (creatorPlan == null) "إعداد اشتراك المنشئ" else "إدارة اشتراك المنشئ")
             }
             creatorPlan?.let {
@@ -2896,6 +2911,7 @@ private fun ProfilePage(
                         OutlinedTextField(value = planDescription, onValueChange = { planDescription = it.take(240) }, label = { Text("وصف الخطة") }, minLines = 2)
                         OutlinedTextField(value = planPrice, onValueChange = { planPrice = it.filter { ch -> ch.isDigit() }.take(5) }, label = { Text("السعر الشهري بالسنت الأمريكي") }, singleLine = true)
                         OutlinedTextField(value = planPerks, onValueChange = { planPerks = it.take(220) }, label = { Text("المزايا، افصل بينها بفاصلة") }, minLines = 2)
+                        Text("السعر: ${(planPrice.toIntOrNull() ?: 0) / 100.0} دولار شهرياً • المزايا: ${planPerks.split(",").count { it.isNotBlank() }.coerceAtMost(4)}/4", color = Color(0xFF25F4EE), fontSize = 11.sp)
                         Text("مثال: 499 = 4.99 دولار. إعداد الخطة لا يفعّل الدفع أو العضوية؛ يحتاج ربط مزود دفع موثوق.", color = Color.LightGray, fontSize = 11.sp)
                         planMessage?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
                     }
