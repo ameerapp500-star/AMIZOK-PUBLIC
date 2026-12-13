@@ -3280,7 +3280,7 @@ private fun CommentsDialog(
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             color = Color(0xFF08090D),
             modifier = Modifier.fillMaxWidth().fillMaxHeight(0.84f).padding(top = 18.dp)
-                .border(1.dp, Color(0x553F3F3F), RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                .border(1.dp, Color(0x553F5968), RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
         ) {
             Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
