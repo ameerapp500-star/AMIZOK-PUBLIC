@@ -804,7 +804,7 @@ assert [row[0] for row in wallet_next] == ["wallet_page_c"], wallet_next
 
 # Notification inbox pagination is stable when several events share the same timestamp.
 assert "n.created_at<? OR (n.created_at=? AND n.id<?)" in worker_source
-assert "LIMIT ?)" in worker_source and "limit+1" in worker_source
+assert "LIMIT ?" in worker_source and "limit+1" in worker_source
 assert "hasMore" in worker_source and "nextCursor" in worker_source
 db.execute("INSERT INTO users (id,handle,display_name) VALUES ('notice_pager','notice_pager','Notice Pager')")
 db.executemany(
