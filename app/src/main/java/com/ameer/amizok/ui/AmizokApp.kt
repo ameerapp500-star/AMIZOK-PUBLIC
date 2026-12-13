@@ -2217,6 +2217,10 @@ private fun ProfilePage(
     var showOfflineVideos by remember { mutableStateOf(false) }
     var showQrCode by remember { mutableStateOf(false) }
     var showProfileSettings by remember { mutableStateOf(false) }
+    var showBlockedAccounts by remember { mutableStateOf(false) }
+    var blockedRows by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var blockedAccountsLoading by remember { mutableStateOf(false) }
+    var blockedAccountsError by remember { mutableStateOf<String?>(null) }
     var offlinePlayerVideo by remember { mutableStateOf<VideoItem?>(null) }
     var activityRows by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var requestRows by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
@@ -2804,6 +2808,58 @@ private fun ProfilePage(
                 confirmButton = { TextButton(onClick = { profileMenu = false }) { Text("إغلاق") } }
             )
         }
+        if (showBlockedAccounts) {
+            AlertDialog(
+                onDismissRequest = { showBlockedAccounts = false },
+                title = { Text("Blocked accounts") },
+                text = {
+                    Column(
+                        Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (blockedAccountsLoading) {
+                            Box(Modifier.fillMaxWidth().padding(18.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(color = Color(0xFF25F4EE))
+                            }
+                        }
+                        blockedAccountsError?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                        }
+                        if (!blockedAccountsLoading && blockedAccountsError == null && blockedRows.isEmpty()) {
+                            Text("ما عندك أي حساب محظور حالياً.", color = Color.LightGray, fontSize = 13.sp)
+                        }
+                        blockedRows.forEach { blocked ->
+                            Row(
+                                Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(blocked.optString("display_name").ifBlank { blocked.optString("handle") }, color = Color.White, fontWeight = FontWeight.SemiBold)
+                                    Text("@${blocked.optString("handle")}", color = Color.LightGray, fontSize = 11.sp)
+                                }
+                                TextButton(
+                                    enabled = !blockedAccountsLoading,
+                                    onClick = {
+                                        profileScope.launch {
+                                            blockedAccountsError = null
+                                            runCatching { api.block(blocked.optString("handle"), false) }
+                                                .onSuccess {
+                                                    blockedRows = blockedRows.filterNot { row -> row.optString("id") == blocked.optString("id") }
+                                                }
+                                                .onFailure { blockedAccountsError = it.message ?: "تعذر إلغاء الحظر." }
+                                        }
+                                    }
+                                ) { Text("إلغاء الحظر", color = Color(0xFF25F4EE), fontSize = 11.sp) }
+                            }
+                            HorizontalDivider(color = Color(0x223F3F3F))
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { showBlockedAccounts = false }) { Text("إغلاق") }
+                }
+            )
+        }
         if (showActivityCenter) {
             AlertDialog(
                 onDismissRequest = { showActivityCenter = false },
@@ -2958,6 +3014,35 @@ private fun ProfilePage(
                                         Text("♙", color = Color.White, fontSize = 20.sp, modifier = Modifier.width(34.dp))
                                         Text("Privacy", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
                                         Switch(checked = privateAccount, onCheckedChange = onPrivateChange)
+                                    }
+                                    HorizontalDivider(color = Color(0x223F3F3F))
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable {
+                                            if (!api.isSignedIn) {
+                                                showProfileSettings = false
+                                                onAuthClick()
+                                            } else {
+                                                blockedAccountsLoading = true
+                                                blockedAccountsError = null
+                                                showBlockedAccounts = true
+                                                profileScope.launch {
+                                                    runCatching { api.blockedUsers() }
+                                                        .onSuccess { rows ->
+                                                            blockedRows = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                                                        }
+                                                        .onFailure { blockedAccountsError = it.message ?: "تعذر تحميل قائمة المحظورين." }
+                                                    blockedAccountsLoading = false
+                                                }
+                                            }
+                                        }.padding(vertical = 13.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("⊘", color = Color.White, fontSize = 20.sp, modifier = Modifier.width(34.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text("Blocked accounts", color = Color.White, fontSize = 14.sp)
+                                            Text("Review and unblock accounts", color = Color(0xFF9AABB5), fontSize = 10.sp)
+                                        }
+                                        Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
                                     }
                                     HorizontalDivider(color = Color(0x223F3F3F))
                                     Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
