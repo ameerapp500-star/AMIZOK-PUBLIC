@@ -944,3 +944,23 @@ assert 'return "ip:" + b64(new Uint8Array(digest)).slice(0, 32)' in worker_sourc
 assert 'ctx.waitUntil(Promise.all([' in worker_source
 
 print("PASS: JSON limits, media ranges, avatar throttling, wallet retries, story and message reports, and streamed story upload bounds are present.")
+
+
+# Android client/backend contract checks for inbox, block list, and wallet paging.
+# Keep these routes in sync so the app does not expose actions that the Worker cannot serve.
+assert 'suspend fun notificationsPage(beforeCreatedAt: String? = null, beforeId: String? = null)' in api_source
+assert 'suspend fun clearNotifications(): JSONObject' in api_source
+assert 'suspend fun deleteConversation(conversationId: String): JSONObject' in api_source
+assert 'suspend fun blockedUsers(): JSONArray' in api_source
+assert 'suspend fun wallet(beforeCreatedAt: String? = null, beforeId: String? = null)' in api_source
+assert 'if (method === "DELETE" && path === "/notifications")' in worker_source
+assert 'const conversationDeleteMatch = path.match(/^\\/conversations\\/([^/]+)$/)' in worker_source
+assert 'if (conversationDeleteMatch && method === "DELETE")' in worker_source
+assert 'if (method === "GET" && path === "/blocks")' in worker_source
+assert 'if (method === "DELETE" && path === "/blocks")' in worker_source
+assert 'const beforeCreatedAt=String(url.searchParams.get("before") ?? "")' in worker_source
+assert 'const beforeId=String(url.searchParams.get("beforeId") ?? "")' in worker_source
+assert 'nextCursor' in worker_source
+assert 'api.deleteConversation(conversationId)' in android_source
+assert 'api.blockedUsers()' in android_source or 'api.block(' in android_source
+print("PASS: Android inbox, conversation deletion, block-list and wallet/notification paging contracts.")
