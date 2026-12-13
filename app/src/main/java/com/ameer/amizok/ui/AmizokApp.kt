@@ -364,7 +364,15 @@ fun AmizokApp() {
         containerColor = Color.Black,
         bottomBar = {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            NavigationBar(containerColor = Color(0xFF08090D), contentColor = Color.White) {
+            NavigationBar(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .border(1.dp, Color(0xFF263642), RoundedCornerShape(24.dp)),
+                containerColor = Color(0xFF101820),
+                contentColor = Color.White,
+                tonalElevation = 10.dp,
+                windowInsets = WindowInsets(0.dp)
+            ) {
                 MainTab.entries.forEach { tab ->
                     val icon = when (tab) {
                         MainTab.Home -> Icons.Default.Home
@@ -384,7 +392,7 @@ fun AmizokApp() {
                             }
                         },
                         icon = { Icon(icon, contentDescription = tab.label, modifier = Modifier.size(if (tab == MainTab.Create) 29.dp else 22.dp)) },
-                        label = { Text(tab.label, fontSize = 10.sp) },
+                        label = { Text(tab.label, fontSize = 10.sp, fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = Color(0xFF25F4EE),
                             selectedTextColor = Color.White,
@@ -1196,8 +1204,10 @@ private fun VideoFeed(
                     Text("المحفوظات", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
             } else {
-                Text("▣", color = Color.White, fontSize = 23.sp,
-                    modifier = Modifier.clickable { onCreateCamera() })
+                AmizokBrandMark(
+                    Modifier.size(38.dp).clickable { onCreateCamera() }
+                        .border(1.dp, Color(0xFF25F4EE).copy(alpha = 0.55f), RoundedCornerShape(11.dp))
+                )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Text("Following", color = if (followingOnly) Color.White else Color.LightGray,
                         fontSize = 15.sp, modifier = Modifier.clickable { onFeedModeChange(true) })
@@ -2150,6 +2160,21 @@ private fun InboxPage(
     }
 
     Column(modifier.fillMaxSize().background(Color(0xFF08090D)).padding(18.dp)) {
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
+            AmizokBrandMark(Modifier.size(42.dp))
+            Column {
+                Text("AMIZOK", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                Text("مركز التواصل والإشعارات", color = Color(0xFF9CB2C1), fontSize = 11.sp)
+            }
+            Spacer(Modifier.weight(1f))
+            Box(
+                Modifier.size(8.dp).background(Color(0xFF25F4EE), CircleShape)
+            )
+        }
         val unreadCount = notifications.count { it.optInt("is_read") != 1 }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -2710,6 +2735,8 @@ private fun ProfilePage(
     }
     Column(Modifier.fillMaxSize().background(Color(0xFF08090D)).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            AmizokBrandMark(Modifier.size(34.dp).border(1.dp, Color(0xFF25F4EE).copy(alpha = 0.55f), RoundedCornerShape(10.dp)))
+            Spacer(Modifier.width(9.dp))
             IconButton(onClick = { profileMenu = true }) {
                 Text("‹", color = Color.White, fontSize = 30.sp)
             }
@@ -3906,6 +3933,25 @@ Text("Content & Activity", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bo
                 confirmButton = { TextButton(onClick = { showVisitors = false }) { Text("إغلاق") } }
             )
         }
+        Spacer(Modifier.height(24.dp))
+        HorizontalDivider(color = Color(0xFF263642))
+        Spacer(Modifier.height(14.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            AmizokBrandMark(Modifier.size(22.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("AMIZOK", color = Color(0xFFB9CAD5), fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+        }
+        Text(
+            "© 2026 AMIZOK • جميع الحقوق محفوظة",
+            color = Color(0xFF70818D),
+            fontSize = 10.sp,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+        )
     }
 }
 
