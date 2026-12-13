@@ -654,4 +654,7 @@ assert "if (total > MAX_JSON_BODY_BYTES)" in worker_source
 assert worker_source.count('for (const name of ["Range","If-Range"])') >= 2
 assert worker_source.count('h.set("Accept-Ranges","bytes")') >= 2
 assert '"/profile/avatar": { bucket: "avatar_upload"' in worker_source
-print("PASS: JSON request size limits, media byte-range forwarding, and avatar upload throttling are present.")
+assert "SELECT id,coins,recipient_id,gift_code FROM wallet_transactions WHERE sender_id=? AND idempotency_key=?" in worker_source
+assert 'error:"IDEMPOTENCY_KEY_REUSED"' in worker_source
+assert "prior.recipient_id !== recipient.id || prior.gift_code !== giftCode" in worker_source
+print("PASS: JSON request size limits, media byte-range forwarding, avatar throttling, and wallet idempotency request binding are present.")
