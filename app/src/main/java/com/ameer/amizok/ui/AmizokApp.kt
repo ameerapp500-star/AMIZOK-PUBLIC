@@ -4312,20 +4312,41 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                                         val cursor = walletData?.optJSONObject("nextCursor")
                                         val beforeCreatedAt = cursor?.optString("createdAt").orEmpty()
                                         val beforeId = cursor?.optString("id").orEmpty()
-                                        if (beforeCreatedAt.isNotBlank() && beforeId.isNotBlank()) {
+                                        if (beforeCreatedAt.isNotBlank() && beforeId.isNotBlank() && !loadingMoreWalletTransactions) {
                                             loadingMoreWalletTransactions = true
                                             walletError = null
-                                            runCatching {
+                                            try {
                                                 val page = api.wallet(beforeCreatedAt, beforeId)
                                                 val merged = JSONArray()
+                                                val uniqueTransactions = LinkedHashMap<String, JSONObject>()
                                                 val existing = walletData?.optJSONArray("transactions") ?: JSONArray()
                                                 val incoming = page.optJSONArray("transactions") ?: JSONArray()
-                                                for (i in 0 until existing.length()) merged.put(existing.optJSONObject(i))
-                                                for (i in 0 until incoming.length()) merged.put(incoming.optJSONObject(i))
+                                                fun addUniqueTransactions(rows: JSONArray) {
+                                                    for (i in 0 until rows.length()) {
+                                                        val tx = rows.optJSONObject(i) ?: continue
+                                                        val id = tx.optString("id")
+                                                        val key = id.ifBlank {
+                                                            listOf(
+                                                                tx.optString("created_at"),
+                                                                tx.optString("direction"),
+                                                                tx.optString("gift_code"),
+                                                                tx.optString("sender_handle"),
+                                                                tx.optString("recipient_handle")
+                                                            ).joinToString("|")
+                                                        }
+                                                        uniqueTransactions.put(key, tx)
+                                                    }
+                                                }
+                                                addUniqueTransactions(existing)
+                                                addUniqueTransactions(incoming)
+                                                uniqueTransactions.values.forEach { merged.put(it) }
                                                 page.put("transactions", merged)
                                                 walletData = page
-                                            }.onFailure { walletError = it.message ?: "تعذر تحميل المزيد من العمليات." }
-                                            loadingMoreWalletTransactions = false
+                                            } catch (error: Exception) {
+                                                walletError = error.message ?: "تعذر تحميل المزيد من العمليات."
+                                            } finally {
+                                                loadingMoreWalletTransactions = false
+                                            }
                                         }
                                     }
                                 }
