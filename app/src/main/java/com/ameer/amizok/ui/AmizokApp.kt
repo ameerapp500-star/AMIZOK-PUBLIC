@@ -1173,7 +1173,7 @@ private fun AmizokLaunchIntro(onFinished: () -> Unit) {
     LaunchedEffect(Unit) {
         delay(180)
         revealed = true
-        delay(4240)
+        delay(4520)
         fadingOut = true
         delay(300)
         onFinished()
