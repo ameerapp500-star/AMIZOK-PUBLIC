@@ -438,6 +438,7 @@ fun AmizokApp() {
                     }
                 },
                 onDiscover = { selectedTab = MainTab.Discover },
+                onCreateCamera = { showCreatorCamera = true },
                 onInbox = { selectedTab = MainTab.Inbox },
                 modifier = Modifier.padding(padding),
                 onLike = { id ->
@@ -1061,7 +1062,7 @@ private fun VideoFeed(
     liked: List<String>, saved: List<String>, followed: List<String>,
     authorizationToken: String?, followingOnly: Boolean, savedMode: Boolean, onExitSaved: () -> Unit,
     onFeedModeChange: (Boolean) -> Unit,
-    onDiscover: () -> Unit, onInbox: () -> Unit,
+    onDiscover: () -> Unit, onCreateCamera: () -> Unit, onInbox: () -> Unit,
     modifier: Modifier, onLike: (String) -> Unit, onSave: (String) -> Unit, onView: (String,Long) -> Unit,
     onComment: (VideoItem) -> Unit, onFollow: (String) -> Unit,
     onShare: (VideoItem) -> Unit, onMore: (VideoItem) -> Unit
@@ -1111,44 +1112,38 @@ private fun VideoFeed(
             Text("ماكو فيديوهات حالياً",color=Color.White,modifier=Modifier.align(Alignment.Center))
         }
         Row(
-            Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+            Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             if (savedMode) {
-                Text("المحفوظات",color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
-                Spacer(Modifier.width(18.dp))
-                Text("رجوع",color=Color.LightGray,modifier=Modifier.clickable { onExitSaved() })
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    AmizokBrandMark(Modifier.size(29.dp))
-                    Text("أميزوك", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("‹", color = Color.White, fontSize = 30.sp,
+                        modifier = Modifier.clickable { onExitSaved() })
+                    Text("المحفوظات", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
-                Spacer(Modifier.width(14.dp))
-                Text("لك", color = if (!followingOnly) Color(0xFF25F4EE) else Color.LightGray,
-                    fontWeight = if (!followingOnly) FontWeight.Bold else FontWeight.Normal,
-                    modifier = Modifier.clickable { onFeedModeChange(false) })
-                Spacer(Modifier.width(12.dp))
-                Text("أتابع", color = if (followingOnly) Color(0xFF25F4EE) else Color.LightGray,
-                    fontWeight = if (followingOnly) FontWeight.Bold else FontWeight.Normal,
-                    modifier = Modifier.clickable { onFeedModeChange(true) })
-                Spacer(Modifier.width(9.dp))
-                Box {
-                    Text(adProvinceLabel(adProvince) + " ▾", color = Color(0xFFFFC66D), fontSize = 10.sp,
-                        modifier = Modifier.clickable { showProvinceMenu = true })
-                    DropdownMenu(expanded = showProvinceMenu, onDismissRequest = { showProvinceMenu = false }) {
-                        iraqiAdProvinces.forEach { (code, label) ->
-                            DropdownMenuItem(text = { Text(label) }, onClick = {
-                                showProvinceMenu = false
-                                onAdProvinceChange(code)
-                            })
-                        }
+            } else {
+                Text("▣", color = Color.White, fontSize = 23.sp,
+                    modifier = Modifier.clickable { onCreateCamera() })
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text("Following", color = if (followingOnly) Color.White else Color.LightGray,
+                        fontSize = 15.sp, modifier = Modifier.clickable { onFeedModeChange(true) })
+                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.clickable { onFeedModeChange(false) }) {
+                        Text("For You", color = if (!followingOnly) Color.White else Color.LightGray,
+                            fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        if (!followingOnly) Box(Modifier.padding(top = 5.dp).width(28.dp).height(3.dp)
+                            .background(Color.White, RoundedCornerShape(4.dp)))
                     }
                 }
-                IconButton(onClick = onDiscover, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.Search, contentDescription = "بحث", tint = Color.White, modifier = Modifier.size(21.dp))
-                }
-                IconButton(onClick = onInbox, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Default.ChatBubble, contentDescription = "صندوق الوارد", tint = Color.White, modifier = Modifier.size(19.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onDiscover, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.Search, contentDescription = "Search", tint = Color.White,
+                            modifier = Modifier.size(24.dp))
+                    }
+                    Text("◉", color = Color.White, fontSize = 22.sp,
+                        modifier = Modifier.clickable { onInbox() }.padding(horizontal = 3.dp))
                 }
             }
         }
