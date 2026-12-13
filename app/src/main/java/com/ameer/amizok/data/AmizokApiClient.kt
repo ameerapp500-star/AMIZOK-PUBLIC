@@ -501,9 +501,11 @@ class AmizokApiClient(context: Context) {
     }
 
     private fun saveToken(response: JSONObject) {
-        response.optString("token").takeIf { it.isNotBlank() }?.let {
-            preferences.edit().putString("token", it).apply()
+        val token = response.optString("token").trim()
+        if (token.isBlank()) {
+            throw IOException("تمت الاستجابة من الخادم بدون رمز جلسة. لم يتم تسجيل الدخول؛ حاول مرة ثانية.")
         }
+        preferences.edit().putString("token", token).apply()
     }
 
     private fun jsonBody(json: JSONObject): RequestBody =
