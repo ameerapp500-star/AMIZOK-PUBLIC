@@ -77,7 +77,7 @@ internal fun CreatorCameraScreen(
     var recordingHandle by remember { mutableStateOf<androidx.camera.video.Recording?>(null) }
     val controller = remember {
         LifecycleCameraController(context).apply {
-            setEnabledUseCases(CameraController.PREVIEW or CameraController.VIDEO_CAPTURE)
+            setEnabledUseCases(CameraController.VIDEO_CAPTURE)
             cameraSelector = CameraSelector.DEFAULT_BACK_CAMERA
         }
     }
