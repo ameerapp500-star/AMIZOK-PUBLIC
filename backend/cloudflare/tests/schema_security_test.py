@@ -277,12 +277,23 @@ assert db.execute("SELECT COUNT(*) FROM notifications WHERE recipient_id='viewer
 assert db.execute("SELECT COUNT(*) FROM notifications WHERE recipient_id='owner_public'").fetchone()[0] == 1
 print("PASS: conversation, message, and notification query smoke tests, including account-scoped clear-all.")
 
-# Exercise discovery search and trending ranking SQL.
+# Exercise discovery search ranking: exact handles and prefixes precede partial matches.
+db.execute(
+    "INSERT INTO users (id,handle,display_name,is_private) VALUES ('search_partial','xpublic_owner','Partial Public Match',0)"
+)
 search_users = db.execute(
-    "SELECT id,handle,display_name,bio,is_private FROM users WHERE lower(handle) LIKE lower(?) ESCAPE '\\' OR lower(display_name) LIKE lower(?) ESCAPE '\\' ORDER BY handle LIMIT 20",
-    ("%public%","%public%"),
+    """SELECT id,handle,display_name,bio,is_private FROM users
+       WHERE (lower(handle) LIKE lower(?) ESCAPE '\\' OR lower(display_name) LIKE lower(?) ESCAPE '\\')
+       ORDER BY CASE WHEN lower(handle)=lower(?) THEN 0
+                     WHEN lower(handle) LIKE lower(?) ESCAPE '\\' THEN 1
+                     WHEN lower(display_name)=lower(?) THEN 2
+                     WHEN lower(display_name) LIKE lower(?) ESCAPE '\\' THEN 3
+                     ELSE 4 END, lower(handle) LIMIT 20""",
+    ("%public%","%public%","public","public%","public","public%"),
 ).fetchall()
-assert any(row[1] == "public_owner" for row in search_users), search_users
+assert search_users[0][1] == "public_owner", search_users
+assert any(row[1] == "xpublic_owner" for row in search_users), search_users
+db.execute("DELETE FROM users WHERE id='search_partial'")
 search_videos = db.execute("""
     SELECT v.id,v.caption,'/videos/' || v.id || '/media' AS media_url,v.duration_ms,v.created_at,
       u.handle,u.display_name
