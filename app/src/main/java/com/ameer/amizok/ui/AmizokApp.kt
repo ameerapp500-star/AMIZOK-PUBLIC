@@ -232,8 +232,11 @@ fun AmizokApp() {
                 val restoredUri = Uri.parse(savedUri)
                 pendingVideoUri = restoredUri
                 videoDurationMs = withContext(Dispatchers.IO) { readVideoDurationMs(context, restoredUri) }
-                trimStartSeconds = 0f
-                trimEndSeconds = (videoDurationMs / 1000f).coerceAtLeast(1f)
+                val draftDurationSeconds = (videoDurationMs / 1000f).coerceAtLeast(1f)
+                trimStartSeconds = prefs.getFloat("trim_start_seconds", 0f)
+                    .coerceIn(0f, (draftDurationSeconds - 1f).coerceAtLeast(0f))
+                trimEndSeconds = prefs.getFloat("trim_end_seconds", draftDurationSeconds)
+                    .coerceIn((trimStartSeconds + 1f).coerceAtMost(draftDurationSeconds), draftDurationSeconds)
                 publishCaption = prefs.getString("caption", "") ?: ""
                 publishVisibility = prefs.getString("visibility", "public") ?: "public"
                 muteOriginalAudio = prefs.getBoolean("mute_original_audio", false)
@@ -623,8 +626,11 @@ fun AmizokApp() {
                                             val restoredUri = Uri.parse(savedUri)
                                             pendingVideoUri = restoredUri
                                             videoDurationMs = withContext(Dispatchers.IO) { readVideoDurationMs(context, restoredUri) }
-                                            trimStartSeconds = 0f
-                                            trimEndSeconds = (videoDurationMs / 1000f).coerceAtLeast(1f)
+                                            val draftDurationSeconds = (videoDurationMs / 1000f).coerceAtLeast(1f)
+                                            trimStartSeconds = prefs.getFloat("trim_start_seconds", 0f)
+                                                .coerceIn(0f, (draftDurationSeconds - 1f).coerceAtLeast(0f))
+                                            trimEndSeconds = prefs.getFloat("trim_end_seconds", draftDurationSeconds)
+                                                .coerceIn((trimStartSeconds + 1f).coerceAtMost(draftDurationSeconds), draftDurationSeconds)
                                             publishCaption = prefs.getString("caption", "") ?: ""
                                             publishVisibility = prefs.getString("visibility", "public") ?: "public"
                                             muteOriginalAudio = prefs.getBoolean("mute_original_audio", false)
@@ -877,6 +883,8 @@ fun AmizokApp() {
                                     .putBoolean("mute_original_audio", muteOriginalAudio)
                             .putInt("rotation_degrees", rotationDegrees)
                             .putFloat("video_zoom", videoZoom)
+                                    .putFloat("trim_start_seconds", trimStartSeconds)
+                                    .putFloat("trim_end_seconds", trimEndSeconds)
                                     .apply()
                                 hasSavedDraft = true
                                 notice = (error.message ?: "تعذر نشر الفيديو.") + " تم الاحتفاظ بالمسودة حتى لا تفقد الفيديو."
@@ -897,6 +905,8 @@ fun AmizokApp() {
                             .putBoolean("mute_original_audio", muteOriginalAudio)
                             .putInt("rotation_degrees", rotationDegrees)
                             .putFloat("video_zoom", videoZoom)
+                            .putFloat("trim_start_seconds", trimStartSeconds)
+                            .putFloat("trim_end_seconds", trimEndSeconds)
                             .apply()
                         hasSavedDraft = true
                         pendingVideoUri = null
