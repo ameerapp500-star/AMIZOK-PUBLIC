@@ -117,22 +117,22 @@ function rateLimitPolicyFor(path: string, method: string): RateLimitPolicy | nul
   const exact = policies[path];
   if (exact) return exact;
 
-  if (method === "POST" && /^\\/conversations\\/[^/]+\\/messages$/.test(path)) {
+  if (method === "POST" && /^\/conversations\/[^/]+\/messages$/.test(path)) {
     return { bucket: "messages", limit: 80, windowSeconds: 600, byUser: true };
   }
-  if (method === "POST" && /^\\/stories\\/[^/]+\\/view$/.test(path)) {
+  if (method === "POST" && /^\/stories\/[^/]+\/view$/.test(path)) {
     return { bucket: "story_views", limit: 240, windowSeconds: 3600, byUser: true };
   }
-  if (method === "DELETE" && /^\\/stories\\/[^/]+$/.test(path)) {
+  if (method === "DELETE" && /^\/stories\/[^/]+$/.test(path)) {
     return { bucket: "story_delete", limit: 20, windowSeconds: 3600, byUser: true };
   }
-  if (method === "POST" && /^\\/ads\\/[^/]+\\/(impression|click)$/.test(path)) {
+  if (method === "POST" && /^\/ads\/[^/]+\/(impression|click)$/.test(path)) {
     return { bucket: "ad_events", limit: 120, windowSeconds: 3600, byUser: true };
   }
-  if (method === "DELETE" && /^\\/videos\\/[^/]+\\/comments\\/[^/]+$/.test(path)) {
+  if (method === "DELETE" && /^\/videos\/[^/]+\/comments\/[^/]+$/.test(path)) {
     return { bucket: "comment_delete", limit: 30, windowSeconds: 3600, byUser: true };
   }
-  const videoAction = path.match(/^\\/videos\\/[^/]+\\/(like|comments|save|view|share|repost)$/);
+  const videoAction = path.match(/^\/videos\/[^/]+\/(like|comments|save|view|share|repost)$/);
   if (videoAction) {
     const action = videoAction[1];
     if (action === "comments" && method === "POST") {
