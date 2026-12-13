@@ -1665,7 +1665,8 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
             ) {
                 Surface(
                     onClick = { if (!uploadingStory) storyPicker.launch(arrayOf("image/*", "video/*")) },
-                    color = Color(0xFF111F2A), shape = RoundedCornerShape(16.dp)
+                    color = Color(0xFF14212C), shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF294553))
                 ) {
                     Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(if (uploadingStory) "…" else "+", color = Color(0xFF36E8E3), fontSize = 24.sp, fontWeight = FontWeight.Bold)
@@ -1706,7 +1707,8 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                                 }
                             }
                         },
-                        color = Color(0xFF111F2A), shape = RoundedCornerShape(16.dp)
+                        color = Color(0xFF14212C), shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF294553))
                     ) {
                         Column(Modifier.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(story.optString("display_name").take(12), color = Color.White, fontSize = 11.sp)
@@ -1744,9 +1746,9 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
             Surface(
                 modifier = Modifier.fillMaxWidth().height(190.dp)
                     .clickable { query = featuredVideo.handle.removePrefix("@") },
-                color = Color(0xFF15161C),
-                shape = RoundedCornerShape(18.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x553D414B))
+                color = Color(0xFF14212C),
+                shape = RoundedCornerShape(20.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF294553))
             ) {
                 Box(Modifier.fillMaxSize()) {
                     VideoThumbnail(
@@ -1781,7 +1783,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                 verticalAlignment = Alignment.CenterVertically) {
                 repeat(6) { index ->
                     Box(Modifier.padding(horizontal = 3.dp).size(if (index == 0) 18.dp else 6.dp, 6.dp)
-                        .clip(RoundedCornerShape(8.dp)).background(if (index == 0) Color.White else Color(0xFF454650)))
+                        .clip(RoundedCornerShape(8.dp)).background(if (index == 0) Color(0xFF36E8E3) else Color(0xFF455563)))
                 }
             }
         }
