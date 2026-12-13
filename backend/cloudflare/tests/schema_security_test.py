@@ -708,6 +708,11 @@ assert "const maxStoryBytes = 30*1024*1024;" in worker_source
 assert "request.body.pipeThrough(new TransformStream<Uint8Array,Uint8Array>" in worker_source
 assert "receivedBytes > maxStoryBytes || receivedBytes > size" in worker_source
 assert "if (receivedBytes !== size)" in worker_source
+# Video and image uploads must enforce the declared size against streamed bytes too.
+assert "const maxSize = isImage ? 10 * 1024 * 1024 : 50 * 1024 * 1024;" in worker_source
+assert "receivedBytes > maxSize || receivedBytes > size" in worker_source
+assert 'throw new Error("VIDEO_UPLOAD_SIZE_MISMATCH")' in worker_source
+assert "body: boundedBody" in worker_source
 # Message reporting is wired from the conversation UI to the authenticated reports API.
 android_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt").read_text()
 assert 'api.report("message", message.optString("id"), "inappropriate_message")' in android_source
