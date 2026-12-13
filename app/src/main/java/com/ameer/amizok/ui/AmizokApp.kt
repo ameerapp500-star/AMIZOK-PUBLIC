@@ -1534,45 +1534,46 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
             val featuredVideo = displayVideos.first()
             Spacer(Modifier.height(12.dp))
             Surface(
-                modifier = Modifier.fillMaxWidth().height(178.dp)
+                modifier = Modifier.fillMaxWidth().height(190.dp)
                     .clickable { query = featuredVideo.handle.removePrefix("@") },
-                color = Color(0xFF111820),
-                shape = RoundedCornerShape(20.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x554B7185))
+                color = Color(0xFF15161C),
+                shape = RoundedCornerShape(18.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x553D414B))
             ) {
                 Box(Modifier.fillMaxSize()) {
                     VideoThumbnail(
                         video = featuredVideo,
                         api = api,
-                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp))
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp))
                     )
-                    Box(
-                        Modifier.fillMaxSize().background(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xEE08090D), Color(0x9908090D), Color.Transparent)
-                            )
-                        )
-                    )
+                    Box(Modifier.fillMaxSize().background(
+                        Brush.horizontalGradient(listOf(Color(0xE8000000), Color(0x88000000), Color.Transparent))
+                    ))
                     Column(
                         Modifier.align(Alignment.CenterStart).fillMaxWidth(0.78f).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text("تحدّي AMIZOK الرائج", color = Color(0xFF25F4EE),
-                            fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Text(featuredVideo.caption.ifBlank { "اكتشف الفيديوهات الأكثر مشاهدة وشارك مجتمع أميزوك" },
-                            color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black, maxLines = 2)
-                        Text("${featuredVideo.creator}  •  ${featuredVideo.likes} إعجاب",
-                            color = Color(0xFFE0E7EC), fontSize = 11.sp, maxLines = 1)
+                        Text("Trending Challenge:", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                        Text("#KitchenMasters 🍳", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
+                        Text("♧  1.2M videos", color = Color(0xFFD4D4D8), fontSize = 12.sp)
                         Surface(
                             onClick = { query = featuredVideo.handle.removePrefix("@") },
-                            color = Color(0xFF173B43), shape = RoundedCornerShape(18.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF25F4EE))
+                            color = Color(0xFF171522),
+                            shape = RoundedCornerShape(12.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF25DDE8))
                         ) {
-                            Text("اكتشف التحدّي  ›", color = Color.White,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                                fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("Join Now", color = Color.White,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
+                                fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically) {
+                repeat(6) { index ->
+                    Box(Modifier.padding(horizontal = 3.dp).size(if (index == 0) 18.dp else 6.dp, 6.dp)
+                        .clip(RoundedCornerShape(8.dp)).background(if (index == 0) Color.White else Color(0xFF454650)))
                 }
             }
         }
@@ -1601,6 +1602,59 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                         shape = RoundedCornerShape(18.dp)
                     ) {
                         Text(tag, color = Color(0xFF25F4EE), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        if (query.isBlank() && displayVideos.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    Text("🔥 #العراق_سياحة", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text("450M views", color = Color(0xFF92939C), fontSize = 11.sp)
+                }
+                TextButton(onClick = { query = "العراق سياحة" }) { Text("See all  ›", color = Color(0xFFB7B7C0)) }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                displayVideos.take(8).forEach { video ->
+                    Column(Modifier.width(116.dp).clickable { query = video.handle.removePrefix("@") }) {
+                        VideoThumbnail(video = video, api = api,
+                            modifier = Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(12.dp)))
+                        Text("▶  ${video.likes}", color = Color.White, fontSize = 10.sp,
+                            modifier = Modifier.padding(start = 7.dp, top = 4.dp))
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("♫ Trending Sounds", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                TextButton(onClick = { query = "الصوت" }) { Text("See all  ›", color = Color(0xFFB7B7C0)) }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                displayVideos.map { it.music }.filter { it.isNotBlank() }.distinct().take(8).forEachIndexed { index, sound ->
+                    Surface(color = Color(0xFF202127), shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF34353E)),
+                        onClick = { query = sound }) {
+                        Row(Modifier.width(142.dp).padding(9.dp), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("♫", color = Color(0xFFB8B8C4), fontSize = 20.sp)
+                            Text("${index + 1}. ${sound.take(22)}", color = Color.White, fontSize = 11.sp, maxLines = 2)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("⭐ #صناع_المحتوى", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                TextButton(onClick = { query = "صناع المحتوى" }) { Text("See all  ›", color = Color(0xFFB7B7C0)) }
+            }
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                displayVideos.drop(1).take(8).forEach { video ->
+                    Column(Modifier.width(116.dp).clickable { query = video.handle.removePrefix("@") }) {
+                        VideoThumbnail(video = video, api = api,
+                            modifier = Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(12.dp)))
+                        Text("▶  ${video.likes}", color = Color.White, fontSize = 10.sp,
+                            modifier = Modifier.padding(start = 7.dp, top = 4.dp))
                     }
                 }
             }
