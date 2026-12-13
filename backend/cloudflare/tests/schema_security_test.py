@@ -16,6 +16,7 @@ db.executescript(Path("migrations/0010_advertising.sql").read_text())
 db.executescript(Path("migrations/0011_platform_finances.sql").read_text())
 db.executescript(Path("migrations/0012_image_posts.sql").read_text())
 db.executescript(Path("migrations/0013_api_rate_limits.sql").read_text())
+db.executescript(Path("migrations/0015_media_deletion_queue.sql").read_text())
 
 users = [
     ("owner_public", "public_owner", 0),
@@ -453,6 +454,23 @@ db.execute("DELETE FROM stories WHERE id=?",("story_1",))
 assert db.execute("SELECT COUNT(*) FROM story_views WHERE story_id=?",("story_1",)).fetchone()[0] == 0
 print("PASS: stories expire, count each viewer once, and cascade view records on deletion.")
 
+# Explicit story deletion removes the DB row while retaining a retryable media key.
+db.execute(
+    "INSERT INTO stories (id,user_id,media_key,media_type,size_bytes,expires_at) VALUES (?,?,?,?,?,datetime('now','+1 day'))",
+    ("story_delete_queue","owner_public","stories/owner_public/retry-delete.jpg","image",128),
+)
+db.execute(
+    "INSERT OR IGNORE INTO media_deletion_queue (media_key) SELECT media_key FROM stories WHERE id=? AND user_id=?",
+    ("story_delete_queue","owner_public"),
+)
+db.execute("DELETE FROM stories WHERE id=? AND user_id=?",("story_delete_queue","owner_public"))
+assert db.execute("SELECT COUNT(*) FROM stories WHERE id='story_delete_queue'").fetchone()[0] == 0
+assert db.execute("SELECT COUNT(*) FROM media_deletion_queue WHERE media_key='stories/owner_public/retry-delete.jpg'").fetchone()[0] == 1
+# The worker removes queue entries only after storage confirms deletion.
+db.execute("DELETE FROM media_deletion_queue WHERE media_key=?",("stories/owner_public/retry-delete.jpg",))
+assert db.execute("SELECT COUNT(*) FROM media_deletion_queue").fetchone()[0] == 0
+print("PASS: explicit story deletion queues media durably for retry after storage failures.")
+
 # Wallet gift ledger: no overdrafts, no duplicate charges, and creator earnings credit atomically.
 db.executemany("INSERT INTO wallet_accounts (user_id,coins_balance) VALUES (?,?)", [("viewer",100),("owner_private",0)])
 db.execute("UPDATE wallet_accounts SET coins_balance=coins_balance-30 WHERE user_id='viewer' AND coins_balance>=30 AND NOT EXISTS (SELECT 1 FROM wallet_transactions WHERE sender_id='viewer' AND idempotency_key='gift-once')")
@@ -713,6 +731,12 @@ assert "const maxSize = isImage ? 10 * 1024 * 1024 : 50 * 1024 * 1024;" in worke
 assert "receivedBytes > maxSize || receivedBytes > size" in worker_source
 assert 'throw new Error("VIDEO_UPLOAD_SIZE_MISMATCH")' in worker_source
 assert "body: boundedBody" in worker_source
+# Story deletion uses a durable queue and retries storage cleanup on scheduled runs.
+assert "CREATE TABLE IF NOT EXISTS media_deletion_queue" in Path("migrations/0015_media_deletion_queue.sql").read_text()
+assert "async function purgeQueuedMedia(env: Env)" in worker_source
+assert "purgeQueuedMedia(env).catch(error => console.error(\"MEDIA_DELETION_QUEUE_FAILED\"" in worker_source
+assert "INSERT OR IGNORE INTO media_deletion_queue (media_key) SELECT media_key FROM stories WHERE id=? AND user_id=?" in worker_source
+assert "await purgeQueuedMedia(env).catch(error => console.error(\"STORY_MEDIA_DELETE_QUEUED\"" in worker_source
 # Message reporting is wired from the conversation UI to the authenticated reports API.
 android_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt").read_text()
 assert 'api.report("message", message.optString("id"), "inappropriate_message")' in android_source
