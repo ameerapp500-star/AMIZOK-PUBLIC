@@ -1961,6 +1961,8 @@ private fun InboxPage(
     var isRefreshing by remember { mutableStateOf(false) }
     var inboxSearch by remember { mutableStateOf("") }
     var unreadOnly by remember { mutableStateOf(false) }
+    var pendingDeleteConversation by remember { mutableStateOf<JSONObject?>(null) }
+    var deletingConversation by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     suspend fun refreshInbox() {
@@ -2130,14 +2132,56 @@ private fun InboxPage(
                     Text("الرسائل",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp)
                 }
                 items(visibleConversations,key={it.optString("id")}) { item ->
-                    Column(Modifier.fillMaxWidth().clickable { activeConversation = item }.padding(vertical=12.dp)) {
-                        Text("@"+item.optString("other_handle"),color=Color(0xFF25F4EE),fontWeight=FontWeight.Bold)
-                        Text(item.optString("last_message","ابدأ المحادثة"),color=Color.LightGray,maxLines=1)
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            Modifier.weight(1f).clickable { activeConversation = item }.padding(vertical = 5.dp)
+                        ) {
+                            Text("@"+item.optString("other_handle"),color=Color(0xFF25F4EE),fontWeight=FontWeight.Bold)
+                            Text(item.optString("last_message","ابدأ المحادثة"),color=Color.LightGray,maxLines=1)
+                        }
+                        TextButton(onClick = { pendingDeleteConversation = item }) {
+                            Text("حذف", color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
+                        }
                     }
                     HorizontalDivider(color=Color.DarkGray)
                 }
             }
         }
+    }
+    pendingDeleteConversation?.let { conversation ->
+        AlertDialog(
+            onDismissRequest = { if (!deletingConversation) pendingDeleteConversation = null },
+            title = { Text("حذف المحادثة؟") },
+            text = { Text("ستختفي المحادثة من صندوق الوارد عندك. لن تُحذف من صندوق الطرف الآخر.") },
+            confirmButton = {
+                TextButton(
+                    enabled = !deletingConversation,
+                    onClick = {
+                        scope.launch {
+                            deletingConversation = true
+                            runCatching { api.deleteConversation(conversation.optString("id")) }
+                                .onSuccess {
+                                    conversations = conversations.filterNot { it.optString("id") == conversation.optString("id") }
+                                    pendingDeleteConversation = null
+                                }
+                                .onFailure { error = it.message ?: "تعذر حذف المحادثة." }
+                            deletingConversation = false
+                        }
+                    }
+                ) {
+                    Text(if (deletingConversation) "جارٍ الحذف..." else "حذف", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !deletingConversation,
+                    onClick = { pendingDeleteConversation = null }
+                ) { Text("إلغاء") }
+            }
+        )
     }
     activeConversation?.let { conversation ->
         ConversationDialog(
