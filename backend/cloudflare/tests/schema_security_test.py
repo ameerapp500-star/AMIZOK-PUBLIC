@@ -921,4 +921,26 @@ android_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt"
 assert 'api.report("message", message.optString("id"), "inappropriate_message")' in android_source
 assert 'reportingMessageId != message.optString("id")' in android_source
 assert 'reportFeedback = "تم إرسال البلاغ للمراجعة."' in android_source
+
+# Expired rate-limit buckets are purged without deleting active windows.
+db.execute(
+    "INSERT INTO api_rate_limits (bucket,actor_key,window_start,hit_count,expires_at) VALUES ('cleanup_test','expired_actor',1000,2,1500)"
+)
+db.execute(
+    "INSERT INTO api_rate_limits (bucket,actor_key,window_start,hit_count,expires_at) VALUES ('cleanup_test','active_actor',2000,1,9000)"
+)
+db.execute("DELETE FROM api_rate_limits WHERE expires_at<=?", (2000,))
+assert db.execute(
+    "SELECT COUNT(*) FROM api_rate_limits WHERE bucket='cleanup_test' AND actor_key='expired_actor'"
+).fetchone() == (0,)
+assert db.execute(
+    "SELECT hit_count FROM api_rate_limits WHERE bucket='cleanup_test' AND actor_key='active_actor'"
+).fetchone() == (1,)
+
+# Scheduled cleanup is wired, and anonymous rate-limit identifiers are hashed before persistence.
+assert 'DELETE FROM api_rate_limits WHERE expires_at<=?' in worker_source
+assert 'crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip))' in worker_source
+assert 'return "ip:" + b64(new Uint8Array(digest)).slice(0, 32)' in worker_source
+assert 'ctx.waitUntil(Promise.all([' in worker_source
+
 print("PASS: JSON limits, media ranges, avatar throttling, wallet retries, story and message reports, and streamed story upload bounds are present.")
