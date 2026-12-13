@@ -1627,6 +1627,12 @@ export default {
           (SELECT COUNT(DISTINCT visitor_id) FROM profile_visits WHERE profile_id=?) AS profile_views,
           COALESCE((SELECT creator_earnings_coins FROM wallet_accounts WHERE user_id=?),0) AS gift_earnings_coins
       `).bind(me,me,me,me,me,me,me,me,me,me,me).first();
+      const viewsTrend = await env.AMIZOK_DB.prepare(`
+        SELECT vv.view_day AS day,COUNT(*) AS views
+        FROM video_views vv JOIN videos v ON v.id=vv.video_id
+        WHERE v.user_id=? AND vv.view_day>=date('now','-6 days')
+        GROUP BY vv.view_day ORDER BY vv.view_day ASC
+      `).bind(me).all();
       const topVideos = await env.AMIZOK_DB.prepare(`
         SELECT v.id,v.caption,
           (SELECT COUNT(*) FROM video_views vv WHERE vv.video_id=v.id) AS views,
@@ -1637,7 +1643,7 @@ export default {
         FROM videos v WHERE v.user_id=? AND v.status='published'
         ORDER BY views DESC,v.created_at DESC LIMIT 10
       `).bind(me).all();
-      return reply({ totals, topVideos:topVideos.results ?? [] });
+      return reply({ totals, viewsTrend:viewsTrend.results ?? [], topVideos:topVideos.results ?? [] });
     }
 
     if (method === "GET" && path === "/creator/visitors") {
