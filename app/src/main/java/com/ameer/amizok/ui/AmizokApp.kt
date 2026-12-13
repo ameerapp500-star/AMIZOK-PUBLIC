@@ -2877,10 +2877,15 @@ private fun ProfilePage(
             ).forEach { (key, glyph, label) ->
                 val selected = profileTab == key
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
-                        .background(if (selected) Color(0xFF173541) else Color.Transparent)
+                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                        .background(if (selected) Color(0xFF173541) else Color(0xFF101923))
+                        .border(
+                            1.dp,
+                            if (selected) Color(0xFF36E8E3).copy(alpha = 0.55f) else Color(0xFF263744),
+                            RoundedCornerShape(16.dp)
+                        )
                         .clickable { profileTab = key }
-                        .padding(vertical = 10.dp),
+                        .padding(vertical = 11.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(glyph, color = if (selected) Color(0xFF36E8E3) else Color(0xFF85858D), fontSize = 22.sp)
@@ -2898,7 +2903,24 @@ private fun ProfilePage(
         }
         profileItemsError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
         if (profileItems.isEmpty()) {
-            Text(when(profileTab) { "private" -> "ما عندك فيديوهات خاصة حالياً."; "reposts" -> "ما أعدت نشر فيديوهات بعد."; "saved" -> "ما عندك فيديوهات محفوظة."; "liked" -> "ما عندك فيديوهات أعجبتك."; else -> "ما نشرت فيديوهات بعد." }, color = Color.LightGray, fontSize = 12.sp, modifier = Modifier.padding(vertical = 12.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                color = Color(0xFF111923),
+                shape = RoundedCornerShape(18.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF263B49))
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = 28.dp, horizontal = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AmizokBrandMark(Modifier.size(38.dp))
+                    Text(
+                        when(profileTab) { "private" -> "ما عندك فيديوهات خاصة حالياً."; "reposts" -> "ما أعدت نشر فيديوهات بعد."; "saved" -> "ما عندك فيديوهات محفوظة."; "liked" -> "ما عندك فيديوهات أعجبتك."; else -> "ما نشرت فيديوهات بعد." },
+                        color = Color(0xFFB5C5D1), fontSize = 12.sp
+                    )
+                }
+            }
         } else {
             profileItems.take(30).chunked(3).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
