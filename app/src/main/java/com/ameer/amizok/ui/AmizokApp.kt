@@ -2160,6 +2160,7 @@ private fun ConversationDialog(
     var messages by remember(conversationId) { mutableStateOf<List<JSONObject>>(emptyList()) }
     var draft by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var sending by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     suspend fun refreshMessages() {
@@ -2184,20 +2185,39 @@ private fun ConversationDialog(
                 }
                 error?.let { Text(it,color=MaterialTheme.colorScheme.error,fontSize=11.sp) }
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    OutlinedTextField(value=draft,onValueChange={draft=it},modifier=Modifier.weight(1f),placeholder={Text("اكتب رسالة...")},singleLine=true)
-                    IconButton(onClick={
-                        if(draft.isNotBlank()) {
-                            val body=draft.trim()
-                            scope.launch {
-                                runCatching {
-                                    api.sendMessage(conversationId,body)
-                                    refreshMessages()
-                                    draft=""
-                                    onUpdated()
-                                }.onFailure { error=it.message ?: "تعذر إرسال الرسالة." }
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { if (it.length <= 4000) draft = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("اكتب رسالة...") },
+                        singleLine = true,
+                        supportingText = { Text("${draft.length}/4000", fontSize = 9.sp) }
+                    )
+                    IconButton(
+                        enabled = draft.isNotBlank() && !sending,
+                        onClick = {
+                            val body = draft.trim()
+                            if (body.isNotEmpty() && body.length <= 4000 && !sending) {
+                                scope.launch {
+                                    sending = true
+                                    error = null
+                                    runCatching {
+                                        api.sendMessage(conversationId, body)
+                                        refreshMessages()
+                                        draft = ""
+                                        onUpdated()
+                                    }.onFailure { error = it.message ?: "تعذر إرسال الرسالة." }
+                                    sending = false
+                                }
                             }
                         }
-                    }) { Icon(Icons.Default.Send,null,tint=Color(0xFF25F4EE)) }
+                    ) {
+                        if (sending) CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            color = Color(0xFF25F4EE),
+                            strokeWidth = 2.dp
+                        ) else Icon(Icons.Default.Send, null, tint = Color(0xFF25F4EE))
+                    }
                 }
                 TextButton(onClick=onDismiss,modifier=Modifier.align(Alignment.End)){Text("إغلاق")}
             }
