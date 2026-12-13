@@ -2096,6 +2096,7 @@ private fun InboxPage(
     var isRefreshing by remember { mutableStateOf(false) }
     var inboxSearch by remember { mutableStateOf("") }
     var unreadOnly by remember { mutableStateOf(false) }
+    var notificationTypeFilter by remember { mutableStateOf("all") }
     var pendingDeleteConversation by remember { mutableStateOf<JSONObject?>(null) }
     var deletingConversation by remember { mutableStateOf(false) }
     var showClearNotifications by remember { mutableStateOf(false) }
@@ -2185,14 +2186,39 @@ private fun InboxPage(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text("تصفية الإشعارات", color = Color.LightGray, fontSize = 12.sp)
-                TextButton(onClick = { unreadOnly = !unreadOnly }) {
-                    Text(if (unreadOnly) "عرض الكل" else "غير المقروء فقط",
-                        color = if (unreadOnly) Color(0xFF25F4EE) else Color.LightGray)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = {
+                        notificationTypeFilter = when (notificationTypeFilter) {
+                            "all" -> "social"
+                            "social" -> "follow"
+                            "follow" -> "communication"
+                            else -> "all"
+                        }
+                    }) {
+                        val filterLabel = when (notificationTypeFilter) {
+                            "social" -> "تفاعل"
+                            "follow" -> "متابعة"
+                            "communication" -> "رسائل وهدايا"
+                            else -> "كل الأنواع"
+                        }
+                        Text("النوع: $filterLabel", color = Color(0xFF25F4EE), fontSize = 11.sp)
+                    }
+                    TextButton(onClick = { unreadOnly = !unreadOnly }) {
+                        Text(if (unreadOnly) "عرض الكل" else "غير المقروء فقط",
+                            color = if (unreadOnly) Color(0xFF25F4EE) else Color.LightGray,
+                            fontSize = 11.sp)
+                    }
                 }
             }
             val query = inboxSearch.trim().removePrefix("@").lowercase()
             val visibleNotifications = notifications.filter { item ->
                 (!unreadOnly || item.optInt("is_read") != 1) &&
+                    (when (notificationTypeFilter) {
+                        "social" -> item.optString("kind") in setOf("like", "comment", "comment_reply", "share", "repost")
+                        "follow" -> item.optString("kind") in setOf("follow", "follow_request", "follow_accepted")
+                        "communication" -> item.optString("kind") in setOf("message", "gift")
+                        else -> true
+                    }) &&
                     (query.isBlank() ||
                         item.optString("handle").lowercase().contains(query) ||
                         item.optString("display_name").lowercase().contains(query) ||
