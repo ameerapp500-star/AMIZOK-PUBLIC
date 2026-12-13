@@ -2549,6 +2549,7 @@ private fun ProfilePage(
     var walletData by remember { mutableStateOf<JSONObject?>(null) }
     var showWallet by remember { mutableStateOf(false) }
     var showAllWalletTransactions by remember { mutableStateOf(false) }
+    var loadingMoreWalletTransactions by remember { mutableStateOf(false) }
     var giftRecipient by remember { mutableStateOf("") }
     var selectedGift by remember { mutableStateOf("rose") }
     var walletError by remember { mutableStateOf<String?>(null) }
@@ -3712,6 +3713,35 @@ Text("Content & Activity", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bo
                                     }
                                     if (index < visibleTransactionCount - 1) Divider(color = Color(0xFF30323D))
                                 }
+                            }
+                        }
+                        if (showAllWalletTransactions && walletData?.optBoolean("hasMore") == true) {
+                            TextButton(
+                                enabled = !loadingMoreWalletTransactions,
+                                onClick = {
+                                    profileScope.launch {
+                                        val cursor = walletData?.optJSONObject("nextCursor")
+                                        val beforeCreatedAt = cursor?.optString("createdAt").orEmpty()
+                                        val beforeId = cursor?.optString("id").orEmpty()
+                                        if (beforeCreatedAt.isNotBlank() && beforeId.isNotBlank()) {
+                                            loadingMoreWalletTransactions = true
+                                            walletError = null
+                                            runCatching {
+                                                val page = api.wallet(beforeCreatedAt, beforeId)
+                                                val merged = JSONArray()
+                                                val existing = walletData?.optJSONArray("transactions") ?: JSONArray()
+                                                val incoming = page.optJSONArray("transactions") ?: JSONArray()
+                                                for (i in 0 until existing.length()) merged.put(existing.optJSONObject(i))
+                                                for (i in 0 until incoming.length()) merged.put(incoming.optJSONObject(i))
+                                                page.put("transactions", merged)
+                                                walletData = page
+                                            }.onFailure { walletError = it.message ?: "تعذر تحميل المزيد من العمليات." }
+                                            loadingMoreWalletTransactions = false
+                                        }
+                                    }
+                                }
+                            ) {
+                                Text(if (loadingMoreWalletTransactions) "جارٍ تحميل المزيد..." else "تحميل عمليات أقدم")
                             }
                         }
                     }
