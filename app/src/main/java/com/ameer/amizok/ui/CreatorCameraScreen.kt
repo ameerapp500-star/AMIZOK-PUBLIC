@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
@@ -147,7 +148,9 @@ internal fun CreatorCameraScreen(
         }
 
         Row(
-            Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 12.dp),
+            Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 12.dp)
+                .clip(CircleShape).background(Color(0xAA101923))
+                .border(1.dp, Color(0x7736E8E3), CircleShape),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onClose, enabled = !recording) {
@@ -155,7 +158,9 @@ internal fun CreatorCameraScreen(
             }
         }
         Row(
-            Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = 12.dp),
+            Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = 12.dp)
+                .clip(CircleShape).background(Color(0xAA101923))
+                .border(1.dp, Color(0x7736E8E3), CircleShape),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = {
@@ -180,7 +185,11 @@ internal fun CreatorCameraScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(
-                Modifier.background(Color(0x66000000), RoundedCornerShape(22.dp)).padding(horizontal = 5.dp, vertical = 6.dp),
+                Modifier.background(
+                    Brush.verticalGradient(listOf(Color(0xDD14212C), Color(0xAA080B10))),
+                    RoundedCornerShape(22.dp)
+                ).border(1.dp, Color(0x6636E8E3), RoundedCornerShape(22.dp))
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
@@ -192,7 +201,7 @@ internal fun CreatorCameraScreen(
                         fontSize = 11.sp,
                         fontWeight = if (selectedZoom == zoom) FontWeight.Bold else FontWeight.Normal,
                         modifier = Modifier.clip(CircleShape)
-                            .background(if (selectedZoom == zoom) Color(0x66555555) else Color.Transparent)
+                            .background(if (selectedZoom == zoom) Color(0x5536E8E3) else Color.Transparent)
                             .clickable(enabled = hasPermission && !recording) {
                                 selectedZoom = zoom
                                 runCatching { controller.setZoomRatio(zoom) }
@@ -210,7 +219,10 @@ internal fun CreatorCameraScreen(
 
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .background(Color(0x44000000)).padding(horizontal = 22.dp, vertical = 20.dp),
+                .background(
+                    Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC080B10), Color(0xF20A1118)))
+                )
+                .padding(horizontal = 22.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -221,7 +233,7 @@ internal fun CreatorCameraScreen(
                         color = if (selectedDurationSeconds == seconds) Color(0xAAFFFFFF) else Color(0x55333333),
                         shape = RoundedCornerShape(18.dp)
                     ) {
-                        Text(label, color = if (selectedDurationSeconds == seconds) Color.Black else Color.White,
+                        Text(label, color = if (selectedDurationSeconds == seconds) Color(0xFF052326) else Color.White,
                             fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp))
                     }
