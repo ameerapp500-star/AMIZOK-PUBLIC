@@ -3868,15 +3868,20 @@ private fun ProfilePage(
                         profileScope.launch {
                             savingPlan = true
                             planMessage = null
-                            runCatching {
+                            try {
                                 val saved = api.saveSubscriptionPlan(
                                     planTitle.trim(),planDescription.trim(),planPrice.toInt(),
                                     planPerks.split(",").map { it.trim() }.filter { it.isNotBlank() }.take(4)
                                 )
                                 creatorPlan = saved.optJSONObject("plan")
                                 showPlanEditor = false
-                            }.onFailure { planMessage = it.message ?: "تعذر حفظ الخطة." }
-                            savingPlan = false
+                            } catch (failure: kotlinx.coroutines.CancellationException) {
+                                throw failure
+                            } catch (failure: Exception) {
+                                planMessage = failure.message ?: "تعذر حفظ الخطة."
+                            } finally {
+                                savingPlan = false
+                            }
                         }
                     }) { Text(if (savingPlan) "جارٍ الحفظ..." else "حفظ الخطة") }
                 },
@@ -4523,13 +4528,18 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                             profileScope.launch {
                                 sendingGift = true
                                 walletError = null
-                                runCatching {
+                                try {
                                     api.sendGift(giftRecipient,selectedGift,java.util.UUID.randomUUID().toString())
                                     walletData = api.wallet()
                                     walletError = null
                                     giftRecipient = ""
-                                }.onFailure { walletError = it.message ?: "تعذر إرسال الهدية." }
-                                sendingGift = false
+                                } catch (failure: kotlinx.coroutines.CancellationException) {
+                                    throw failure
+                                } catch (failure: Exception) {
+                                    walletError = failure.message ?: "تعذر إرسال الهدية."
+                                } finally {
+                                    sendingGift = false
+                                }
                             }
                         }
                     ) { Text(if (sendingGift) "جارٍ الإرسال..." else if (!enoughGiftCoins) "الرصيد غير كافٍ" else if (giftRecipient.equals(currentHandle, ignoreCase = true)) "اختر حساباً آخر" else "إرسال الهدية") }
