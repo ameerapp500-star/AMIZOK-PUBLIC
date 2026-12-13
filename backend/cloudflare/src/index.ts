@@ -96,6 +96,8 @@ function rateLimitPolicyFor(path: string, method: string): RateLimitPolicy | nul
     "/auth/register": { bucket: "register", limit: 5, windowSeconds: 3600, byUser: false },
     "/auth/google/nonce": { bucket: "google_nonce", limit: 20, windowSeconds: 900, byUser: false },
     "/auth/google": { bucket: "google_login", limit: 10, windowSeconds: 900, byUser: false },
+    "/auth/change-password": { bucket: "password_change", limit: 5, windowSeconds: 900, byUser: true },
+    "/account": { bucket: "account_delete", limit: 3, windowSeconds: 86400, byUser: true },
     "/videos/upload": { bucket: "video_upload", limit: 15, windowSeconds: 3600, byUser: true },
     "/stories/upload": { bucket: "story_upload", limit: 20, windowSeconds: 3600, byUser: true },
     "/advertiser/media": { bucket: "advertiser_upload", limit: 20, windowSeconds: 3600, byUser: true },
@@ -110,6 +112,8 @@ function rateLimitPolicyFor(path: string, method: string): RateLimitPolicy | nul
     "/wallet/gifts": { bucket: "wallet_gifts", limit: 30, windowSeconds: 3600, byUser: true },
     "/creator/subscription-plan": { bucket: "creator_plan", limit: 10, windowSeconds: 3600, byUser: true },
     "/notifications/read": { bucket: "notification_read", limit: 60, windowSeconds: 600, byUser: true },
+    "/notifications": { bucket: "notification_delete", limit: 10, windowSeconds: 600, byUser: true },
+    "/history": { bucket: "history_clear", limit: 20, windowSeconds: 600, byUser: true },
     "/blocks": { bucket: "block_changes", limit: 30, windowSeconds: 3600, byUser: true }
   };
 
@@ -125,6 +129,9 @@ function rateLimitPolicyFor(path: string, method: string): RateLimitPolicy | nul
   }
   if (method === "DELETE" && /^\/stories\/[^/]+$/.test(path)) {
     return { bucket: "story_delete", limit: 20, windowSeconds: 3600, byUser: true };
+  }
+  if (method === "DELETE" && /^\/videos\/[^/]+$/.test(path)) {
+    return { bucket: "video_delete", limit: 20, windowSeconds: 3600, byUser: true };
   }
   if (method === "POST" && /^\/ads\/[^/]+\/(impression|click)$/.test(path)) {
     return { bucket: "ad_events", limit: 120, windowSeconds: 3600, byUser: true };
