@@ -1760,6 +1760,8 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                     val rows = api.stories()
                     stories = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
                     searchError = "تم نشر القصة وتحديث القائمة."
+                } catch (error: kotlinx.coroutines.CancellationException) {
+                    throw error
                 } catch (error: Exception) {
                     searchError = error.message ?: "تعذر نشر القصة."
                 } finally {
@@ -1770,10 +1772,14 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
     }
     LaunchedEffect(api.isConfigured,api.isSignedIn) {
         if (api.isConfigured && api.isSignedIn) {
-            runCatching {
+            try {
                 currentUserId = api.currentUser().optJSONObject("user")?.optString("id").orEmpty()
                 val rows = api.stories()
                 stories = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                searchError = error.message ?: "تعذر تحميل القصص."
             }
         }
     }
@@ -2469,7 +2475,13 @@ private fun InboxPage(
 
     LaunchedEffect(api.isConfigured, api.isSignedIn) {
         if (api.isConfigured && api.isSignedIn) {
-            runCatching { refreshInbox() }.onFailure { error = it.message ?: "تعذر تحميل الوارد." }
+            try {
+                refreshInbox()
+            } catch (failure: kotlinx.coroutines.CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                error = failure.message ?: "تعذر تحميل الوارد."
+            }
         }
     }
 
