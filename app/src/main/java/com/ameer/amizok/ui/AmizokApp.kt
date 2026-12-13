@@ -3311,7 +3311,7 @@ private fun CommentsDialog(
                     VideoThumbnail(video = video, api = api, modifier = Modifier.size(width = 62.dp, height = 76.dp).clip(RoundedCornerShape(7.dp)))
                     Text(video.caption.ifBlank { "تعليقات المجتمع على هذا المنشور" }, color = Color(0xFFBDBDBD), fontSize = 12.sp, maxLines = 3, modifier = Modifier.padding(start = 10.dp))
                 }
-                LazyColumn(Modifier.weight(1f, fill = false).padding(vertical = 12.dp)) {
+                LazyColumn(Modifier.weight(1f).padding(vertical = 12.dp)) {
                     items(comments, key = { it.optString("id", it.optString("handle") + it.optString("body")) }) { comment ->
                         val parentId = comment.optString("parent_id")
                         Column(
