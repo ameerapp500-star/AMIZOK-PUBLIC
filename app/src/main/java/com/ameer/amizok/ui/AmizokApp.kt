@@ -2501,10 +2501,18 @@ private fun ProfilePage(
     LaunchedEffect(account?.optString("id")) {
         val prefs = context.getSharedPreferences("amizok_offline_videos", Context.MODE_PRIVATE)
         val stored = runCatching { JSONArray(prefs.getString("items", "[]")) }.getOrElse { JSONArray() }
+        val validEntries = JSONArray()
         offlineRows = (0 until stored.length()).mapNotNull { index ->
             val row = stored.optJSONObject(index) ?: return@mapNotNull null
-            val file = File(context.filesDir, row.optString("file"))
-            if (!file.exists()) return@mapNotNull null
+            val fileName = row.optString("file")
+            if (fileName.isBlank() || !fileName.startsWith("offline_") || fileName.contains('/') || fileName.contains('\\')) {
+                return@mapNotNull null
+            }
+            val file = File(context.filesDir, fileName)
+            if (!file.isFile || file.length() <= 0L || file.canonicalFile.parentFile != context.filesDir.canonicalFile) {
+                return@mapNotNull null
+            }
+            validEntries.put(row)
             VideoItem(
                 id = row.optString("id"), creator = row.optString("creator"), handle = row.optString("handle"),
                 caption = row.optString("caption"), music = "الصوت الأصلي", likes = row.optString("likes", "0"),
@@ -2512,6 +2520,11 @@ private fun ProfilePage(
                 backgroundStart = 0xFF102B45, backgroundEnd = 0xFF092C35, videoUri = Uri.fromFile(file).toString()
             )
         }
+        if (validEntries.length() != stored.length()) {
+            prefs.edit().putString("items", validEntries.toString()).apply()
+        }
+        context.filesDir.listFiles()?.filter { it.isFile && it.name.startsWith("offline_") && it.name.endsWith(".part") }
+            ?.forEach { it.delete() }
     }
     LaunchedEffect(account?.optString("id"),api.isConfigured) {
         if (api.isConfigured && api.isSignedIn) {
