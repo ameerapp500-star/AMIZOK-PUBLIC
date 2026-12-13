@@ -65,6 +65,7 @@ internal fun CreatorCameraScreen(
     var useFrontCamera by remember { mutableStateOf(false) }
     var flashEnabled by remember { mutableStateOf(false) }
     var gridEnabled by remember { mutableStateOf(false) }
+    var selectedZoom by remember { mutableFloatStateOf(1f) }
     var selectedDurationSeconds by remember { mutableIntStateOf(60) }
     var recordingHandle by remember { mutableStateOf<androidx.camera.video.Recording?>(null) }
     val controller = remember {
@@ -137,29 +138,49 @@ internal fun CreatorCameraScreen(
         }
 
         Row(
-            Modifier.align(Alignment.TopCenter).fillMaxWidth()
-                .background(Color(0x99000000)).padding(horizontal = 14.dp, vertical = 12.dp),
+            Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onClose, enabled = !recording) {
-                Icon(Icons.Default.Close, null, tint = Color.White)
+                Icon(Icons.Default.Close, null, tint = Color.White, modifier = Modifier.size(28.dp))
             }
-            Spacer(Modifier.weight(1f))
-            Text("AMIZOK", color = Color.White, fontSize = 17.sp)
-            Spacer(Modifier.weight(1f))
+        }
+        Row(
+            Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             IconButton(onClick = {
                 useFrontCamera = !useFrontCamera
                 controller.cameraSelector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
             }, enabled = hasPermission && !recording) {
-                Icon(Icons.Default.FlipCameraAndroid, null, tint = Color.White)
+                Icon(Icons.Default.FlipCameraAndroid, null, tint = Color.White, modifier = Modifier.size(28.dp))
             }
         }
 
         Column(
-            Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
+            Modifier.align(Alignment.CenterEnd).padding(end = 10.dp, top = 44.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(22.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Row(
+                Modifier.background(Color(0x77000000), RoundedCornerShape(18.dp)).padding(horizontal = 5.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                listOf(0.3f, 0.5f, 1f, 2f, 3f).forEach { zoom ->
+                    Text(
+                        if (zoom == 1f) "1x" else "${zoom}x",
+                        color = if (selectedZoom == zoom) Color.White else Color(0xFFDDDDDD),
+                        fontSize = 10.sp,
+                        fontWeight = if (selectedZoom == zoom) FontWeight.Bold else FontWeight.Normal,
+                        modifier = Modifier.clip(CircleShape).background(if (selectedZoom == zoom) Color(0x66555555) else Color.Transparent)
+                            .clickable(enabled = hasPermission && !recording) {
+                                selectedZoom = zoom
+                                runCatching { controller.setZoomRatio(zoom) }
+                            }.padding(horizontal = 6.dp, vertical = 8.dp)
+                    )
+                }
+            }
             CameraTool(Icons.Default.FlashOn, "الفلاش", flashEnabled) {
                 flashEnabled = !flashEnabled
                 controller.enableTorch(flashEnabled)
@@ -169,7 +190,7 @@ internal fun CreatorCameraScreen(
 
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .background(Color(0xAA000000)).padding(horizontal = 22.dp, vertical = 20.dp),
+                .background(Color(0x44000000)).padding(horizontal = 22.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
