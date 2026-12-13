@@ -20,8 +20,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import com.ameer.amizok.data.AmizokApiClient
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+
+private suspend fun <T> advertiserResult(action: suspend () -> T): Result<T> = try {
+    Result.success(action())
+} catch (error: CancellationException) {
+    throw error
+} catch (error: Exception) {
+    Result.failure(error)
+}
 
 private fun advertiserStatusLabel(status: String): String = when (status) {
     "pending" -> "قيد مراجعة الحساب"
@@ -93,13 +102,16 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             busy = true
-            runCatching {
-                val uploaded = api.uploadAdvertiserMedia(uri)
-                mediaUrl = uploaded.optString("mediaUrl")
-                mediaType = uploaded.optString("mediaType", "image")
-                message = "تم رفع ملف الإعلان بنجاح."
-            }.onFailure { message = it.message ?: "تعذر رفع ملف الإعلان." }
-            busy = false
+            try {
+                advertiserResult {
+                    val uploaded = api.uploadAdvertiserMedia(uri)
+                    mediaUrl = uploaded.optString("mediaUrl")
+                    mediaType = uploaded.optString("mediaType", "image")
+                    message = "تم رفع ملف الإعلان بنجاح."
+                }.onFailure { message = it.message ?: "تعذر رفع ملف الإعلان." }
+            } finally {
+                busy = false
+            }
         }
     }
     if (!enabled) return
@@ -175,11 +187,13 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
                 }
             }
             Button(enabled=!busy && businessName.isNotBlank() && category.isNotBlank() && phone.isNotBlank(),onClick={
-                scope.launch { busy=true; runCatching {
-                    api.applyAdvertiser(businessName,category,phone,contactUrl,businessProvince)
-                    message="استلمنا طلبك. سيظهر إنشاء الحملات بعد موافقة الإدارة."
-                    refresh()
-                }.onFailure { message=it.message ?: "تعذر إرسال الطلب." }; busy=false }
+                scope.launch { busy=true; try {
+                    advertiserResult {
+                        api.applyAdvertiser(businessName,category,phone,contactUrl,businessProvince)
+                        message="استلمنا طلبك. سيظهر إنشاء الحملات بعد موافقة الإدارة."
+                        refresh()
+                    }.onFailure { message=it.message ?: "تعذر إرسال الطلب." }
+                } finally { busy=false } }
             },modifier=Modifier.fillMaxWidth()) { Text("إرسال طلب اعتماد المعلن") }
         } else {
             val status = profile?.optString("status").orEmpty()
@@ -216,12 +230,14 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
                 }
                 Text("السعر يحدد بالاتفاق مع الإدارة. لا تعمل الحملة قبل الموافقة وتسجيل الدفع.",color=Color(0xFFFFC66D),fontSize=10.sp)
                 Button(enabled=!busy && title.length>=3 && mediaUrl.isNotBlank(),onClick={
-                    scope.launch { busy=true; runCatching {
-                        api.createAdCampaign(title,description,mediaType,mediaUrl,destinationUrl,contactPhone,targetProvince,packageDays)
-                        title=""; description=""; mediaUrl=""
-                        message="أرسلت الحملة للمراجعة. لن تظهر قبل الموافقة وتأكيد الدفع."
-                        refresh()
-                    }.onFailure { message=it.message ?: "تعذر إنشاء الحملة." }; busy=false }
+                    scope.launch { busy=true; try {
+                        advertiserResult {
+                            api.createAdCampaign(title,description,mediaType,mediaUrl,destinationUrl,contactPhone,targetProvince,packageDays)
+                            title=""; description=""; mediaUrl=""
+                            message="أرسلت الحملة للمراجعة. لن تظهر قبل الموافقة وتأكيد الدفع."
+                            refresh()
+                        }.onFailure { message=it.message ?: "تعذر إنشاء الحملة." }
+                    } finally { busy=false } }
                 },modifier=Modifier.fillMaxWidth()) { Text("إرسال الحملة للمراجعة") }
             }
             Text("حملاتي الإعلانية",color=Color.White,fontWeight=FontWeight.Bold)
@@ -257,8 +273,8 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
                 pending++
                 Text(row.optString("business_name")+" • "+row.optString("category")+" • "+row.optString("province")+" • @"+row.optString("handle"),color=Color.White,fontSize=11.sp)
                 Row {
-                    TextButton(onClick={scope.launch { runCatching { api.reviewAdvertiser(row.optString("user_id"),"approved"); refresh(); message="تم اعتماد المعلن." }.onFailure { message=it.message } }}) { Text("اعتماد") }
-                    TextButton(onClick={scope.launch { runCatching { api.reviewAdvertiser(row.optString("user_id"),"rejected","يرجى مراجعة بيانات النشاط"); refresh(); message="تم رفض الطلب." }.onFailure { message=it.message } }}) { Text("رفض") }
+                    TextButton(onClick={scope.launch { advertiserResult { api.reviewAdvertiser(row.optString("user_id"),"approved"); refresh(); message="تم اعتماد المعلن." }.onFailure { message=it.message } }}) { Text("اعتماد") }
+                    TextButton(onClick={scope.launch { advertiserResult { api.reviewAdvertiser(row.optString("user_id"),"rejected","يرجى مراجعة بيانات النشاط"); refresh(); message="تم رفض الطلب." }.onFailure { message=it.message } }}) { Text("رفض") }
                 }
             }
             if(pending==0) Text("لا توجد طلبات معلقة.",color=Color.LightGray,fontSize=10.sp)
@@ -276,8 +292,8 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
                 if(state=="pending_review") {
                     OutlinedTextField(campaignPrices[id].orEmpty(),{campaignPrices=campaignPrices+(id to it.filter(Char::isDigit))},label={Text("سعر الحملة بالدينار العراقي")},modifier=Modifier.fillMaxWidth(),singleLine=true)
                     Row {
-                        TextButton(enabled=!busy && (campaignPrices[id]?.toIntOrNull() ?: 0)>0,onClick={scope.launch { busy=true; runCatching { api.reviewAdCampaign(id,"approved",priceIqd=campaignPrices[id]!!.toInt()); campaignPrices=campaignPrices-id; refresh(); message="تم تحديد السعر والموافقة؛ الحملة تنتظر اكتمال الدفع." }.onFailure { message=it.message }; busy=false }}) { Text("موافقة وتحديد السعر") }
-                        TextButton(enabled=!busy,onClick={scope.launch { runCatching { api.reviewAdCampaign(id,"rejected","الإعلان لا يطابق شروط المنصة"); refresh(); message="تم رفض الحملة." }.onFailure { message=it.message } }}) { Text("رفض") }
+                        TextButton(enabled=!busy && (campaignPrices[id]?.toIntOrNull() ?: 0)>0,onClick={scope.launch { busy=true; advertiserResult { api.reviewAdCampaign(id,"approved",priceIqd=campaignPrices[id]!!.toInt()); campaignPrices=campaignPrices-id; refresh(); message="تم تحديد السعر والموافقة؛ الحملة تنتظر اكتمال الدفع." }.onFailure { message=it.message }; busy=false }}) { Text("موافقة وتحديد السعر") }
+                        TextButton(enabled=!busy,onClick={scope.launch { advertiserResult { api.reviewAdCampaign(id,"rejected","الإعلان لا يطابق شروط المنصة"); refresh(); message="تم رفض الحملة." }.onFailure { message=it.message } }}) { Text("رفض") }
                     }
                 } else if(state=="pending_payment" || (state=="active" && row.optInt("paid_iqd")<row.optInt("price_iqd"))) {
                     OutlinedTextField(paymentAmounts[id].orEmpty(),{paymentAmounts=paymentAmounts+(id to it.filter(Char::isDigit))},label={Text("الدفعة المستلمة بالدينار")},modifier=Modifier.fillMaxWidth(),singleLine=true)
@@ -294,7 +310,7 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
                     val amountNow=paymentAmounts[id]?.toIntOrNull() ?: 0
                     val remaining=(row.optInt("price_iqd")-row.optInt("paid_iqd")).coerceAtLeast(0)
                     Button(enabled=!busy && amountNow>0 && amountNow<=remaining,onClick={
-                        scope.launch { busy=true; runCatching {
+                        scope.launch { busy=true; advertiserResult {
                             val result=api.recordAdPayment(id,amountNow,paymentMethod)
                             paymentAmounts=paymentAmounts-id
                             message=if(result.optString("status")=="active") "اكتمل الدفع وتفعّلت الحملة." else "تم تسجيل الدفعة. المتبقي "+result.optInt("remainingIqd")+" د.ع."
@@ -309,7 +325,7 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
             OutlinedTextField(expenseAmount,{expenseAmount=it.filter(Char::isDigit)},label={Text("المبلغ بالدينار العراقي")},modifier=Modifier.fillMaxWidth(),singleLine=true)
             OutlinedTextField(expenseCategory,{expenseCategory=it},label={Text("نوع المصروف: استضافة، تسويق، صيانة...")},modifier=Modifier.fillMaxWidth(),singleLine=true)
             OutlinedTextField(expenseNote,{expenseNote=it},label={Text("ملاحظات (اختياري)")},modifier=Modifier.fillMaxWidth())
-            Button(enabled=!busy && (expenseAmount.toIntOrNull() ?: 0)>0 && expenseCategory.trim().length>=2,onClick={scope.launch { busy=true; runCatching { api.recordPlatformExpense(expenseAmount.toInt(),expenseCategory.trim(),expenseNote.trim()); expenseAmount=""; expenseCategory=""; expenseNote=""; message="تم تسجيل المصروف."; refresh() }.onFailure { message=it.message ?: "تعذر تسجيل المصروف." }; busy=false }},modifier=Modifier.fillMaxWidth()) { Text("حفظ المصروف") }
+            Button(enabled=!busy && (expenseAmount.toIntOrNull() ?: 0)>0 && expenseCategory.trim().length>=2,onClick={scope.launch { busy=true; advertiserResult { api.recordPlatformExpense(expenseAmount.toInt(),expenseCategory.trim(),expenseNote.trim()); expenseAmount=""; expenseCategory=""; expenseNote=""; message="تم تسجيل المصروف."; refresh() }.onFailure { message=it.message ?: "تعذر تسجيل المصروف." }; busy=false }},modifier=Modifier.fillMaxWidth()) { Text("حفظ المصروف") }
             Text("آخر المصاريف المسجلة",color=Color.White,fontWeight=FontWeight.Bold)
             val expenses=adminData?.optJSONArray("expenses")
             if(expenses==null || expenses.length()==0) Text("لا توجد مصاريف مسجلة.",color=Color.LightGray,fontSize=10.sp)
