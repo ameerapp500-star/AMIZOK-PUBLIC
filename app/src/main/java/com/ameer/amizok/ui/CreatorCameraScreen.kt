@@ -222,12 +222,12 @@ internal fun CreatorCameraScreen(
                     )
                 }
             }
-            CameraTool(Icons.Default.FlashOn, "فلاش", flashEnabled) {
+            CameraTool(Icons.Default.FlashOn, "فلاش", flashEnabled, enabled = hasPermission && !recording) {
                 flashEnabled = !flashEnabled
                 controller.enableTorch(flashEnabled)
             }
-            CameraTool(Icons.Default.GridOn, "شبكة", gridEnabled) { gridEnabled = !gridEnabled }
-            CameraTool(Icons.Default.FilterVintage, "فلتر", filterEnabled) { filterEnabled = !filterEnabled }
+            CameraTool(Icons.Default.GridOn, "شبكة", gridEnabled, enabled = hasPermission && !recording) { gridEnabled = !gridEnabled }
+            CameraTool(Icons.Default.FilterVintage, "فلتر", filterEnabled, enabled = hasPermission && !recording) { filterEnabled = !filterEnabled }
         }
 
         Column(
@@ -348,12 +348,25 @@ private fun CameraTool(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     active: Boolean,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onClick() }) {
-        Surface(color = if (active) Color(0xCCFFFFFF) else Color(0x88000000), shape = CircleShape) {
-            Icon(icon, null, tint = if (active) Color.Black else Color.White, modifier = Modifier.padding(10.dp).size(22.dp))
+    val contentAlpha = if (enabled) 1f else 0.38f
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clickable(enabled = enabled, onClick = onClick)
+    ) {
+        Surface(
+            color = if (active) Color(0xCCFFFFFF) else Color(0x88000000),
+            shape = CircleShape
+        ) {
+            Icon(
+                icon,
+                null,
+                tint = (if (active) Color.Black else Color.White).copy(alpha = contentAlpha),
+                modifier = Modifier.padding(10.dp).size(22.dp)
+            )
         }
-        Text(label, color = Color.White, fontSize = 10.sp)
+        Text(label, color = Color.White.copy(alpha = contentAlpha), fontSize = 10.sp)
     }
 }
