@@ -226,6 +226,9 @@ class AmizokApiClient(context: Context) {
         return execute("/notifications/read", "POST", jsonBody(payload))
     }
 
+    suspend fun clearNotifications(): JSONObject =
+        execute("/notifications", "DELETE")
+
     suspend fun conversations(): JSONArray =
         execute("/conversations").optJSONArray("conversations") ?: JSONArray()
 
