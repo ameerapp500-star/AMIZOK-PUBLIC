@@ -700,6 +700,7 @@ assert "const concurrent=await env.AMIZOK_DB.prepare(" in worker_source
 assert "concurrent.recipient_id !== recipient.id || concurrent.gift_code !== giftCode" in worker_source
 assert "duplicate:true,transactionId:concurrent.id" in worker_source
 assert '"user","video","comment","message","story"' in worker_source
+assert 'if (method === "POST" && path === "/reports")' in worker_source
 assert 'SELECT user_id FROM stories WHERE id=? AND expires_at>CURRENT_TIMESTAMP' in worker_source
 assert 'CANNOT_REPORT_OWN_CONTENT' in worker_source
 assert "INSERT INTO reports (id,reporter_id,target_type,target_id,reason)" in worker_source
@@ -707,4 +708,9 @@ assert "const maxStoryBytes = 30*1024*1024;" in worker_source
 assert "request.body.pipeThrough(new TransformStream<Uint8Array,Uint8Array>" in worker_source
 assert "receivedBytes > maxStoryBytes || receivedBytes > size" in worker_source
 assert "if (receivedBytes !== size)" in worker_source
-print("PASS: JSON limits, media ranges, avatar throttling, wallet retries, story reports, and streamed story upload bounds are present.")
+# Message reporting is wired from the conversation UI to the authenticated reports API.
+android_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt").read_text()
+assert 'api.report("message", message.optString("id"), "inappropriate_message")' in android_source
+assert 'reportingMessageId != message.optString("id")' in android_source
+assert 'reportFeedback = "تم إرسال البلاغ للمراجعة."' in android_source
+print("PASS: JSON limits, media ranges, avatar throttling, wallet retries, story and message reports, and streamed story upload bounds are present.")
