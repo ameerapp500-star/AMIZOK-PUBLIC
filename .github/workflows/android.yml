@@ -74,7 +74,7 @@ jobs:
           keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep 'SHA256:'
       - name: Build debug APK
         env:
-          AMIZOK_API_BASE_URL: ${{ inputs.api_base_url || vars.AMIZOK_API_BASE_URL || 'https://amizok-api.amizok-ameerapp500.workers.dev' }}
+          AMIZOK_API_BASE_URL: ${{ inputs.api_base_url || vars.AMIZOK_API_BASE_URL || 'https://amizok-api.ameerapp400.workers.dev' }}
         run: gradle assembleDebug -PAMIZOK_API_BASE_URL="$AMIZOK_API_BASE_URL" -PAMIZOK_VERSION_CODE=${{ github.run_number }}
       - name: Verify APK signing certificate
         shell: bash
