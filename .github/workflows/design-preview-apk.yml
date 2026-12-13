@@ -27,23 +27,29 @@ jobs:
           set -euo pipefail
           mkdir -p preview-source
           unzip -q AMIZOK-PUBLIC-main-new-design.zip -d preview-source
-          WRAPPER="$(find preview-source -type f -name gradlew -print -quit)"
-          if [ -z "$WRAPPER" ]; then
-            echo "ERROR: No Gradle wrapper (gradlew) was found inside the ZIP."
-            echo "ZIP contents:"
-            find preview-source -maxdepth 4 -type f | head -200
+          SETTINGS="$(find preview-source -type f -name settings.gradle.kts -print -quit)"
+          if [ -z "$SETTINGS" ]; then
+            SETTINGS="$(find preview-source -type f -name settings.gradle -print -quit)"
+          fi
+          if [ -z "$SETTINGS" ]; then
+            echo "ERROR: No Gradle settings file found inside the ZIP."
+            find preview-source -maxdepth 5 -type f | head -200
             exit 1
           fi
-          PROJECT_DIR="$(dirname "$WRAPPER")"
+          PROJECT_DIR="$(dirname "$SETTINGS")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          chmod +x "$WRAPPER"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
       - name: Build standalone debug APK from ZIP
         shell: bash
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          ./gradlew assembleDebug --no-daemon
+          gradle assembleDebug --no-daemon
 
       - name: Upload preview APK
         uses: actions/upload-artifact@v4
