@@ -3981,6 +3981,9 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                             Text("رصيدك غير كافٍ لهذه الهدية. تحتاج $selectedGiftCost عملة، ورصيدك $availableGiftCoins.",
                                 color = Color(0xFFFFC66D), fontSize = 11.sp)
                         }
+                        if (giftRecipient.equals(currentHandle, ignoreCase = true) && giftRecipient.isNotBlank()) {
+                            Text("ما تكدر ترسل هدية لنفس حسابك.", color = Color(0xFFFF8995), fontSize = 11.sp)
+                        }
                         walletError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                             Text("سجل الهدايا", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
@@ -4073,7 +4076,7 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                                 runCatching {
                                     api.sendGift(giftRecipient,selectedGift,java.util.UUID.randomUUID().toString())
                                     walletData = api.wallet()
-                                    walletError = "تم إرسال الهدية بنجاح."
+                                    walletError = null
                                     giftRecipient = ""
                                 }.onFailure { walletError = it.message ?: "تعذر إرسال الهدية." }
                                 sendingGift = false
