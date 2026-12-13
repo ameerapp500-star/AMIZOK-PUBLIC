@@ -4053,17 +4053,10 @@ private fun AuthDialog(
                     }
 
                     Spacer(Modifier.height(30.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(82.dp)
-                            .background(
-                                Brush.linearGradient(listOf(Color(0xFF25F4EE), Color(0xFFFF426F))),
-                                RoundedCornerShape(26.dp)
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("A", color = Color.White, fontSize = 43.sp, fontWeight = FontWeight.Black)
-                    }
+                    AmizokBrandMark(
+                        Modifier.size(82.dp)
+                            .border(2.dp, Color(0xFF36E8E3), RoundedCornerShape(18.dp))
+                    )
                     Spacer(Modifier.height(22.dp))
                     Text(
                         if (registerMode) "انضم إلى عالم AMIZOK" else "مرحباً بعودتك",
