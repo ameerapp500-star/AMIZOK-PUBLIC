@@ -2224,13 +2224,13 @@ private fun ProfilePage(
     Column(Modifier.fillMaxSize().background(Color(0xFF08090D)).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { profileMenu = true }) {
-                Icon(Icons.Default.Home, contentDescription = "رجوع", tint = Color.White)
+                Text("‹", color = Color.White, fontSize = 30.sp)
             }
             Text("@${currentHandle.ifBlank { "my_account" }}", color = Color.White,
                 fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             IconButton(onClick = { showProfileSettings = true }) {
-                Icon(Icons.Default.MoreVert, contentDescription = "الإعدادات", tint = Color.White)
+                Text("⚙", color = Color.White, fontSize = 22.sp)
             }
             IconButton(onClick = {
                 profileScope.launch {
@@ -2240,7 +2240,7 @@ private fun ProfilePage(
                         showActivityCenter = true
                     }.onFailure { adminError = it.message ?: "تعذر تحميل الإشعارات." }
                 }
-            }) { Icon(Icons.Default.ChatBubble, contentDescription = "الإشعارات", tint = Color.White) }
+            }) { Text("♧", color = Color.White, fontSize = 22.sp) }
             DropdownMenu(expanded = profileMenu, onDismissRequest = { profileMenu = false }) {
                 DropdownMenuItem(text = { Text("الإعدادات والخصوصية") }, onClick = { profileMenu = false; showProfileSettings = true })
                 DropdownMenuItem(text = { Text("رمز QR الخاص بي") }, onClick = { profileMenu = false; showQrCode = true })
