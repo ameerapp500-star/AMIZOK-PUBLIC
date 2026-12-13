@@ -58,6 +58,36 @@ async function currentUser(request: Request, env: Env): Promise<string | null> {
     return payload.sub && payload.exp > Math.floor(Date.now()/1000) ? String(payload.sub) : null;
   } catch { return null; }
 }
+async function consumeRateLimit(
+  env: Env,
+  bucket: string,
+  actorKey: string,
+  limit: number,
+  windowSeconds: number
+): Promise<{ allowed: boolean; retryAfter: number }> {
+  const now = Math.floor(Date.now() / 1000);
+  const windowStart = Math.floor(now / windowSeconds) * windowSeconds;
+  const result = await env.AMIZOK_DB.prepare(`
+    INSERT INTO api_rate_limits (bucket,actor_key,window_start,hit_count,expires_at)
+    VALUES (?,?,?,?,?)
+    ON CONFLICT(bucket,actor_key,window_start)
+    DO UPDATE SET hit_count=api_rate_limits.hit_count+1
+    RETURNING hit_count
+  `).bind(bucket, actorKey, windowStart, 1, windowStart + windowSeconds * 2).first<any>();
+  const hits = Number(result?.hit_count ?? limit + 1);
+  return {
+    allowed: hits <= limit,
+    retryAfter: Math.max(1, windowStart + windowSeconds - now)
+  };
+}
+
+async function rateLimitActor(request: Request, userId: string | null): Promise<string> {
+  if (userId) return "user:" + userId;
+  const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
+  return "ip:" + b64(new Uint8Array(digest)).slice(0, 32);
+}
+
 async function bodyJson(request: Request): Promise<any | null> {
   try { return await request.json(); } catch { return null; }
 }
@@ -186,7 +216,12 @@ async function purgeExpiredStories(env: Env): Promise<void> {
 
 export default {
   scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): void {
-    ctx.waitUntil(purgeExpiredStories(env).catch(error => console.error("STORY_EXPIRY_CLEANUP_FAILED",error)));
+    ctx.waitUntil(Promise.all([
+      purgeExpiredStories(env).catch(error => console.error("STORY_EXPIRY_CLEANUP_FAILED",error)),
+      env.AMIZOK_DB.prepare("DELETE FROM api_rate_limits WHERE expires_at<=?")
+        .bind(Math.floor(Date.now() / 1000)).run()
+        .catch(error => console.error("RATE_LIMIT_CLEANUP_FAILED", error))
+    ]));
   },
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
@@ -208,6 +243,33 @@ export default {
       const accountState = await env.AMIZOK_DB.prepare("SELECT is_suspended FROM users WHERE id=?").bind(me).first<any>();
       if (accountState && Number(accountState.is_suspended ?? 0) === 1 && path !== "/auth/me" && path !== "/account") {
         return reply({ error: "ACCOUNT_SUSPENDED" }, 403);
+      }
+    }
+
+    if (method === "POST") {
+      const policies: Record<string, { bucket: string; limit: number; windowSeconds: number; byUser: boolean }> = {
+        "/auth/login": { bucket: "login", limit: 8, windowSeconds: 900, byUser: false },
+        "/auth/register": { bucket: "register", limit: 5, windowSeconds: 3600, byUser: false },
+        "/auth/google/nonce": { bucket: "google_nonce", limit: 20, windowSeconds: 900, byUser: false },
+        "/auth/google": { bucket: "google_login", limit: 10, windowSeconds: 900, byUser: false },
+        "/videos/upload": { bucket: "video_upload", limit: 15, windowSeconds: 3600, byUser: true },
+        "/stories/upload": { bucket: "story_upload", limit: 20, windowSeconds: 3600, byUser: true },
+        "/advertiser/media": { bucket: "advertiser_upload", limit: 20, windowSeconds: 3600, byUser: true },
+        "/reports": { bucket: "reports", limit: 10, windowSeconds: 3600, byUser: true }
+      };
+      const policy = policies[path];
+      if (policy) {
+        const actor = await rateLimitActor(request, policy.byUser ? me : null);
+        const status = await consumeRateLimit(env, policy.bucket, actor, policy.limit, policy.windowSeconds);
+        if (!status.allowed) {
+          return new Response(JSON.stringify({
+            error: "RATE_LIMITED",
+            message: "تم تجاوز عدد المحاولات المسموح. انتظر قليلاً ثم حاول مرة ثانية."
+          }), {
+            status: 429,
+            headers: { ...headers, "Retry-After": String(status.retryAfter) }
+          });
+        }
       }
     }
 
