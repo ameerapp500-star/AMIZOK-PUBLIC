@@ -2870,35 +2870,52 @@ private fun ProfilePage(
                 if (account != null) DropdownMenuItem(text = { Text("تسجيل الخروج") }, onClick = { profileMenu = false; onSignOut() })
             }
         }
-        Spacer(Modifier.height(12.dp))
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Box(
-                Modifier.size(104.dp).clickable(enabled = account != null && api.isSignedIn) { avatarPicker.launch(arrayOf("image/*")) }
-                    .background(Brush.sweepGradient(listOf(Color(0xFF36E8E3), Color(0xFF527BFF), Color(0xFF36E8E3))), CircleShape)
-                    .padding(3.dp).background(Color(0xFF08090D), CircleShape).padding(3.dp),
-                contentAlignment = Alignment.Center
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(top = 5.dp),
+            color = Color(0xFF111D28),
+            shape = RoundedCornerShape(24.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2C4A5A))
+        ) {
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color(0xFF172B3A), Color(0xFF101923))))
+                    .padding(horizontal = 16.dp, vertical = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (avatarBitmap != null) Image(avatarBitmap!!.asImageBitmap(), contentDescription = "صورة الحساب",
-                    modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
-                else Text(account?.optString("display_name")?.take(1)?.uppercase() ?: "A",
-                    color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            Text(account?.optString("display_name", "حسابي على AMIZOK") ?: "حسابي على AMIZOK", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-            if (account?.optBoolean("is_verified") == true) {
-                Spacer(Modifier.width(5.dp))
-                Box(Modifier.size(17.dp).background(Color(0xFF25BDF4), CircleShape), contentAlignment = Alignment.Center) {
-                    Text("✓", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Box(
+                        Modifier.size(104.dp).clickable(enabled = account != null && api.isSignedIn) { avatarPicker.launch(arrayOf("image/*")) }
+                            .background(Brush.sweepGradient(listOf(Color(0xFF36E8E3), Color(0xFF527BFF), Color(0xFF36E8E3))), CircleShape)
+                            .padding(3.dp).background(Color(0xFF08090D), CircleShape).padding(3.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (avatarBitmap != null) Image(avatarBitmap!!.asImageBitmap(), contentDescription = "صورة الحساب",
+                            modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                        else Text(account?.optString("display_name")?.take(1)?.uppercase() ?: "A",
+                            color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Text(account?.optString("display_name", "حسابي على AMIZOK") ?: "حسابي على AMIZOK", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    if (account?.optBoolean("is_verified") == true) {
+                        Spacer(Modifier.width(5.dp))
+                        Box(Modifier.size(17.dp).background(Color(0xFF25BDF4), CircleShape), contentAlignment = Alignment.Center) {
+                            Text("✓", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                }
+                Text("@${currentHandle.ifBlank { "my_account" }}", color = Color(0xFF9AABB5), fontSize = 12.sp,
+                    modifier = Modifier.fillMaxWidth().padding(top = 3.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(bio.ifBlank { "أهلاً بيكم بحسابي على AMIZOK ✨" }, color = Color(0xFFE1E8EE), fontSize = 13.sp,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                if (account != null && api.isSignedIn) {
+                    Text("اضغط على الصورة لتحديثها", color = Color(0xFF65E6B8), fontSize = 9.sp,
+                        modifier = Modifier.padding(top = 7.dp))
                 }
             }
         }
-        Text("@${currentHandle.ifBlank { "my_account" }}", color = Color(0xFF9A9AA4), fontSize = 12.sp,
-            modifier = Modifier.fillMaxWidth().padding(top = 3.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        Text(bio.ifBlank { "أهلاً بيكم بحسابي على AMIZOK ✨" }, color = Color(0xFFE1E1E5), fontSize = 13.sp,
-            modifier = Modifier.fillMaxWidth().padding(top = 7.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             ProfileCount(analytics?.optLong("following")?.toString() ?: following.toString(), "Following")
             ProfileCount(analytics?.optLong("followers")?.toString() ?: "0", "Followers")
