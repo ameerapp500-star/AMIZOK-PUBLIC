@@ -335,13 +335,20 @@ analytics = db.execute("""
 assert analytics[0] >= 1 and analytics[1] == 1 and analytics[2] == 1, analytics
 print("PASS: daily unique view tracking and creator analytics SQL.")
 trend = db.execute("""
-    SELECT vv.view_day AS day,COUNT(*) AS views
-    FROM video_views vv JOIN videos v ON v.id=vv.video_id
-    WHERE v.user_id=? AND vv.view_day>=date('now','-6 days')
-    GROUP BY vv.view_day ORDER BY vv.view_day ASC
+    WITH RECURSIVE days(day,n) AS (
+      SELECT date('now','-6 days'),0
+      UNION ALL SELECT date(day,'+1 day'),n+1 FROM days WHERE n<6
+    ), daily AS (
+      SELECT vv.view_day AS day,COUNT(*) AS views
+      FROM video_views vv JOIN videos v ON v.id=vv.video_id
+      WHERE v.user_id=? AND vv.view_day>=date('now','-6 days')
+      GROUP BY vv.view_day
+    )
+    SELECT days.day,COALESCE(daily.views,0) AS views
+    FROM days LEFT JOIN daily ON daily.day=days.day ORDER BY days.day ASC
 """,("owner_public",)).fetchall()
-assert len(trend) == 1 and trend[0][1] == 1, trend
-print("PASS: creator daily views trend is grouped and scoped to owned videos.")
+assert len(trend) == 7 and sum(row[1] for row in trend) == 1, trend
+print("PASS: creator views trend includes all seven days and zero-view days.")
 
 # Verify share events persist and aggregate per video and creator.
 db.executemany(
