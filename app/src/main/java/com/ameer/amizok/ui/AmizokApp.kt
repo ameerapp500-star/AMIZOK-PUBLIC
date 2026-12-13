@@ -2459,27 +2459,51 @@ private fun InboxPage(
             ) {
                 Text("تصفية الإشعارات", color = Color.LightGray, fontSize = 12.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = {
-                        notificationTypeFilter = when (notificationTypeFilter) {
-                            "all" -> "social"
-                            "social" -> "follow"
-                            "follow" -> "communication"
-                            else -> "all"
-                        }
-                    }) {
-                        val filterLabel = when (notificationTypeFilter) {
-                            "social" -> "تفاعل"
-                            "follow" -> "متابعة"
-                            "communication" -> "رسائل وهدايا"
-                            else -> "كل الأنواع"
-                        }
-                        Text("النوع: $filterLabel", color = Color(0xFF36E8E3), fontSize = 11.sp)
+                    val filterLabel = when (notificationTypeFilter) {
+                        "social" -> "تفاعل"
+                        "follow" -> "متابعة"
+                        "communication" -> "رسائل وهدايا"
+                        else -> "كل الأنواع"
                     }
-                    TextButton(onClick = { unreadOnly = !unreadOnly }) {
-                        Text(if (unreadOnly) "عرض الكل" else "غير المقروء فقط",
-                            color = if (unreadOnly) Color(0xFF36E8E3) else Color.LightGray,
-                            fontSize = 11.sp)
-                    }
+                    FilterChip(
+                        selected = notificationTypeFilter != "all",
+                        onClick = {
+                            notificationTypeFilter = when (notificationTypeFilter) {
+                                "all" -> "social"
+                                "social" -> "follow"
+                                "follow" -> "communication"
+                                else -> "all"
+                            }
+                        },
+                        label = { Text(filterLabel, fontSize = 10.sp, maxLines = 1) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF16424A),
+                            selectedLabelColor = Color(0xFF8EFFFF),
+                            labelColor = Color(0xFFB5C5D1)
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = notificationTypeFilter != "all",
+                            borderColor = Color(0xFF354A59),
+                            selectedBorderColor = Color(0xFF36E8E3)
+                        )
+                    )
+                    FilterChip(
+                        selected = unreadOnly,
+                        onClick = { unreadOnly = !unreadOnly },
+                        label = { Text(if (unreadOnly) "غير المقروء" else "الكل", fontSize = 10.sp, maxLines = 1) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Color(0xFF16424A),
+                            selectedLabelColor = Color(0xFF8EFFFF),
+                            labelColor = Color(0xFFB5C5D1)
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = unreadOnly,
+                            borderColor = Color(0xFF354A59),
+                            selectedBorderColor = Color(0xFF36E8E3)
+                        )
+                    )
                 }
             }
             val query = inboxSearch.trim().removePrefix("@").lowercase()
