@@ -2801,18 +2801,6 @@ private fun ProfilePage(
                                     }
                                 }
                             }
-                            Text("Security & login", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Surface(color = Color(0xFF111820), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x333F3F3F))) {
-                                Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("Log out", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                        Text("Sign out of AMIZOK on this device", color = Color(0xFF9A9A9A), fontSize = 10.sp)
-                                    }
-                                    TextButton(onClick = { showProfileSettings = false; onSignOut() }) {
-                                        Text("Log out", color = MaterialTheme.colorScheme.error)
-                                    }
-                                }
-                            }
 Text("Content & Activity", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             Surface(
                                 color = Color(0xFF111820),
@@ -2923,6 +2911,18 @@ Text("Content & Activity", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bo
                                     Text("AMIZOK", color = Color.White, fontWeight = FontWeight.Black)
                                     Text("A place for content, community and creativity", color = Color(0xFF9A9A9A), fontSize = 10.sp)
                                 }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedButton(onClick = { showProfileSettings = false; onAuthClick() },
+                                modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+                                Text("Switch account")
+                            }
+                            Button(onClick = { showProfileSettings = false; onSignOut() },
+                                modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4A2028), contentColor = Color(0xFFFF6B78))) {
+                                Text("↪  Log out")
                             }
                         }
                         Text("AMIZOK • Your privacy, your identity", color = Color(0xFFE2E2E2), fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
