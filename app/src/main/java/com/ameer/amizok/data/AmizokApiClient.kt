@@ -57,13 +57,30 @@ class AmizokApiClient(context: Context) {
         return execute("/auth/login", "POST", jsonBody(payload)).also(::saveToken)
     }
 
-    suspend fun googleNonce(): String =
-        execute("/auth/google/nonce", "POST", jsonBody(JSONObject()), callTimeoutSeconds = 12).getString("nonce")
+    suspend fun googleNonce(): String {
+        val nonce = execute(
+            "/auth/google/nonce",
+            "POST",
+            jsonBody(JSONObject()),
+            callTimeoutSeconds = 12
+        ).optString("nonce").trim()
+        if (nonce.length !in 20..200) {
+            throw IOException("خادم AMIZOK لم يرجّع رمز تحقق صالحاً لتسجيل Google.")
+        }
+        return nonce
+    }
 
-    suspend fun loginWithGoogle(idToken: String, nonce: String): JSONObject =
-        execute("/auth/google", "POST", jsonBody(JSONObject()
-            .put("idToken", idToken)
-            .put("nonce", nonce))).also(::saveToken)
+    suspend fun loginWithGoogle(idToken: String, nonce: String): JSONObject {
+        if (idToken.isBlank() || idToken.length > 12000 || nonce.length !in 20..200) {
+            throw IOException("بيانات تسجيل Google غير مكتملة. حاول تسجيل الدخول مرة ثانية.")
+        }
+        return execute(
+            "/auth/google",
+            "POST",
+            jsonBody(JSONObject().put("idToken", idToken).put("nonce", nonce)),
+            callTimeoutSeconds = 25
+        ).also(::saveToken)
+    }
 
     suspend fun currentUser(): JSONObject = execute("/auth/me")
 
