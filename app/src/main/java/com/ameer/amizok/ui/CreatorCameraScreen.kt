@@ -13,6 +13,7 @@ import androidx.camera.video.FileOutputOptions
 import androidx.camera.view.video.AudioConfig
 import androidx.camera.video.VideoRecordEvent
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +35,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -162,6 +165,14 @@ internal fun CreatorCameraScreen(
                 Icon(Icons.Default.FlipCameraAndroid, null, tint = Color.White, modifier = Modifier.size(28.dp))
             }
         }
+        Image(
+            painter = painterResource(com.ameer.amizok.R.drawable.amizok_logo),
+            contentDescription = "شعار AMIZOK",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp)
+                .size(42.dp).clip(RoundedCornerShape(12.dp))
+                .border(1.dp, Color(0xFF25F4EE).copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+        )
 
         Column(
             Modifier.align(Alignment.CenterEnd).padding(end = 10.dp, top = 44.dp),
@@ -268,6 +279,7 @@ internal fun CreatorCameraScreen(
             Spacer(Modifier.height(9.dp))
             Text(if (stopping) "جارٍ حفظ الفيديو..." else if (recording) "اضغط لإيقاف التسجيل" else "اضغط للتسجيل", color = Color.White, fontSize = 12.sp)
             error?.let { Text(it, color = Color(0xFFFF8995), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)) }
+            Text("© 2026 AMIZOK • جميع الحقوق محفوظة", color = Color.White.copy(alpha = 0.62f), fontSize = 9.sp, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }
