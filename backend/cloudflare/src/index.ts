@@ -379,14 +379,21 @@ export default {
         WHERE m.id=? AND c.status='active' AND c.starts_at<=CURRENT_TIMESTAMP AND c.ends_at>CURRENT_TIMESTAMP
       `).bind(mediaId).first<any>();
       if (!media) return reply({ error:"AD_MEDIA_NOT_AVAILABLE" },404);
-      const stored = await fetch(storageObjectUrl(env,String(media.media_key)),{headers:storageHeaders(env)});
+      const upstreamHeaders = storageHeaders(env);
+      for (const name of ["Range","If-Range"]) {
+        const value = request.headers.get(name);
+        if (value) upstreamHeaders.set(name,value);
+      }
+      const stored = await fetch(storageObjectUrl(env,String(media.media_key)),{headers:upstreamHeaders});
+      if (stored.status === 404) return reply({ error:"AD_MEDIA_NOT_FOUND" },404);
       if (!stored.ok || !stored.body) return reply({ error:"AD_MEDIA_READ_FAILED" },502);
       const h = new Headers();
-      for (const name of ["Content-Type","Content-Length","ETag","Last-Modified"]) {
+      for (const name of ["Content-Type","Content-Length","Content-Range","ETag","Last-Modified"]) {
         const value=stored.headers.get(name); if(value) h.set(name,value);
       }
+      h.set("Accept-Ranges","bytes");
       h.set("Cache-Control","public, max-age=300"); h.set("Access-Control-Allow-Origin","*");
-      return new Response(stored.body,{status:200,headers:h});
+      return new Response(stored.body,{status:stored.status,headers:h});
     }
 
     if (method === "POST" && path === "/advertiser/campaigns") {
