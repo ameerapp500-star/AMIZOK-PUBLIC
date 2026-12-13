@@ -303,7 +303,7 @@ private_search_sql = """SELECT id,handle,display_name,
          THEN '' ELSE bio END AS bio,is_private
     FROM users
     WHERE (lower(handle) LIKE lower(?) ESCAPE '\\' OR lower(display_name) LIKE lower(?) ESCAPE '\\')
-      AND (? IS NULL OR id<>?)
+      AND (? IS NULL OR id<>?) AND id='search_private'
     ORDER BY CASE WHEN lower(handle)=lower(?) THEN 0
                   WHEN lower(handle) LIKE lower(?) ESCAPE '\\' THEN 1
                   WHEN lower(display_name)=lower(?) THEN 2
