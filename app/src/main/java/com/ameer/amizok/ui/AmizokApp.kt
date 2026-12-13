@@ -2253,10 +2253,19 @@ private fun InboxPage(
             OutlinedTextField(
                 value = inboxSearch,
                 onValueChange = { inboxSearch = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth()
+                    .background(Color(0xFF101923), RoundedCornerShape(17.dp)),
                 singleLine = true,
-                placeholder = { Text("ابحث بالإشعارات والمحادثات...") },
-                leadingIcon = { Icon(Icons.Default.Search, null, tint = Color.LightGray) }
+                shape = RoundedCornerShape(17.dp),
+                placeholder = { Text("ابحث بالإشعارات والمحادثات...", color = Color(0xFF8194A2)) },
+                leadingIcon = { Icon(Icons.Default.Search, null, tint = Color(0xFF36E8E3)) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    focusedBorderColor = Color(0xFF36E8E3),
+                    unfocusedBorderColor = Color(0xFF29404E),
+                    cursorColor = Color(0xFF36E8E3)
+                )
             )
             Row(
                 Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp),
