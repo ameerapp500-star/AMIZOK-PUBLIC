@@ -1470,6 +1470,14 @@ export default {
       return reply({ ok: true });
     }
 
+    if (method === "DELETE" && path === "/notifications") {
+      if (!me) return reply({ error: "UNAUTHORIZED" }, 401);
+      const deleted = await env.AMIZOK_DB.prepare(
+        "DELETE FROM notifications WHERE recipient_id=?"
+      ).bind(me).run();
+      return reply({ ok:true, deleted:Number(deleted.meta.changes ?? 0) });
+    }
+
     if (method === "POST" && path === "/videos/upload") {
       if (!me) return reply({ error: "UNAUTHORIZED" }, 401);
       if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) return reply({ error: "MEDIA_STORAGE_NOT_CONFIGURED" }, 503);
