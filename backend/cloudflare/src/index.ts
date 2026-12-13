@@ -238,6 +238,22 @@ async function canViewVideo(env: Env, viewerId: string | null, videoId: string):
   return true;
 }
 
+async function purgeQueuedMedia(env: Env): Promise<void> {
+  const pending = await env.AMIZOK_DB.prepare(
+    "SELECT media_key FROM media_deletion_queue ORDER BY created_at ASC LIMIT 100"
+  ).all<any>();
+  const rows = pending.results ?? [];
+  if (!rows.length) return;
+  const keys = rows.map((row:any) => String(row.media_key)).filter(Boolean);
+  if (!keys.length) return;
+  // Keep queue rows until object storage confirms deletion; failed batches retry later.
+  await deleteMediaObjects(env,keys);
+  const placeholders = keys.map(() => "?").join(",");
+  await env.AMIZOK_DB.prepare(
+    `DELETE FROM media_deletion_queue WHERE media_key IN (${placeholders})`
+  ).bind(...keys).run();
+}
+
 async function purgeExpiredStories(env: Env): Promise<void> {
   // Delete only the rows whose media objects were included in this bounded batch.
   // Removing every expired row after deleting just 500 objects would orphan media
@@ -262,6 +278,7 @@ export default {
   scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): void {
     ctx.waitUntil(Promise.all([
       purgeExpiredStories(env).catch(error => console.error("STORY_EXPIRY_CLEANUP_FAILED",error)),
+      purgeQueuedMedia(env).catch(error => console.error("MEDIA_DELETION_QUEUE_FAILED",error)),
       env.AMIZOK_DB.prepare("DELETE FROM api_rate_limits WHERE expires_at<=?")
         .bind(Math.floor(Date.now() / 1000)).run()
         .catch(error => console.error("RATE_LIMIT_CLEANUP_FAILED", error))
@@ -1281,8 +1298,15 @@ export default {
       }
       if (!action && method === "DELETE") {
         if (!me || me !== story.user_id) return reply({error:"FORBIDDEN"},403);
-        await deleteMediaObjects(env,[String(story.media_key)]);
-        await env.AMIZOK_DB.prepare("DELETE FROM stories WHERE id=? AND user_id=?").bind(storyId,me).run();
+        // Atomically remove the story row and enqueue its object key. Storage
+        // failures can no longer leave a visible story pointing at missing media.
+        await env.AMIZOK_DB.batch([
+          env.AMIZOK_DB.prepare(
+            "INSERT OR IGNORE INTO media_deletion_queue (media_key) SELECT media_key FROM stories WHERE id=? AND user_id=?"
+          ).bind(storyId,me),
+          env.AMIZOK_DB.prepare("DELETE FROM stories WHERE id=? AND user_id=?").bind(storyId,me)
+        ]);
+        await purgeQueuedMedia(env).catch(error => console.error("STORY_MEDIA_DELETE_QUEUED",error));
         return reply({ok:true});
       }
     }
