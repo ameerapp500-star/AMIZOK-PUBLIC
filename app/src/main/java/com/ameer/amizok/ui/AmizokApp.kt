@@ -1511,6 +1511,32 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                 cursorColor = Color(0xFF25F4EE)
             )
         )
+        if (displayVideos.isNotEmpty()) {
+            val featuredVideo = displayVideos.first()
+            Spacer(Modifier.height(12.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth().clickable { query = featuredVideo.handle.removePrefix("@") },
+                color = Color(0xFF111820),
+                shape = RoundedCornerShape(18.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x334B7185))
+            ) {
+                Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    VideoThumbnail(
+                        video = featuredVideo,
+                        api = api,
+                        modifier = Modifier.size(width = 88.dp, height = 104.dp).clip(RoundedCornerShape(12.dp))
+                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("مختارات AMIZOK", color = Color(0xFF25F4EE), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Text(featuredVideo.creator, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        Text(featuredVideo.caption.ifBlank { "اكتشف محتوى جديد من مجتمع أميزوك" },
+                            color = Color(0xFFB8C6D2), fontSize = 11.sp, maxLines = 2)
+                        Text("شاهد المزيد  ›", color = Color(0xFFFF426F), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
         Spacer(Modifier.height(12.dp))
         Text("استكشف حسب اهتمامك", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
