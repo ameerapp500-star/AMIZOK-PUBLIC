@@ -2882,6 +2882,35 @@ Text("Content & Activity", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bo
                                     }
                                 }
                             }
+                            Text("Cache & Cellular", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Surface(color = Color(0xFF24252B), shape = RoundedCornerShape(14.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("▤", color = Color.White, fontSize = 19.sp, modifier = Modifier.width(34.dp))
+                                        Text("Free up space", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                                        Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
+                                    }
+                                    HorizontalDivider(color = Color(0x223F3F3F))
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("◉", color = Color.White, fontSize = 19.sp, modifier = Modifier.width(34.dp))
+                                        Text("Data Saver", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                                        Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
+                                    }
+                                }
+                            }
+                            Text("Support & About", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Surface(color = Color(0xFF24252B), shape = RoundedCornerShape(14.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+                                    listOf("Report a problem", "Help Center", "Terms & Policies").forEachIndexed { index, label ->
+                                        Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(listOf("△", "ⓘ", "▤")[index], color = Color.White, fontSize = 19.sp, modifier = Modifier.width(34.dp))
+                                            Text(label, color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                                            Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
+                                        }
+                                        if (index < 2) HorizontalDivider(color = Color(0x223F3F3F))
+                                    }
+                                }
+                            }
                             Text("About", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 AmizokBrandMark(Modifier.size(30.dp))
