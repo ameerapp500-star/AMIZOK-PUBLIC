@@ -43,6 +43,7 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
     var adminData by remember { mutableStateOf<JSONObject?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var refreshing by remember { mutableStateOf(false) }
     var businessName by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
@@ -67,13 +68,27 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
     var paymentMethodExpanded by remember { mutableStateOf(false) }
 
     suspend fun refresh() {
-        val own = api.advertiserProfile()
-        profile = own.optJSONObject("profile")
-        campaigns = own.optJSONArray("campaigns")
-        if (isAdmin) adminData = api.adminAdvertising()
+        if (refreshing) return
+        refreshing = true
+        try {
+            val own = api.advertiserProfile()
+            profile = own.optJSONObject("profile")
+            campaigns = own.optJSONArray("campaigns")
+            if (isAdmin) adminData = api.adminAdvertising()
+        } finally {
+            refreshing = false
+        }
     }
     LaunchedEffect(enabled, isAdmin) {
-        if (enabled) runCatching { refresh() }.onFailure { message = it.message ?: "تعذر تحميل بيانات المعلنين." }
+        if (enabled) {
+            try {
+                refresh()
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                message = error.message ?: "تعذر تحميل بيانات المعلنين."
+            }
+        }
     }
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
@@ -299,7 +314,32 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
             val expenses=adminData?.optJSONArray("expenses")
             if(expenses==null || expenses.length()==0) Text("لا توجد مصاريف مسجلة.",color=Color.LightGray,fontSize=10.sp)
             else for(i in 0 until minOf(expenses.length(),10)) { val expense=expenses.optJSONObject(i) ?: continue; Text(expense.optString("category")+" • "+expense.optLong("amount_iqd")+" د.ع • "+expense.optString("note"),color=Color.LightGray,fontSize=10.sp) }
-            TextButton(onClick={scope.launch { runCatching { refresh() }.onFailure { message=it.message } }}) { Text("تحديث بيانات المعلنين") }
+            TextButton(
+            enabled = !refreshing && !busy,
+            onClick = {
+                scope.launch {
+                    message = null
+                    try {
+                        refresh()
+                        message = "تم تحديث بيانات المعلنين."
+                    } catch (error: kotlinx.coroutines.CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        message = error.message ?: "تعذر تحديث بيانات المعلنين."
+                    }
+                }
+            }
+        ) {
+            if (refreshing) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(15.dp),
+                    color = Color(0xFF36E8E3),
+                    strokeWidth = 2.dp
+                )
+                Spacer(Modifier.width(7.dp))
+            }
+            Text(if (refreshing) "جارٍ تحديث البيانات..." else "تحديث بيانات المعلنين")
+        }
         }
     }
 }
