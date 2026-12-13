@@ -2098,6 +2098,8 @@ private fun InboxPage(
     var unreadOnly by remember { mutableStateOf(false) }
     var pendingDeleteConversation by remember { mutableStateOf<JSONObject?>(null) }
     var deletingConversation by remember { mutableStateOf(false) }
+    var showClearNotifications by remember { mutableStateOf(false) }
+    var clearingNotifications by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     suspend fun refreshInbox() {
@@ -2152,6 +2154,11 @@ private fun InboxPage(
                         }
                     }) {
                         Text("قراءة الكل", color = Color(0xFF25F4EE))
+                    }
+                }
+                if (api.isSignedIn && notifications.isNotEmpty()) {
+                    TextButton(onClick = { showClearNotifications = true }) {
+                        Text("مسح الكل", color = MaterialTheme.colorScheme.error)
                     }
                 }
             }
@@ -2285,6 +2292,36 @@ private fun InboxPage(
                 }
             }
         }
+    }
+    if (showClearNotifications) {
+        AlertDialog(
+            onDismissRequest = { if (!clearingNotifications) showClearNotifications = false },
+            title = { Text("مسح كل الإشعارات؟") },
+            text = { Text("سيتم حذف الإشعارات من صندوقك نهائياً. هذا الإجراء لا يحذف الرسائل أو المحتوى.") },
+            confirmButton = {
+                TextButton(
+                    enabled = !clearingNotifications,
+                    onClick = {
+                        scope.launch {
+                            clearingNotifications = true
+                            runCatching { api.clearNotifications() }
+                                .onSuccess {
+                                    notifications = emptyList()
+                                    showClearNotifications = false
+                                }
+                                .onFailure { error = it.message ?: "تعذر مسح الإشعارات." }
+                            clearingNotifications = false
+                        }
+                    }
+                ) { Text(if (clearingNotifications) "جارٍ المسح..." else "مسح الكل", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !clearingNotifications,
+                    onClick = { showClearNotifications = false }
+                ) { Text("إلغاء") }
+            }
+        )
     }
     pendingDeleteConversation?.let { conversation ->
         AlertDialog(
