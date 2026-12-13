@@ -72,6 +72,20 @@ jobs:
           fi
           test -f ~/.android/debug.keystore
           keytool -list -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | grep 'SHA256:'
+      - name: Verify production API endpoint
+        env:
+          AMIZOK_API_BASE_URL: ${{ inputs.api_base_url || vars.AMIZOK_API_BASE_URL || 'https://amizok-api.ameerapp400.workers.dev' }}
+        run: |
+          set -euo pipefail
+          case "$AMIZOK_API_BASE_URL" in
+            https://*) ;;
+            *) echo "::error::AMIZOK_API_BASE_URL must use HTTPS."; exit 1 ;;
+          esac
+          RESPONSE="$(curl --connect-timeout 10 --max-time 20 -fsS -X POST \
+            -H 'Content-Type: application/json' --data '{}' \
+            "$AMIZOK_API_BASE_URL/auth/google/nonce")"
+          printf '%s' "$RESPONSE" | jq -e '.nonce | type == "string" and length >= 20' >/dev/null
+          echo "AMIZOK API is reachable and Google nonce endpoint is healthy."
       - name: Build debug APK
         env:
           AMIZOK_API_BASE_URL: ${{ inputs.api_base_url || vars.AMIZOK_API_BASE_URL || 'https://amizok-api.ameerapp400.workers.dev' }}
