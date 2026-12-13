@@ -1207,24 +1207,47 @@ private fun VideoFeed(
                     Modifier.size(38.dp).clickable { onCreateCamera() }
                         .border(1.dp, Color(0xFF36E8E3).copy(alpha = 0.55f), RoundedCornerShape(11.dp))
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("Following", color = if (followingOnly) Color.White else Color.LightGray,
-                        fontSize = 15.sp, modifier = Modifier.clickable { onFeedModeChange(true) })
-                    Column(horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.clickable { onFeedModeChange(false) }) {
-                        Text("For You", color = if (!followingOnly) Color.White else Color.LightGray,
-                            fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        if (!followingOnly) Box(Modifier.padding(top = 5.dp).width(28.dp).height(3.dp)
-                            .background(Color.White, RoundedCornerShape(4.dp)))
+                Row(
+                    Modifier.clip(RoundedCornerShape(22.dp))
+                        .background(Color(0x660A1118))
+                        .border(1.dp, Color(0x5536E8E3), RoundedCornerShape(22.dp))
+                        .padding(horizontal = 13.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(17.dp)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.clickable { onFeedModeChange(true) }
+                    ) {
+                        Text("Following", color = if (followingOnly) Color.White else Color(0xFFB5C5D1),
+                            fontSize = 14.sp, fontWeight = if (followingOnly) FontWeight.Bold else FontWeight.Medium)
+                        if (followingOnly) Box(Modifier.padding(top = 4.dp).width(22.dp).height(3.dp)
+                            .background(Color(0xFF36E8E3), RoundedCornerShape(4.dp)))
+                    }
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.clickable { onFeedModeChange(false) }
+                    ) {
+                        Text("For You", color = if (!followingOnly) Color.White else Color(0xFFB5C5D1),
+                            fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        if (!followingOnly) Box(Modifier.padding(top = 4.dp).width(22.dp).height(3.dp)
+                            .background(Color(0xFF36E8E3), RoundedCornerShape(4.dp)))
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDiscover, modifier = Modifier.size(36.dp)) {
+                Row(
+                    Modifier.clip(RoundedCornerShape(22.dp))
+                        .background(Color(0x660A1118))
+                        .border(1.dp, Color(0x5536E8E3), RoundedCornerShape(22.dp)),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onDiscover, modifier = Modifier.size(38.dp)) {
                         Icon(Icons.Default.Search, contentDescription = "Search", tint = Color.White,
-                            modifier = Modifier.size(24.dp))
+                            modifier = Modifier.size(22.dp))
                     }
-                    Text("◉", color = Color.White, fontSize = 22.sp,
-                        modifier = Modifier.clickable { onInbox() }.padding(horizontal = 3.dp))
+                    IconButton(onClick = onInbox, modifier = Modifier.size(38.dp)) {
+                        Icon(Icons.Default.ChatBubble, contentDescription = "Inbox", tint = Color.White,
+                            modifier = Modifier.size(20.dp))
+                    }
                 }
             }
         }
