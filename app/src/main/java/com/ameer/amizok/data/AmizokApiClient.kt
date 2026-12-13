@@ -16,6 +16,7 @@ import okio.BufferedSink
 import okio.source
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
@@ -96,9 +97,21 @@ class AmizokApiClient(context: Context) {
         val mime = appContext.contentResolver.getType(uri)?.lowercase()
             ?: throw IOException("تعذر تحديد نوع الصورة.")
         if (mime !in setOf("image/jpeg","image/png","image/webp")) throw IOException("اختر صورة JPG أو PNG أو WebP.")
-        val bytes = appContext.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: throw IOException("تعذر قراءة الصورة.")
-        if (bytes.isEmpty() || bytes.size > 5 * 1024 * 1024) throw IOException("حجم الصورة يجب ألا يتجاوز 5 ميغابايت.")
+        val maxBytes = 5 * 1024 * 1024
+        val bytes = appContext.contentResolver.openInputStream(uri)?.use { input ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(8 * 1024)
+            var total = 0
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                total += count
+                if (total > maxBytes) throw IOException("حجم الصورة يجب ألا يتجاوز 5 ميغابايت.")
+                output.write(buffer, 0, count)
+            }
+            output.toByteArray()
+        } ?: throw IOException("تعذر قراءة الصورة.")
+        if (bytes.isEmpty()) throw IOException("ملف الصورة فارغ.")
         execute("/profile/avatar", "POST", bytes.toRequestBody(mime.toMediaType()))
     }
 
