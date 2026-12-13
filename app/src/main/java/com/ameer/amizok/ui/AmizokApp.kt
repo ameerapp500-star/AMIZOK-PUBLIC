@@ -1959,6 +1959,8 @@ private fun InboxPage(
     var activeConversation by remember { mutableStateOf<JSONObject?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var isRefreshing by remember { mutableStateOf(false) }
+    var inboxSearch by remember { mutableStateOf("") }
+    var unreadOnly by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     suspend fun refreshInbox() {
@@ -2025,6 +2027,39 @@ private fun InboxPage(
             Button(onClick = onNeedAuth) { Text("تسجيل الدخول") }
         } else {
             Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = inboxSearch,
+                onValueChange = { inboxSearch = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text("ابحث بالإشعارات والمحادثات...") },
+                leadingIcon = { Icon(Icons.Default.Search, null, tint = Color.LightGray) }
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("تصفية الإشعارات", color = Color.LightGray, fontSize = 12.sp)
+                TextButton(onClick = { unreadOnly = !unreadOnly }) {
+                    Text(if (unreadOnly) "عرض الكل" else "غير المقروء فقط",
+                        color = if (unreadOnly) Color(0xFF25F4EE) else Color.LightGray)
+                }
+            }
+            val query = inboxSearch.trim().removePrefix("@").lowercase()
+            val visibleNotifications = notifications.filter { item ->
+                (!unreadOnly || item.optInt("is_read") != 1) &&
+                    (query.isBlank() ||
+                        item.optString("handle").lowercase().contains(query) ||
+                        item.optString("display_name").lowercase().contains(query) ||
+                        item.optString("kind").lowercase().contains(query))
+            }
+            val visibleConversations = conversations.filter { item ->
+                query.isBlank() ||
+                    item.optString("other_handle").lowercase().contains(query) ||
+                    item.optString("other_display_name").lowercase().contains(query) ||
+                    item.optString("last_message").lowercase().contains(query)
+            }
             Text("بدء محادثة", color = Color.White, fontWeight = FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
@@ -2048,7 +2083,7 @@ private fun InboxPage(
             error?.let { Text(it,color=MaterialTheme.colorScheme.error,fontSize=12.sp) }
             LazyColumn(Modifier.weight(1f).padding(top=12.dp)) {
                 item { Text("الإشعارات",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp) }
-                items(notifications,key={it.optString("id")}) { item ->
+                items(visibleNotifications,key={it.optString("id")}) { item ->
                     Column(Modifier.fillMaxWidth().clickable {
                         scope.launch { runCatching { api.markNotificationsRead(item.optString("id")); refreshInbox() } }
                     }.padding(vertical=10.dp)) {
@@ -2094,7 +2129,7 @@ private fun InboxPage(
                     Spacer(Modifier.height(14.dp))
                     Text("الرسائل",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp)
                 }
-                items(conversations,key={it.optString("id")}) { item ->
+                items(visibleConversations,key={it.optString("id")}) { item ->
                     Column(Modifier.fillMaxWidth().clickable { activeConversation = item }.padding(vertical=12.dp)) {
                         Text("@"+item.optString("other_handle"),color=Color(0xFF25F4EE),fontWeight=FontWeight.Bold)
                         Text(item.optString("last_message","ابدأ المحادثة"),color=Color.LightGray,maxLines=1)
