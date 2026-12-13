@@ -1382,10 +1382,21 @@ export default {
       const account=await env.AMIZOK_DB.prepare(
         "SELECT coins_balance,creator_earnings_coins,updated_at FROM wallet_accounts WHERE user_id=?"
       ).bind(me).first<any>();
-      const rows=await env.AMIZOK_DB.prepare(
-        "SELECT t.id,t.gift_code,t.coins,t.created_at,s.handle AS sender_handle,r.handle AS recipient_handle,CASE WHEN t.sender_id=? THEN 'sent' ELSE 'received' END AS direction FROM wallet_transactions t JOIN users s ON s.id=t.sender_id JOIN users r ON r.id=t.recipient_id WHERE t.sender_id=? OR t.recipient_id=? ORDER BY t.created_at DESC LIMIT 50"
-      ).bind(me,me,me).all();
-      return reply({wallet:account,transactions:rows.results ?? [],gifts:[
+      const beforeCreatedAt=String(url.searchParams.get("before") ?? "");
+      const beforeId=String(url.searchParams.get("beforeId") ?? "");
+      const hasCursor=beforeCreatedAt.length>0 && beforeCreatedAt.length<=40 && beforeId.length>0 && beforeId.length<=128;
+      const transactionSql="SELECT t.id,t.gift_code,t.coins,t.created_at,s.handle AS sender_handle,r.handle AS recipient_handle,CASE WHEN t.sender_id=? THEN 'sent' ELSE 'received' END AS direction FROM wallet_transactions t JOIN users s ON s.id=t.sender_id JOIN users r ON r.id=t.recipient_id WHERE (t.sender_id=? OR t.recipient_id=?)";
+      const rows=hasCursor
+        ? await env.AMIZOK_DB.prepare(transactionSql+" AND (t.created_at<? OR (t.created_at=? AND t.id<?)) ORDER BY t.created_at DESC,t.id DESC LIMIT 51")
+            .bind(me,me,me,beforeCreatedAt,beforeCreatedAt,beforeId).all()
+        : await env.AMIZOK_DB.prepare(transactionSql+" ORDER BY t.created_at DESC,t.id DESC LIMIT 51")
+            .bind(me,me,me).all();
+      const fetchedTransactions=rows.results ?? [];
+      const transactions=fetchedTransactions.slice(0,50);
+      const hasMore=fetchedTransactions.length>50;
+      const lastTransaction=transactions[transactions.length-1] as any;
+      return reply({wallet:account,transactions,hasMore,nextCursor:hasMore && lastTransaction
+        ? {createdAt:lastTransaction.created_at,id:lastTransaction.id} : null,gifts:[
         {code:"rose",coins:10,label:"وردة"},{code:"heart",coins:50,label:"قلب"},
         {code:"star",coins:100,label:"نجمة"},{code:"crown",coins:500,label:"تاج"}
       ],topUpsEnabled:false,payoutsEnabled:false});
