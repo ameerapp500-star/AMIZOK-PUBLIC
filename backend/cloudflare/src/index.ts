@@ -267,6 +267,7 @@ export default {
         "/videos/upload": { bucket: "video_upload", limit: 15, windowSeconds: 3600, byUser: true },
         "/stories/upload": { bucket: "story_upload", limit: 20, windowSeconds: 3600, byUser: true },
         "/advertiser/media": { bucket: "advertiser_upload", limit: 20, windowSeconds: 3600, byUser: true },
+        "/profile/avatar": { bucket: "avatar_upload", limit: 10, windowSeconds: 3600, byUser: true },
         "/reports": { bucket: "reports", limit: 10, windowSeconds: 3600, byUser: true }
       };
       const policy = policies[path];
@@ -877,13 +878,20 @@ export default {
       }
       const avatarKey = "avatars/" + me + "/" + id() + "." + extension;
       const previous = await env.AMIZOK_DB.prepare("SELECT avatar_key FROM users WHERE id=?").bind(me).first<any>();
-      const stored = await fetch(storageObjectUrl(env,avatarKey), {
-        method:"POST",
-        headers:(() => { const h=storageHeaders(env,contentType); h.set("x-upsert","false"); h.set("cache-control","3600"); return h; })(),
-        body:request.body
-      });
-      if (!stored.ok) return reply({ error:"AVATAR_UPLOAD_FAILED" },500);
-      await env.AMIZOK_DB.prepare("UPDATE users SET avatar_key=? WHERE id=?").bind(avatarKey,me).run();
+      try {
+        const stored = await fetch(storageObjectUrl(env,avatarKey), {
+          method:"POST",
+          headers:(() => { const h=storageHeaders(env,contentType); h.set("x-upsert","false"); h.set("cache-control","3600"); return h; })(),
+          body:request.body
+        });
+        if (!stored.ok) throw new Error("AVATAR_STORAGE_UPLOAD_FAILED");
+        await env.AMIZOK_DB.prepare("UPDATE users SET avatar_key=? WHERE id=?").bind(avatarKey,me).run();
+      } catch {
+        // If storage accepted the object but the profile update failed, remove
+        // the unreferenced object so failed avatar changes do not leak storage.
+        await deleteMediaObjects(env,[avatarKey]).catch(()=>{});
+        return reply({ error:"AVATAR_UPLOAD_FAILED" },500);
+      }
       if (previous?.avatar_key) await deleteMediaObjects(env,[String(previous.avatar_key)]).catch(()=>{});
       return reply({ ok:true, avatar_url:"/profile/avatar" });
     }
