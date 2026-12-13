@@ -21,6 +21,13 @@ import java.io.IOException
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
+/** HTTP failure that preserves the server status and machine-readable error code. */
+class ApiHttpException(
+    val statusCode: Int,
+    val errorCode: String,
+    message: String
+) : IOException(message)
+
 /**
  * Network layer for the AMIZOK Cloudflare Worker.
  * The base URL stays empty until the Worker is deployed; demo mode keeps working meanwhile.
@@ -563,7 +570,7 @@ class AmizokApiClient(context: Context) {
                         "IDEMPOTENCY_KEY_REUSED" -> "تعذر تأكيد الهدية بسبب تكرار طلب سابق. حدّث المحفظة وحاول مرة ثانية."
                         else -> json.optString("message", code.ifBlank { "تعذر الاتصال بالخادم" })
                     }
-                    throw IOException(message)
+                    throw ApiHttpException(response.code, code, message)
                 }
                 json
             }
