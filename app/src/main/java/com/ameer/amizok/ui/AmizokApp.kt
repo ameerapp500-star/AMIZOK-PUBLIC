@@ -3147,8 +3147,13 @@ private fun ProfilePage(
     LaunchedEffect(account?.optString("id"), profileTab, profileSort, apiConfigured) {
         profileItemsError = null
         if (apiConfigured && api.isSignedIn && account != null) {
-            runCatching { profileItems = api.profileContent(profileTab, profileSort) }
-                .onFailure { profileItemsError = it.message ?: "تعذر تحميل فيديوهات الملف الشخصي." }
+            try {
+                profileItems = api.profileContent(profileTab, profileSort)
+            } catch (failure: kotlinx.coroutines.CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                profileItemsError = failure.message ?: "تعذر تحميل فيديوهات الملف الشخصي."
+            }
         } else {
             profileItems = if (profileTab == "videos") myVideos else emptyList()
         }
@@ -3183,9 +3188,14 @@ private fun ProfilePage(
     }
     LaunchedEffect(account?.optString("id"),api.isConfigured) {
         if (api.isConfigured && api.isSignedIn) {
-            runCatching { adminOverview = api.adminOverview() }
-                .onFailure { adminError = it.message ?: "تعذر تحميل لوحة الإدارة." }
-            runCatching {
+            try {
+                adminOverview = api.adminOverview()
+            } catch (failure: kotlinx.coroutines.CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                adminError = failure.message ?: "تعذر تحميل لوحة الإدارة."
+            }
+            try {
                 val report = api.creatorAnalytics()
                 analytics = report.optJSONObject("totals")
                 val rows = report.optJSONArray("topVideos") ?: JSONArray()
@@ -3202,6 +3212,10 @@ private fun ProfilePage(
                     val perks = plan.optJSONArray("perks") ?: JSONArray()
                     planPerks = (0 until perks.length()).map { perks.optString(it) }.joinToString(", ")
                 }
+            } catch (failure: kotlinx.coroutines.CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                adminError = failure.message ?: "تعذر تحميل إحصائيات المنشئ."
             }
         }
     }
