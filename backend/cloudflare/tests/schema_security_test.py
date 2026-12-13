@@ -801,6 +801,34 @@ wallet_next = db.execute(
 ).fetchall()
 assert [row[0] for row in wallet_next] == ["wallet_page_c"], wallet_next
 
+
+# Notification inbox pagination is stable when several events share the same timestamp.
+assert "n.created_at<? OR (n.created_at=? AND n.id<?)" in worker_source
+assert "LIMIT ?)" in worker_source and "limit+1" in worker_source
+assert "hasMore" in worker_source and "nextCursor" in worker_source
+db.execute("INSERT INTO users (id,handle,display_name) VALUES ('notice_pager','notice_pager','Notice Pager')")
+db.executemany(
+    """INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id,created_at)
+       VALUES (?,?,?,?,?,?)""",
+    [
+        ("notice_page_a","notice_pager","owner_public","like","v1","2026-12-13 12:00:00"),
+        ("notice_page_b","notice_pager","owner_public","comment","v2","2026-12-13 12:00:00"),
+        ("notice_page_c","notice_pager","owner_public","follow","u1","2026-12-13 11:00:00"),
+    ],
+)
+notice_first = db.execute(
+    "SELECT id,created_at FROM notifications WHERE recipient_id=? ORDER BY created_at DESC,id DESC LIMIT 2",
+    ("notice_pager",),
+).fetchall()
+assert [row[0] for row in notice_first] == ["notice_page_b","notice_page_a"], notice_first
+notice_next = db.execute(
+    """SELECT id,created_at FROM notifications
+       WHERE recipient_id=? AND (created_at<? OR (created_at=? AND id<?))
+       ORDER BY created_at DESC,id DESC LIMIT 2""",
+    ("notice_pager",notice_first[-1][1],notice_first[-1][1],notice_first[-1][0]),
+).fetchall()
+assert [row[0] for row in notice_next] == ["notice_page_c"], notice_next
+
 # A sent message and its recipient notification must commit as one D1 batch.
 assert 'await env.AMIZOK_DB.batch([\n        env.AMIZOK_DB.prepare("INSERT INTO messages' in worker_source
 assert 'env.AMIZOK_DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) VALUES (?,?,?,?,?)")' in worker_source
