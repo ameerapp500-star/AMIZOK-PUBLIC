@@ -2196,6 +2196,8 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                                         val rows = api.storyViews(storyId)
                                         storyViewerRows = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
                                         showStoryViewers = true
+                                    } catch (error: kotlinx.coroutines.CancellationException) {
+                                        throw error
                                     } catch (error: Exception) {
                                         searchError = error.message ?: "تعذر تحميل المشاهدات."
                                     } finally {
@@ -2213,15 +2215,17 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                                     reportingStoryId = storyId
                                     storyReportFeedback = null
                                     discoverScope.launch {
-                                        runCatching {
+                                        try {
                                             api.report("story", storyId, "inappropriate_story")
-                                        }.onSuccess {
                                             reportedStoryIds = reportedStoryIds + storyId
                                             storyReportFeedback = "تم إرسال بلاغ القصة للمراجعة."
-                                        }.onFailure {
-                                            storyReportFeedback = it.message ?: "تعذر إرسال البلاغ."
+                                        } catch (error: kotlinx.coroutines.CancellationException) {
+                                            throw error
+                                        } catch (error: Exception) {
+                                            storyReportFeedback = error.message ?: "تعذر إرسال البلاغ."
+                                        } finally {
+                                            reportingStoryId = null
                                         }
-                                        reportingStoryId = null
                                     }
                                 }
                             }
@@ -2254,15 +2258,18 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                         if (pendingStoryId.isNotBlank() && deletingStoryId == null) {
                             deletingStoryId = pendingStoryId
                             discoverScope.launch {
-                                runCatching {
+                                try {
                                     api.deleteStory(pendingStoryId)
                                     stories = stories.filterNot { it.optString("id") == pendingStoryId }
                                     selectedStory = null
                                     showStoryDeleteConfirm = false
-                                }.onFailure {
-                                    searchError = it.message ?: "تعذر حذف القصة."
+                                } catch (error: kotlinx.coroutines.CancellationException) {
+                                    throw error
+                                } catch (error: Exception) {
+                                    searchError = error.message ?: "تعذر حذف القصة."
+                                } finally {
+                                    deletingStoryId = null
                                 }
-                                deletingStoryId = null
                             }
                         }
                     }
