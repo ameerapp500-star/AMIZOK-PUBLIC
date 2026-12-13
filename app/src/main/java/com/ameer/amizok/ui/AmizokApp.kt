@@ -2762,38 +2762,38 @@ private fun ProfilePage(
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text("Account", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Surface(color = Color(0xFF292A30), shape = RoundedCornerShape(16.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x223F3F3F))) {
-                                Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text("Privacy", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                            Text("Control who can view your content", color = Color(0xFF9A9A9A), fontSize = 10.sp)
-                                        }
+                            Surface(color = Color(0xFF24252B), shape = RoundedCornerShape(14.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+                                    Row(Modifier.fillMaxWidth().clickable {
+                                        showProfileSettings = false
+                                        draftDisplayName = account?.optString("display_name").orEmpty()
+                                        draftBio = bio
+                                        editProfile = true
+                                    }.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("♙", color = Color.White, fontSize = 20.sp, modifier = Modifier.width(34.dp))
+                                        Text("Manage account", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                                        Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
+                                    }
+                                    HorizontalDivider(color = Color(0x223F3F3F))
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("♙", color = Color.White, fontSize = 20.sp, modifier = Modifier.width(34.dp))
+                                        Text("Privacy", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
                                         Switch(checked = privateAccount, onCheckedChange = onPrivateChange)
                                     }
-                                    HorizontalDivider(color = Color(0x334B7185))
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text("صورة Account", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                            Text("Update the photo shown to followers", color = Color(0xFF9A9A9A), fontSize = 10.sp)
-                                        }
-                                        TextButton(onClick = {
-                                            showProfileSettings = false
-                                            if (account == null || !api.isSignedIn) onAuthClick() else avatarPicker.launch(arrayOf("image/*"))
-                                        }) { Text("Change") }
+                                    HorizontalDivider(color = Color(0x223F3F3F))
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("♢", color = Color.White, fontSize = 20.sp, modifier = Modifier.width(34.dp))
+                                        Text("Security & login", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                                        Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
                                     }
-                                    HorizontalDivider(color = Color(0x334B7185))
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text("Manage account", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                            Text("Profile details and bio", color = Color(0xFF9A9A9A), fontSize = 10.sp)
-                                        }
-                                        TextButton(onClick = {
-                                            showProfileSettings = false
-                                            draftDisplayName = account?.optString("display_name").orEmpty()
-                                            draftBio = bio
-                                            editProfile = true
-                                        }) { Text("Edit") }
+                                    HorizontalDivider(color = Color(0x223F3F3F))
+                                    Row(Modifier.fillMaxWidth().clickable {
+                                        showProfileSettings = false
+                                        showPlanEditor = true
+                                    }.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("♧", color = Color.White, fontSize = 20.sp, modifier = Modifier.width(34.dp))
+                                        Text("Creator tools", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                                        Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
                                     }
                                 }
                             }
