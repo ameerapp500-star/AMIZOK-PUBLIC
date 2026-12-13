@@ -2571,41 +2571,71 @@ private fun ConversationDialog(
     Dialog(onDismissRequest=onDismiss) {
         Surface(shape=RoundedCornerShape(20.dp),color=Color(0xFF14212C),modifier=Modifier.fillMaxWidth().heightIn(max=600.dp)) {
             Column(Modifier.padding(16.dp)) {
-                Text("@"+conversation.optString("other_handle","محادثة"),color=Color.White,fontWeight=FontWeight.Bold,fontSize=19.sp)
+                Row(
+                    Modifier.fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(listOf(Color(0xFF1B3948), Color(0xFF14212C))),
+                            RoundedCornerShape(15.dp)
+                        )
+                        .border(1.dp, Color(0xFF315363), RoundedCornerShape(15.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Surface(color = Color(0xFF173B43), shape = CircleShape) {
+                        Text(conversation.optString("other_handle","A").take(1).uppercase(),
+                            color = Color(0xFF36E8E3), fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(9.dp))
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("AMIZOK MESSAGES", color = Color(0xFF65E6B8), fontSize = 8.sp, letterSpacing = 1.3.sp)
+                        Text("@"+conversation.optString("other_handle","محادثة"),
+                            color=Color.White,fontWeight=FontWeight.Bold,fontSize=16.sp)
+                    }
+                    Text(messages.size.toString(), color = Color(0xFF9DB1BF), fontSize = 10.sp)
+                }
                 LazyColumn(Modifier.weight(1f,fill=false).padding(vertical=12.dp)) {
                     items(messages,key={it.optString("id")}) { message ->
-                        Column(Modifier.fillMaxWidth().padding(vertical=6.dp)) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text("@"+message.optString("handle"),color=Color(0xFF36E8E3),fontSize=11.sp)
-                                TextButton(
-                                    enabled = reportingMessageId != message.optString("id"),
-                                    onClick = {
-                                        scope.launch {
-                                            reportingMessageId = message.optString("id")
-                                            reportFeedback = null
-                                            runCatching {
-                                                api.report("message", message.optString("id"), "inappropriate_message")
-                                            }.onSuccess {
-                                                reportFeedback = "تم إرسال البلاغ للمراجعة."
-                                            }.onFailure {
-                                                reportFeedback = it.message ?: "تعذر إرسال البلاغ."
-                                            }
-                                            reportingMessageId = null
-                                        }
-                                    }
+                        Surface(
+                            modifier = Modifier.fillMaxWidth().padding(vertical=5.dp),
+                            color = Color(0xFF101B25),
+                            shape = RoundedCornerShape(15.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF293E4B))
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal=12.dp, vertical=8.dp)) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Text(
-                                        if (reportingMessageId == message.optString("id")) "جارٍ الإرسال..." else "إبلاغ",
-                                        color = Color.LightGray,
-                                        fontSize = 10.sp
-                                    )
+                                    Text("@"+message.optString("handle"),color=Color(0xFF36E8E3),fontSize=11.sp,
+                                        fontWeight=FontWeight.SemiBold)
+                                    TextButton(
+                                        enabled = reportingMessageId != message.optString("id"),
+                                        onClick = {
+                                            scope.launch {
+                                                reportingMessageId = message.optString("id")
+                                                reportFeedback = null
+                                                runCatching {
+                                                    api.report("message", message.optString("id"), "inappropriate_message")
+                                                }.onSuccess {
+                                                    reportFeedback = "تم إرسال البلاغ للمراجعة."
+                                                }.onFailure {
+                                                    reportFeedback = it.message ?: "تعذر إرسال البلاغ."
+                                                }
+                                                reportingMessageId = null
+                                            }
+                                        }
+                                    ) {
+                                        Text(
+                                            if (reportingMessageId == message.optString("id")) "جارٍ الإرسال..." else "إبلاغ",
+                                            color = Color(0xFF91A4B1),
+                                            fontSize = 9.sp
+                                        )
+                                    }
                                 }
+                                Text(message.optString("body"),color=Color.White,fontSize=13.sp,lineHeight=19.sp)
                             }
-                            Text(message.optString("body"),color=Color.White)
                         }
                     }
                 }
