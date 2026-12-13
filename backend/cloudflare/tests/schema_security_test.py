@@ -777,6 +777,13 @@ assert '"social" -> item.optString("kind") in setOf("like", "comment", "comment_
 assert '"follow" -> item.optString("kind") in setOf("follow", "follow_request", "follow_accepted")' in android_source
 assert '"communication" -> item.optString("kind") in setOf("message", "gift")' in android_source
 assert 'Text("النوع: $filterLabel"' in android_source
+# Privacy changes are committed to UI state only after the API succeeds.
+assert "var privacyUpdating by remember { mutableStateOf(false) }" in android_source
+assert "Switch(checked = privateAccount, onCheckedChange = onPrivateChange, enabled = !privacyUpdating)" in android_source
+assert "api.updateProfile(isPrivate = value)" in android_source
+assert "تعذر تحديث الخصوصية؛ بقي الإعداد السابق." in android_source
+assert 'put("is_private", if (value) 1 else 0)' in android_source
+
 
 # Story deletion uses a durable queue and retries storage cleanup on scheduled runs.
 assert "CREATE TABLE IF NOT EXISTS media_deletion_queue" in Path("migrations/0015_media_deletion_queue.sql").read_text()
