@@ -2807,6 +2807,60 @@ private fun ProfilePage(
                                     })
                                 }
                             }
+                            Text("المحتوى والنشاط", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            Surface(
+                                color = Color(0xFF111820),
+                                shape = RoundedCornerShape(16.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x333F5968))
+                            ) {
+                                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("مركز النشاط", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            Text("الإشعارات وطلبات المتابعة", color = Color(0xFF9AABB5), fontSize = 10.sp)
+                                        }
+                                        TextButton(onClick = {
+                                            showProfileSettings = false
+                                            if (!api.isSignedIn) onAuthClick() else profileScope.launch {
+                                                runCatching {
+                                                    val notifications = api.notifications()
+                                                    activityRows = (0 until notifications.length()).mapNotNull { notifications.optJSONObject(it) }
+                                                    api.markNotificationsRead()
+                                                    activityRows.forEach { it.put("is_read", 1) }
+                                                    val requests = api.followRequests()
+                                                    requestRows = (0 until requests.length()).mapNotNull { requests.optJSONObject(it) }
+                                                    showActivityCenter = true
+                                                }.onFailure { adminError = it.message ?: "تعذر تحميل مركز الأنشطة." }
+                                            }
+                                        }) { Text("فتح", color = Color(0xFF25F4EE)) }
+                                    }
+                                    HorizontalDivider(color = Color(0x334B7185))
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("سجل المشاهدة", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            Text("الفيديوهات التي شاهدتها سابقاً", color = Color(0xFF9AABB5), fontSize = 10.sp)
+                                        }
+                                        TextButton(onClick = {
+                                            showProfileSettings = false
+                                            showHistory = true
+                                            profileScope.launch {
+                                                runCatching { historyVideos = api.historyVideos() }
+                                                    .onFailure { historyError = it.message ?: "تعذر تحميل سجل المشاهدة." }
+                                            }
+                                        }) { Text("فتح", color = Color(0xFF25F4EE)) }
+                                    }
+                                    HorizontalDivider(color = Color(0x334B7185))
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("الفيديوهات دون إنترنت", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            Text("إدارة المقاطع المحفوظة على جهازك", color = Color(0xFF9AABB5), fontSize = 10.sp)
+                                        }
+                                        TextButton(onClick = { showProfileSettings = false; showOfflineVideos = true }) {
+                                            Text("فتح", color = Color(0xFF25F4EE))
+                                        }
+                                    }
+                                }
+                            }
                             Text("هوية التطبيق", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 AmizokBrandMark(Modifier.size(30.dp))
