@@ -1904,6 +1904,39 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                             }
                         }
                     }
+                    val targetHandle = profileUser?.optString("handle").orEmpty()
+                    val targetId = profileUser?.optString("id").orEmpty()
+                    if (targetHandle.isNotBlank() && targetId.isNotBlank() && targetId != currentUserId) {
+                        Divider()
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = {
+                                discoverScope.launch {
+                                    runCatching {
+                                        api.report("user", targetId, "inappropriate_profile")
+                                    }.onSuccess {
+                                        searchError = "تم إرسال بلاغ الحساب للمراجعة."
+                                        profileDetails = null
+                                    }.onFailure {
+                                        searchError = it.message ?: "تعذر إرسال البلاغ."
+                                    }
+                                }
+                            }) { Text("الإبلاغ عن الحساب", color = Color(0xFFFFC66D)) }
+                            TextButton(onClick = {
+                                discoverScope.launch {
+                                    runCatching {
+                                        api.block(targetHandle, true)
+                                        remoteVideos = api.trending()
+                                        remoteUsers = remoteUsers.filterNot { it.optString("id") == targetId }
+                                    }.onSuccess {
+                                        searchError = "تم حظر الحساب وإزالة متابعته."
+                                        profileDetails = null
+                                    }.onFailure {
+                                        searchError = it.message ?: "تعذر حظر الحساب."
+                                    }
+                                }
+                            }) { Text("حظر الحساب", color = Color(0xFFFF7188)) }
+                        }
+                    }
                 }
             },
             confirmButton = {
