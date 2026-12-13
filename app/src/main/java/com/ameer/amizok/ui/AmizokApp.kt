@@ -104,6 +104,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONArray
 import org.json.JSONObject
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 
 private suspend fun <T> apiRequestResult(block: suspend () -> T): Result<T> = try {
     Result.success(block())
@@ -112,8 +114,6 @@ private suspend fun <T> apiRequestResult(block: suspend () -> T): Result<T> = tr
 } catch (error: Exception) {
     Result.failure(error)
 }
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.qrcode.QRCodeWriter
 
 private fun makeProfileQr(value: String): Bitmap? = runCatching {
     val matrix = QRCodeWriter().encode(value, BarcodeFormat.QR_CODE, 640, 640)
