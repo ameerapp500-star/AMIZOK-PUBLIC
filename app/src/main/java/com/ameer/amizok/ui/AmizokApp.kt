@@ -2456,6 +2456,16 @@ private fun InboxPage(
     var startingConversation by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
+    suspend fun <T> inboxRequest(block: suspend () -> T): Result<T> {
+        return try {
+            Result.success(block())
+        } catch (failure: kotlinx.coroutines.CancellationException) {
+            throw failure
+        } catch (failure: Exception) {
+            Result.failure(failure)
+        }
+    }
+
     suspend fun refreshInbox() {
         if (isRefreshing) return
         isRefreshing = true
@@ -2651,7 +2661,7 @@ private fun InboxPage(
                 IconButton(enabled = handle.isNotBlank() && !startingConversation, onClick = {
                     if (handle.isNotBlank() && !startingConversation) scope.launch {
                         startingConversation = true
-                        runCatching {
+                        inboxRequest {
                             val result = api.startConversation(handle.trim().removePrefix("@"))
                             activeConversation = JSONObject()
                                 .put("id",result.optString("conversationId"))
@@ -2686,7 +2696,7 @@ private fun InboxPage(
                             .border(1.dp, if (item.optInt("is_read") == 1) Color(0xFF263744) else Color(0xFF28616A), RoundedCornerShape(14.dp))
                             .clickable {
                                 scope.launch {
-                                    runCatching {
+                                    inboxRequest {
                                         api.markNotificationsRead(item.optString("id"))
                                         refreshInbox()
                                     }.onFailure { error = it.message ?: "تعذر تحديث حالة الإشعار." }
@@ -2712,7 +2722,7 @@ private fun InboxPage(
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                 Button(onClick={
                                     scope.launch {
-                                        runCatching {
+                                        inboxRequest {
                                             api.respondFollowRequest(item.optString("handle"),true)
                                             refreshInbox()
                                         }.onFailure { error=it.message ?: "تعذر قبول الطلب." }
@@ -2720,7 +2730,7 @@ private fun InboxPage(
                                 }) { Text("قبول") }
                                 TextButton(onClick={
                                     scope.launch {
-                                        runCatching {
+                                        inboxRequest {
                                             api.respondFollowRequest(item.optString("handle"),false)
                                             refreshInbox()
                                         }.onFailure { error=it.message ?: "تعذر رفض الطلب." }
@@ -2742,7 +2752,7 @@ private fun InboxPage(
                                     val beforeId = cursor?.optString("id").orEmpty()
                                     if (beforeCreatedAt.isNotBlank() && beforeId.isNotBlank()) {
                                         loadingMoreNotifications = true
-                                        runCatching {
+                                        inboxRequest {
                                             val page = api.notificationsPage(beforeCreatedAt, beforeId)
                                             val incoming = page.optJSONArray("notifications") ?: JSONArray()
                                             val merged = notifications.toMutableList()
@@ -2809,7 +2819,7 @@ private fun InboxPage(
                     onClick = {
                         scope.launch {
                             clearingNotifications = true
-                            runCatching { api.clearNotifications() }
+                            inboxRequest { api.clearNotifications() }
                                 .onSuccess {
                                     notifications = emptyList()
                                     showClearNotifications = false
@@ -2839,7 +2849,7 @@ private fun InboxPage(
                     onClick = {
                         scope.launch {
                             deletingConversation = true
-                            runCatching { api.deleteConversation(conversation.optString("id")) }
+                            inboxRequest { api.deleteConversation(conversation.optString("id")) }
                                 .onSuccess {
                                     conversations = conversations.filterNot { it.optString("id") == conversation.optString("id") }
                                     pendingDeleteConversation = null
@@ -2865,7 +2875,7 @@ private fun InboxPage(
             api = api,
             conversation = conversation,
             onDismiss = { activeConversation = null },
-            onUpdated = { scope.launch { runCatching { refreshInbox() } } }
+            onUpdated = { scope.launch { inboxRequest { refreshInbox() } } }
         )
     }
 }
