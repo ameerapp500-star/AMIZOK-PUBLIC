@@ -3293,7 +3293,7 @@ private fun CommentsDialog(
                     }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("التعليقات", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                        Text("\${comments.size} تعليق", color = Color(0xFF9BAAB4), fontSize = 11.sp)
+                        Text("${comments.size} تعليق", color = Color(0xFF9BAAB4), fontSize = 11.sp)
                     }
                     AmizokBrandMark(Modifier.size(28.dp))
                 }
