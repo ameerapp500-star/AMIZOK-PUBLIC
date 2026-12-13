@@ -2501,6 +2501,7 @@ private fun ProfilePage(
     var draftBio by remember { mutableStateOf(bio) }
     var walletData by remember { mutableStateOf<JSONObject?>(null) }
     var showWallet by remember { mutableStateOf(false) }
+    var showAllWalletTransactions by remember { mutableStateOf(false) }
     var giftRecipient by remember { mutableStateOf("") }
     var selectedGift by remember { mutableStateOf("rose") }
     var walletError by remember { mutableStateOf<String?>(null) }
@@ -3615,18 +3616,31 @@ Text("Content & Activity", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bo
                             }
                         }
                         walletError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
-                        Text("آخر العمليات", color = Color.White, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Text("سجل الهدايا", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { showAllWalletTransactions = !showAllWalletTransactions }) {
+                                Text(if (showAllWalletTransactions) "عرض أقل" else "كل العمليات")
+                            }
+                        }
                         val transactions = walletData?.optJSONArray("transactions") ?: JSONArray()
+                        val visibleTransactionCount = minOf(transactions.length(), if (showAllWalletTransactions) 50 else 8)
                         if (transactions.length() == 0) Text("لا توجد هدايا بعد.", color = Color.LightGray, fontSize = 12.sp)
                         else {
-                            Column(Modifier.heightIn(max = 120.dp).verticalScroll(rememberScrollState())) {
-                                (0 until minOf(transactions.length(),8)).forEach { index ->
+                            Text("يعرض $visibleTransactionCount من ${transactions.length()} عملية محفوظة.", color = Color(0xFFAAAAAA), fontSize = 10.sp)
+                            Column(Modifier.heightIn(max = if (showAllWalletTransactions) 260.dp else 120.dp).verticalScroll(rememberScrollState())) {
+                                (0 until visibleTransactionCount).forEach { index ->
                                     val tx = transactions.optJSONObject(index) ?: JSONObject()
-                                    Text(
-                                        (if (tx.optString("direction") == "sent") "أرسلت إلى @" + tx.optString("recipient_handle") else "استلمت من @" + tx.optString("sender_handle")) +
-                                            " • " + tx.optLong("coins") + " عملة",
-                                        color = Color.LightGray, fontSize = 11.sp
-                                    )
+                                    val sent = tx.optString("direction") == "sent"
+                                    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                                        Text(
+                                            (if (sent) "أرسلت إلى @" + tx.optString("recipient_handle") else "استلمت من @" + tx.optString("sender_handle")) +
+                                                " • " + tx.optLong("coins") + " عملة",
+                                            color = Color.LightGray, fontSize = 11.sp
+                                        )
+                                        Text(tx.optString("gift_code").uppercase() + " • " + tx.optString("created_at"),
+                                            color = Color(0xFF858B98), fontSize = 9.sp)
+                                    }
+                                    if (index < visibleTransactionCount - 1) Divider(color = Color(0xFF30323D))
                                 }
                             }
                         }
