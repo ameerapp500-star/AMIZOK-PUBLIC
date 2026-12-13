@@ -1468,10 +1468,21 @@ export default {
     if (method === "GET" && path === "/notifications") {
       if (!me) return reply({ error: "UNAUTHORIZED" }, 401);
       const limit = Math.min(50, Math.max(1, Number(url.searchParams.get("limit") || 30)));
-      const rows = await env.AMIZOK_DB.prepare(
-        "SELECT n.id,n.kind,n.entity_id,n.is_read,n.created_at,u.handle,u.display_name FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.recipient_id=? ORDER BY n.created_at DESC LIMIT ?"
-      ).bind(me,limit).all();
-      return reply({ notifications: rows.results ?? [] });
+      const beforeCreatedAt=String(url.searchParams.get("before") ?? "");
+      const beforeId=String(url.searchParams.get("beforeId") ?? "");
+      const hasCursor=beforeCreatedAt.length>0 && beforeCreatedAt.length<=40 && beforeId.length>0 && beforeId.length<=128;
+      const notificationSql="SELECT n.id,n.kind,n.entity_id,n.is_read,n.created_at,u.handle,u.display_name FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.recipient_id=?";
+      const rows=hasCursor
+        ? await env.AMIZOK_DB.prepare(notificationSql+" AND (n.created_at<? OR (n.created_at=? AND n.id<?)) ORDER BY n.created_at DESC,n.id DESC LIMIT ?")
+            .bind(me,beforeCreatedAt,beforeCreatedAt,beforeId,limit+1).all()
+        : await env.AMIZOK_DB.prepare(notificationSql+" ORDER BY n.created_at DESC,n.id DESC LIMIT ?")
+            .bind(me,limit+1).all();
+      const fetchedNotifications=rows.results ?? [];
+      const notifications=fetchedNotifications.slice(0,limit);
+      const hasMore=fetchedNotifications.length>limit;
+      const lastNotification=notifications[notifications.length-1] as any;
+      return reply({notifications,hasMore,nextCursor:hasMore && lastNotification
+        ? {createdAt:lastNotification.created_at,id:lastNotification.id} : null});
     }
 
     if (method === "POST" && path === "/notifications/read") {
