@@ -206,12 +206,23 @@ async function canViewVideo(env: Env, viewerId: string | null, videoId: string):
 }
 
 async function purgeExpiredStories(env: Env): Promise<void> {
+  // Delete only the rows whose media objects were included in this bounded batch.
+  // Removing every expired row after deleting just 500 objects would orphan media
+  // whenever more than 500 stories expire before the scheduled cleanup runs.
   const expired = await env.AMIZOK_DB.prepare(
-    "SELECT media_key FROM stories WHERE expires_at<=CURRENT_TIMESTAMP LIMIT 500"
+    "SELECT id,media_key FROM stories WHERE expires_at<=CURRENT_TIMESTAMP ORDER BY expires_at ASC LIMIT 500"
   ).all();
-  const keys = (expired.results ?? []).map((row:any) => String(row.media_key)).filter(Boolean);
+  const rows = expired.results ?? [];
+  if (!rows.length) return;
+
+  const keys = rows.map((row:any) => String(row.media_key)).filter(Boolean);
   if (keys.length) await deleteMediaObjects(env,keys);
-  await env.AMIZOK_DB.prepare("DELETE FROM stories WHERE expires_at<=CURRENT_TIMESTAMP").run();
+
+  const ids = rows.map((row:any) => String(row.id)).filter(Boolean);
+  if (!ids.length) return;
+  const placeholders = ids.map(() => "?").join(",");
+  await env.AMIZOK_DB.prepare(`DELETE FROM stories WHERE id IN (${placeholders})`)
+    .bind(...ids).run();
 }
 
 export default {
