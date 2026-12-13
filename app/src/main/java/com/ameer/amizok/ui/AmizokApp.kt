@@ -1796,6 +1796,9 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                             Column(Modifier.weight(1f)) {
                                 Text("@"+user.optString("handle"), color = Color(0xFF25F4EE), fontWeight = FontWeight.Bold)
                                 Text(user.optString("display_name"), color = Color.White)
+                                if (user.optInt("is_private") == 1) {
+                                    Text("حساب خاص", color = Color(0xFF9CB2C1), fontSize = 10.sp)
+                                }
                             }
                             if (api.isSignedIn) {
                                 val state = followStates[user.optString("handle")] ?: ""
