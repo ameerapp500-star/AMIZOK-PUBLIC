@@ -3166,7 +3166,7 @@ private fun ProfilePage(
             if (reports.length() == 0) Text("لا توجد بلاغات حالياً.", color = Color.LightGray, fontSize = 11.sp)
             else (0 until minOf(reports.length(), 8)).forEach { index ->
                 val item = reports.optJSONObject(index) ?: JSONObject()
-                Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(Color(0xFF14212C), RoundedCornerShape(8.dp)).padding(8.dp)) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 5.dp).background(Color(0xFF14212C), RoundedCornerShape(14.dp)).border(1.dp, Color(0xFF294553), RoundedCornerShape(14.dp)).padding(10.dp)) {
                     Text(
                         "${item.optString("target_type")} • ${item.optString("reason")} • @${item.optString("reporter_handle")} • ${item.optString("status")}",
                         color = Color.LightGray, fontSize = 10.sp
@@ -3203,7 +3203,7 @@ private fun ProfilePage(
             if (recentVideos.length() == 0) Text("لا توجد فيديوهات.", color = Color.LightGray, fontSize = 11.sp)
             else (0 until minOf(recentVideos.length(), 10)).forEach { index ->
                 val video = recentVideos.optJSONObject(index) ?: JSONObject()
-                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).background(Color(0xFF14212C), RoundedCornerShape(8.dp)).padding(8.dp)) {
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp).background(Color(0xFF14212C), RoundedCornerShape(14.dp)).border(1.dp, Color(0xFF294553), RoundedCornerShape(14.dp)).padding(10.dp)) {
                     Text(video.optString("caption").ifBlank { "فيديو بدون وصف" }, color = Color.White, fontSize = 11.sp, maxLines = 2)
                     Text("@${video.optString("handle")} • ${video.optString("status")}", color = Color.LightGray, fontSize = 10.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -4145,7 +4145,7 @@ private fun AuthDialog(
                             ) {
                                 Text(
                                     label,
-                                    color = Color.White,
+                                    color = if (selected) Color(0xFF052326) else Color(0xFFB5C5D1),
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                                 )
                             }
