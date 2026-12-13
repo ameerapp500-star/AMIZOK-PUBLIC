@@ -2809,20 +2809,7 @@ private fun ProfilePage(
                                     }
                                 }
                             }
-                            Text("Content preferences", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Surface(color = Color(0xFF111820), shape = RoundedCornerShape(14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x333F3F3F))) {
-                                Row(Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text("Video autoplay", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                        Text("Play videos automatically in feed", color = Color(0xFF9A9A9A), fontSize = 10.sp)
-                                    }
-                                    Switch(checked = autoplayEnabled, onCheckedChange = {
-                                        autoplayEnabled = it
-                                        settingsPreferences.edit().putBoolean("autoplay_enabled", it).apply()
-                                    })
-                                }
-                            }
-                            Text("Content & Activity", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+Text("Content & Activity", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             Surface(
                                 color = Color(0xFF111820),
                                 shape = RoundedCornerShape(16.dp),
@@ -2865,6 +2852,23 @@ private fun ProfilePage(
                                                 }
                                             }
                                         }) { Text("فتح", color = Color(0xFF25F4EE)) }
+                                    }
+                                    HorizontalDivider(color = Color(0x334B7185))
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text("Content preferences", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            Text("Personalize the videos you see", color = Color(0xFF9AABB5), fontSize = 10.sp)
+                                        }
+                                        Switch(checked = autoplayEnabled, onCheckedChange = {
+                                            autoplayEnabled = it
+                                            settingsPreferences.edit().putBoolean("autoplay_enabled", it).apply()
+                                        })
+                                    }
+                                    HorizontalDivider(color = Color(0x334B7185))
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Language", color = Color.White, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                                        Text("English / العربية", color = Color(0xFF9AABB5), fontSize = 11.sp)
+                                        Text("›", color = Color(0xFF888A92), fontSize = 22.sp, modifier = Modifier.padding(start = 8.dp))
                                     }
                                     HorizontalDivider(color = Color(0x334B7185))
                                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
