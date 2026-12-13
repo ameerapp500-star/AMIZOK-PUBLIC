@@ -33,6 +33,7 @@ class AmizokApiClient(context: Context) {
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(90, TimeUnit.SECONDS)
         .writeTimeout(90, TimeUnit.SECONDS)
+        .callTimeout(120, TimeUnit.SECONDS)
         .build()
 
     val isConfigured: Boolean get() = baseUrl.startsWith("https://")
