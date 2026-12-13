@@ -2265,16 +2265,15 @@ private fun ProfilePage(
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 5.dp),
             horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             listOf(
-                Triple("videos", "منشوراتي", Icons.Default.Home),
-                Triple("liked", "الإعجابات", Icons.Default.Favorite),
-                Triple("private", "خاص", Icons.Default.Person),
-                Triple("saved", "المحفوظات", Icons.Default.Bookmark)
-            ).forEach { (key, label, icon) ->
+                Triple("videos", "▦", "منشوراتي"),
+                Triple("liked", "♡", "الإعجابات"),
+                Triple("private", "▣", "خاص"),
+                Triple("saved", "♧", "المحفوظات")
+            ).forEach { (key, glyph, label) ->
                 val selected = profileTab == key
                 Column(Modifier.weight(1f).clickable { profileTab = key }.padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(icon, contentDescription = label,
-                        tint = if (selected) Color.White else Color(0xFF85858D), modifier = Modifier.size(23.dp))
+                    Text(glyph, color = if (selected) Color.White else Color(0xFF85858D), fontSize = 25.sp)
                     Spacer(Modifier.height(6.dp))
                     Box(Modifier.fillMaxWidth(0.55f).height(2.dp)
                         .background(if (selected) Color.White else Color.Transparent, RoundedCornerShape(2.dp)))
@@ -2292,18 +2291,17 @@ private fun ProfilePage(
             Text(when(profileTab) { "private" -> "ما عندك فيديوهات خاصة حالياً."; "reposts" -> "ما أعدت نشر فيديوهات بعد."; "saved" -> "ما عندك فيديوهات محفوظة."; "liked" -> "ما عندك فيديوهات أعجبتك."; else -> "ما نشرت فيديوهات بعد." }, color = Color.LightGray, fontSize = 12.sp, modifier = Modifier.padding(vertical = 12.dp))
         } else {
             profileItems.take(30).chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     row.forEach { item ->
                         Column(
-                            Modifier.weight(1f).padding(vertical = 3.dp)
+                            Modifier.weight(1f).padding(vertical = 1.dp)
                         ) {
                             VideoThumbnail(
                                 video = item,
                                 api = api,
-                                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(5.dp))
+                                modifier = Modifier.fillMaxWidth().aspectRatio(0.72f).clip(RoundedCornerShape(2.dp))
                             )
-                            Text(item.caption.ifBlank { "فيديو بدون وصف" }, color = Color.White, maxLines = 1, fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
-                            Text("${item.likes} إعجاب", color = Color(0xFF9CB2C1), fontSize = 9.sp, maxLines = 1)
+                            
                             TextButton(
                                 enabled = offlineBusyId != item.id,
                                 onClick = {
