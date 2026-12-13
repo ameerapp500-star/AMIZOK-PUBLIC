@@ -1748,6 +1748,14 @@ export default {
       return reply({ ok: true }, 201);
     }
 
+    if (method === "GET" && path === "/blocks") {
+      if (!me) return reply({ error: "UNAUTHORIZED" }, 401);
+      const rows = await env.AMIZOK_DB.prepare(
+        "SELECT u.id, u.handle, u.display_name, u.avatar_url, b.created_at FROM blocks b JOIN users u ON u.id=b.blocked_id WHERE b.blocker_id=? ORDER BY b.created_at DESC LIMIT 200"
+      ).bind(me).all<any>();
+      return reply({ users: rows.results ?? [] });
+    }
+
     if (method === "POST" && path === "/blocks") {
       if (!me) return reply({ error: "UNAUTHORIZED" }, 401);
       const b = await bodyJson(request); const targetHandle = String(b?.handle ?? "").replace(/^@/,"").toLowerCase();
