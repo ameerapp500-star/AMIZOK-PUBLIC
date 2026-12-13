@@ -74,6 +74,7 @@ internal fun CreatorCameraScreen(
     var filterEnabled by remember { mutableStateOf(false) }
     var selectedZoom by remember { mutableFloatStateOf(1f) }
     var selectedDurationSeconds by remember { mutableIntStateOf(60) }
+    var recordingElapsedSeconds by remember { mutableIntStateOf(0) }
     var recordingHandle by remember { mutableStateOf<androidx.camera.video.Recording?>(null) }
     val controller = remember {
         LifecycleCameraController(context).apply {
@@ -97,6 +98,18 @@ internal fun CreatorCameraScreen(
                 stopping = true
                 recordingHandle?.stop()
             }
+        }
+    }
+
+    LaunchedEffect(recording) {
+        if (recording) {
+            recordingElapsedSeconds = 0
+            while (true) {
+                delay(1000)
+                recordingElapsedSeconds += 1
+            }
+        } else {
+            recordingElapsedSeconds = 0
         }
     }
 
@@ -289,7 +302,25 @@ internal fun CreatorCameraScreen(
                 }
             }
             Spacer(Modifier.height(9.dp))
-            Text(if (stopping) "جارٍ حفظ الفيديو..." else if (recording) "اضغط لإيقاف التسجيل" else "اضغط للتسجيل", color = Color.White, fontSize = 12.sp)
+            if (recording || stopping) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    modifier = Modifier.clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xAA101923))
+                        .border(1.dp, Color(0x66FF5477), RoundedCornerShape(20.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Box(Modifier.size(7.dp).background(Color(0xFFFF5477), CircleShape))
+                    val elapsedLabel = "%02d:%02d".format(recordingElapsedSeconds / 60, recordingElapsedSeconds % 60)
+                    Text(
+                        if (stopping) "جارٍ حفظ الفيديو..." else "$elapsedLabel  •  اضغط لإيقاف التسجيل",
+                        color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                    )
+                }
+            } else {
+                Text("اضغط للتسجيل", color = Color.White, fontSize = 12.sp)
+            }
             error?.let { Text(it, color = Color(0xFFFF8995), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)) }
             Text("© 2026 AMIZOK • جميع الحقوق محفوظة", color = Color.White.copy(alpha = 0.62f), fontSize = 9.sp, modifier = Modifier.padding(top = 8.dp))
         }
