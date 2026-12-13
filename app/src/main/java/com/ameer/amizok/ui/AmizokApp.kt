@@ -2109,6 +2109,9 @@ private fun InboxPage(
     modifier: Modifier = Modifier
 ) {
     var notifications by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var hasMoreNotifications by remember { mutableStateOf(false) }
+    var notificationCursor by remember { mutableStateOf<JSONObject?>(null) }
+    var loadingMoreNotifications by remember { mutableStateOf(false) }
     var conversations by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var handle by remember { mutableStateOf("") }
     var activeConversation by remember { mutableStateOf<JSONObject?>(null) }
@@ -2127,8 +2130,11 @@ private fun InboxPage(
         if (isRefreshing) return
         isRefreshing = true
         try {
-            val notificationRows = api.notifications()
+            val notificationPage = api.notificationsPage()
+            val notificationRows = notificationPage.optJSONArray("notifications") ?: JSONArray()
             notifications = (0 until notificationRows.length()).mapNotNull { notificationRows.optJSONObject(it) }
+            hasMoreNotifications = notificationPage.optBoolean("hasMore")
+            notificationCursor = notificationPage.optJSONObject("nextCursor")
             val conversationRows = api.conversations()
             conversations = (0 until conversationRows.length()).mapNotNull { conversationRows.optJSONObject(it) }
             error = null
@@ -2314,6 +2320,37 @@ private fun InboxPage(
                         }
                     }
                     HorizontalDivider(color=Color.DarkGray)
+                }
+                item {
+                    if (hasMoreNotifications) {
+                        TextButton(
+                            enabled = !loadingMoreNotifications,
+                            onClick = {
+                                scope.launch {
+                                    val cursor = notificationCursor
+                                    val beforeCreatedAt = cursor?.optString("createdAt").orEmpty()
+                                    val beforeId = cursor?.optString("id").orEmpty()
+                                    if (beforeCreatedAt.isNotBlank() && beforeId.isNotBlank()) {
+                                        loadingMoreNotifications = true
+                                        runCatching {
+                                            val page = api.notificationsPage(beforeCreatedAt, beforeId)
+                                            val incoming = page.optJSONArray("notifications") ?: JSONArray()
+                                            val merged = notifications.toMutableList()
+                                            for (index in 0 until incoming.length()) {
+                                                incoming.optJSONObject(index)?.let { merged.add(it) }
+                                            }
+                                            notifications = merged.distinctBy { it.optString("id") }
+                                            hasMoreNotifications = page.optBoolean("hasMore")
+                                            notificationCursor = page.optJSONObject("nextCursor")
+                                        }.onFailure { error = it.message ?: "تعذر تحميل إشعارات أقدم." }
+                                        loadingMoreNotifications = false
+                                    }
+                                }
+                            }
+                        ) {
+                            Text(if (loadingMoreNotifications) "جارٍ تحميل الإشعارات..." else "تحميل إشعارات أقدم")
+                        }
+                    }
                 }
                 item {
                     Spacer(Modifier.height(14.dp))
