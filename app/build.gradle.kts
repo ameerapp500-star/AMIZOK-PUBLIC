@@ -14,7 +14,7 @@ android {
         targetSdk = 35
         versionCode = providers.gradleProperty("AMIZOK_VERSION_CODE").orElse("1").get().toInt()
         versionName = "0.1.$versionCode"
-        val apiBaseUrl = providers.gradleProperty("AMIZOK_API_BASE_URL").orElse("https://amizok-api.amizok-ameerapp500.workers.dev").get()
+        val apiBaseUrl = providers.gradleProperty("AMIZOK_API_BASE_URL").orElse("https://amizok-api.ameerapp400.workers.dev").get()
         buildConfigField("String", "AMIZOK_API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("String", "AMIZOK_GOOGLE_WEB_CLIENT_ID", "\"311171687541-3jqgrec2fjfuc95n4elfcdcauu70sscm.apps.googleusercontent.com\"")
     }
