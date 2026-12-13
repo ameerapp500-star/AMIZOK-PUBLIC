@@ -2205,6 +2205,8 @@ private fun ConversationDialog(
     var draft by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
+    var reportingMessageId by remember { mutableStateOf<String?>(null) }
+    var reportFeedback by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     suspend fun refreshMessages() {
@@ -2222,12 +2224,42 @@ private fun ConversationDialog(
                 LazyColumn(Modifier.weight(1f,fill=false).padding(vertical=12.dp)) {
                     items(messages,key={it.optString("id")}) { message ->
                         Column(Modifier.fillMaxWidth().padding(vertical=6.dp)) {
-                            Text("@"+message.optString("handle"),color=Color(0xFF25F4EE),fontSize=11.sp)
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text("@"+message.optString("handle"),color=Color(0xFF25F4EE),fontSize=11.sp)
+                                TextButton(
+                                    enabled = reportingMessageId != message.optString("id"),
+                                    onClick = {
+                                        scope.launch {
+                                            reportingMessageId = message.optString("id")
+                                            reportFeedback = null
+                                            runCatching {
+                                                api.report("message", message.optString("id"), "inappropriate_message")
+                                            }.onSuccess {
+                                                reportFeedback = "تم إرسال البلاغ للمراجعة."
+                                            }.onFailure {
+                                                reportFeedback = it.message ?: "تعذر إرسال البلاغ."
+                                            }
+                                            reportingMessageId = null
+                                        }
+                                    }
+                                ) {
+                                    Text(
+                                        if (reportingMessageId == message.optString("id")) "جارٍ الإرسال..." else "إبلاغ",
+                                        color = Color.LightGray,
+                                        fontSize = 10.sp
+                                    )
+                                }
+                            }
                             Text(message.optString("body"),color=Color.White)
                         }
                     }
                 }
                 error?.let { Text(it,color=MaterialTheme.colorScheme.error,fontSize=11.sp) }
+                reportFeedback?.let { Text(it, color = Color(0xFF25F4EE), fontSize = 10.sp) }
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = draft,
