@@ -434,6 +434,8 @@ fun AmizokApp() {
                         }.onFailure { notice = it.message ?: "تعذر تحميل الخلاصة." }
                     }
                 },
+                onDiscover = { selectedTab = MainTab.Discover },
+                onInbox = { selectedTab = MainTab.Inbox },
                 modifier = Modifier.padding(padding),
                 onLike = { id ->
                     val willLike = id !in liked
@@ -1056,6 +1058,7 @@ private fun VideoFeed(
     liked: List<String>, saved: List<String>, followed: List<String>,
     authorizationToken: String?, followingOnly: Boolean, savedMode: Boolean, onExitSaved: () -> Unit,
     onFeedModeChange: (Boolean) -> Unit,
+    onDiscover: () -> Unit, onInbox: () -> Unit,
     modifier: Modifier, onLike: (String) -> Unit, onSave: (String) -> Unit, onView: (String,Long) -> Unit,
     onComment: (VideoItem) -> Unit, onFollow: (String) -> Unit,
     onShare: (VideoItem) -> Unit, onMore: (VideoItem) -> Unit
@@ -1105,7 +1108,7 @@ private fun VideoFeed(
             Text("ماكو فيديوهات حالياً",color=Color.White,modifier=Modifier.align(Alignment.Center))
         }
         Row(
-            Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = 18.dp),
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
         ) {
             if (savedMode) {
@@ -1113,18 +1116,21 @@ private fun VideoFeed(
                 Spacer(Modifier.width(18.dp))
                 Text("رجوع",color=Color.LightGray,modifier=Modifier.clickable { onExitSaved() })
             } else {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) { AmizokBrandMark(Modifier.size(29.dp)); Text("أميزوك", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black) }
-                Spacer(Modifier.width(24.dp))
-                Text("لك", color = if (!followingOnly) Color.White else Color.LightGray,
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    AmizokBrandMark(Modifier.size(29.dp))
+                    Text("أميزوك", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                }
+                Spacer(Modifier.width(14.dp))
+                Text("لك", color = if (!followingOnly) Color(0xFF25F4EE) else Color.LightGray,
                     fontWeight = if (!followingOnly) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier.clickable { onFeedModeChange(false) })
-                Spacer(Modifier.width(18.dp))
-                Text("أتابع", color = if (followingOnly) Color.White else Color.LightGray,
+                Spacer(Modifier.width(12.dp))
+                Text("أتابع", color = if (followingOnly) Color(0xFF25F4EE) else Color.LightGray,
                     fontWeight = if (followingOnly) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier.clickable { onFeedModeChange(true) })
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(9.dp))
                 Box {
-                    Text(adProvinceLabel(adProvince) + " ▾", color = Color(0xFFFFC66D), fontSize = 11.sp,
+                    Text(adProvinceLabel(adProvince) + " ▾", color = Color(0xFFFFC66D), fontSize = 10.sp,
                         modifier = Modifier.clickable { showProvinceMenu = true })
                     DropdownMenu(expanded = showProvinceMenu, onDismissRequest = { showProvinceMenu = false }) {
                         iraqiAdProvinces.forEach { (code, label) ->
@@ -1134,6 +1140,12 @@ private fun VideoFeed(
                             })
                         }
                     }
+                }
+                IconButton(onClick = onDiscover, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Default.Search, contentDescription = "بحث", tint = Color.White, modifier = Modifier.size(21.dp))
+                }
+                IconButton(onClick = onInbox, modifier = Modifier.size(34.dp)) {
+                    Icon(Icons.Default.ChatBubble, contentDescription = "صندوق الوارد", tint = Color.White, modifier = Modifier.size(19.dp))
                 }
             }
         }
