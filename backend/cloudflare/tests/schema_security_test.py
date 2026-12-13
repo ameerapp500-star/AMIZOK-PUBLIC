@@ -16,7 +16,6 @@ db.executescript(Path("migrations/0010_advertising.sql").read_text())
 db.executescript(Path("migrations/0011_platform_finances.sql").read_text())
 db.executescript(Path("migrations/0012_image_posts.sql").read_text())
 db.executescript(Path("migrations/0013_api_rate_limits.sql").read_text())
-db.executescript(Path("migrations/0015_media_deletion_queue.sql").read_text())
 
 users = [
     ("owner_public", "public_owner", 0),
@@ -35,6 +34,7 @@ db.execute(
 )
 db.executescript(Path("migrations/0014_story_reports.sql").read_text())
 assert db.execute("SELECT target_type,target_id FROM reports WHERE id='legacy_report'").fetchone() == ("video","v_public")
+db.executescript(Path("migrations/0015_media_deletion_queue.sql").read_text())
 db.execute(
     "INSERT INTO reports (id,reporter_id,target_type,target_id,reason) VALUES ('story_report','viewer','story','story_public','inappropriate_story')"
 )
