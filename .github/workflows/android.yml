@@ -84,8 +84,18 @@ jobs:
           RESPONSE="$(curl --connect-timeout 10 --max-time 20 -fsS -X POST \
             -H 'Content-Type: application/json' --data '{}' \
             "$AMIZOK_API_BASE_URL/auth/google/nonce")"
-          printf '%s' "$RESPONSE" | jq -e '.nonce | type == "string" and length >= 20' >/dev/null
-          echo "AMIZOK API is reachable and Google nonce endpoint is healthy."
+          NONCE="$(printf '%s' "$RESPONSE" | jq -er '.nonce | select(type == "string" and length >= 20)')"
+          AUTH_STATUS="$(curl --connect-timeout 10 --max-time 20 -sS -o /tmp/amizok-google-auth-check.json -w '%{http_code}' -X POST \
+            -H 'Content-Type: application/json' \
+            --data "$(jq -n --arg nonce "$NONCE" '{idToken:"invalid-smoke-test-token",nonce:$nonce}')" \
+            "$AMIZOK_API_BASE_URL/auth/google")"
+          if [ "$AUTH_STATUS" != "401" ]; then
+            echo "::error::Google auth endpoint is not correctly configured (expected 401 for an invalid test token; got HTTP $AUTH_STATUS)."
+            cat /tmp/amizok-google-auth-check.json
+            exit 1
+          fi
+          printf '%s' "$(cat /tmp/amizok-google-auth-check.json)" | jq -e '.error == "GOOGLE_TOKEN_INVALID"' >/dev/null
+          echo "AMIZOK API and Google auth configuration checks passed."
       - name: Build debug APK
         env:
           AMIZOK_API_BASE_URL: ${{ inputs.api_base_url || vars.AMIZOK_API_BASE_URL || 'https://amizok-api.ameerapp400.workers.dev' }}
