@@ -2387,27 +2387,29 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             TextButton(onClick = {
                                 discoverScope.launch {
-                                    runCatching {
+                                    try {
                                         api.report("user", targetId, "inappropriate_profile")
-                                    }.onSuccess {
                                         searchError = "تم إرسال بلاغ الحساب للمراجعة."
                                         profileDetails = null
-                                    }.onFailure {
-                                        searchError = it.message ?: "تعذر إرسال البلاغ."
+                                    } catch (error: kotlinx.coroutines.CancellationException) {
+                                        throw error
+                                    } catch (error: Exception) {
+                                        searchError = error.message ?: "تعذر إرسال البلاغ."
                                     }
                                 }
                             }) { Text("الإبلاغ عن الحساب", color = Color(0xFFFFC66D)) }
                             TextButton(onClick = {
                                 discoverScope.launch {
-                                    runCatching {
+                                    try {
                                         api.block(targetHandle, true)
                                         remoteVideos = api.trending()
                                         remoteUsers = remoteUsers.filterNot { it.optString("id") == targetId }
-                                    }.onSuccess {
                                         searchError = "تم حظر الحساب وإزالة متابعته."
                                         profileDetails = null
-                                    }.onFailure {
-                                        searchError = it.message ?: "تعذر حظر الحساب."
+                                    } catch (error: kotlinx.coroutines.CancellationException) {
+                                        throw error
+                                    } catch (error: Exception) {
+                                        searchError = error.message ?: "تعذر حظر الحساب."
                                     }
                                 }
                             }) { Text("حظر الحساب", color = Color(0xFFFF7188)) }
