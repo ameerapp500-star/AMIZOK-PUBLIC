@@ -3694,7 +3694,7 @@ Text("Content & Activity", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bo
                             }
                         }
                         val transactions = walletData?.optJSONArray("transactions") ?: JSONArray()
-                        val visibleTransactionCount = minOf(transactions.length(), if (showAllWalletTransactions) 50 else 8)
+                        val visibleTransactionCount = if (showAllWalletTransactions) transactions.length() else minOf(transactions.length(), 8)
                         if (transactions.length() == 0) Text("لا توجد هدايا بعد.", color = Color.LightGray, fontSize = 12.sp)
                         else {
                             Text("يعرض $visibleTransactionCount من ${transactions.length()} عملية محفوظة.", color = Color(0xFFAAAAAA), fontSize = 10.sp)
