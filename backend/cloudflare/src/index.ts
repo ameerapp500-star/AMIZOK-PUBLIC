@@ -1368,9 +1368,16 @@ export default {
       ).bind(me,recipient.id,recipient.id,me).first();
       if (blocked) return reply({error:"USER_UNAVAILABLE"},404);
       const prior=await env.AMIZOK_DB.prepare(
-        "SELECT id,coins FROM wallet_transactions WHERE sender_id=? AND idempotency_key=?"
+        "SELECT id,coins,recipient_id,gift_code FROM wallet_transactions WHERE sender_id=? AND idempotency_key=?"
       ).bind(me,idempotencyKey).first<any>();
-      if (prior) return reply({ok:true,duplicate:true,transactionId:prior.id,coins:prior.coins});
+      if (prior) {
+        // An idempotency key is bound to the original gift request. Reusing it
+        // for another recipient or gift must never look like a successful send.
+        if (prior.recipient_id !== recipient.id || prior.gift_code !== giftCode) {
+          return reply({error:"IDEMPOTENCY_KEY_REUSED",message:"مفتاح العملية مستخدم مسبقاً لهدية مختلفة."},409);
+        }
+        return reply({ok:true,duplicate:true,transactionId:prior.id,coins:prior.coins});
+      }
       await env.AMIZOK_DB.prepare("INSERT OR IGNORE INTO wallet_accounts (user_id) VALUES (?)").bind(me).run();
       await env.AMIZOK_DB.prepare("INSERT OR IGNORE INTO wallet_accounts (user_id) VALUES (?)").bind(recipient.id).run();
       const transactionId=id();
