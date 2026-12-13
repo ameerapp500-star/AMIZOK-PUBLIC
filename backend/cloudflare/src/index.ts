@@ -1472,6 +1472,19 @@ export default {
       const videoId = id();
       const mediaKey = "videos/" + me + "/" + videoId + "." + extension;
       try {
+        let receivedBytes = 0;
+        const boundedBody = request.body.pipeThrough(new TransformStream<Uint8Array,Uint8Array>({
+          transform(chunk,controller) {
+            receivedBytes += chunk.byteLength;
+            if (receivedBytes > maxSize || receivedBytes > size) {
+              throw new Error("VIDEO_UPLOAD_SIZE_MISMATCH");
+            }
+            controller.enqueue(chunk);
+          },
+          flush() {
+            if (receivedBytes !== size) throw new Error("VIDEO_UPLOAD_SIZE_MISMATCH");
+          }
+        }));
         const stored = await fetch(storageObjectUrl(env, mediaKey), {
           method: "POST",
           headers: (() => {
@@ -1480,7 +1493,7 @@ export default {
             h.set("cache-control", "3600");
             return h;
           })(),
-          body: request.body
+          body: boundedBody
         });
         if (!stored.ok) throw new Error("SUPABASE_MEDIA_UPLOAD_FAILED:" + stored.status);
         await env.AMIZOK_DB.prepare(
