@@ -12,6 +12,7 @@ import androidx.camera.view.PreviewView
 import androidx.camera.video.FileOutputOptions
 import androidx.camera.view.video.AudioConfig
 import androidx.camera.video.VideoRecordEvent
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
 import java.io.File
 
 @Composable
@@ -61,6 +63,8 @@ internal fun CreatorCameraScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var useFrontCamera by remember { mutableStateOf(false) }
     var flashEnabled by remember { mutableStateOf(false) }
+    var gridEnabled by remember { mutableStateOf(false) }
+    var selectedDurationSeconds by remember { mutableIntStateOf(60) }
     var recordingHandle by remember { mutableStateOf<androidx.camera.video.Recording?>(null) }
     val controller = remember {
         LifecycleCameraController(context).apply {
@@ -75,6 +79,16 @@ internal fun CreatorCameraScreen(
         hasAudioPermission = grants[Manifest.permission.RECORD_AUDIO] == true
         if (!hasPermission) error = "اسمح للتطبيق باستخدام الكاميرا حتى تقدر تصوّر."
         else if (!hasAudioPermission) error = "التصوير سيعمل بدون صوت لأن إذن المايكروفون غير مفعّل."
+    }
+
+    LaunchedEffect(recording, selectedDurationSeconds) {
+        if (recording) {
+            delay(selectedDurationSeconds * 1000L)
+            if (recording && !stopping) {
+                stopping = true
+                recordingHandle?.stop()
+            }
+        }
     }
 
     DisposableEffect(controller, lifecycleOwner, hasPermission) {
@@ -98,6 +112,19 @@ internal fun CreatorCameraScreen(
                 update = { it.controller = controller },
                 modifier = Modifier.fillMaxSize()
             )
+            if (gridEnabled) {
+                Canvas(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 36.dp)) {
+                    val stroke = 1.dp.toPx()
+                    for (column in 1..2) {
+                        val x = size.width * column / 3f
+                        drawLine(Color.White.copy(alpha = 0.42f), androidx.compose.ui.geometry.Offset(x, 0f), androidx.compose.ui.geometry.Offset(x, size.height), stroke)
+                    }
+                    for (row in 1..2) {
+                        val y = size.height * row / 3f
+                        drawLine(Color.White.copy(alpha = 0.42f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Offset(size.width, y), stroke)
+                    }
+                }
+            }
         } else {
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("نحتاج إذن الكاميرا", color = Color.White, fontSize = 20.sp)
@@ -136,7 +163,7 @@ internal fun CreatorCameraScreen(
                 flashEnabled = !flashEnabled
                 controller.enableTorch(flashEnabled)
             }
-            CameraTool(Icons.Default.GridOn, "الشبكة", false) { error = "الشبكة الإرشادية قيد التفعيل." }
+            CameraTool(Icons.Default.GridOn, "الشبكة", gridEnabled) { gridEnabled = !gridEnabled }
         }
 
         Column(
@@ -144,12 +171,19 @@ internal fun CreatorCameraScreen(
                 .background(Color(0xAA000000)).padding(horizontal = 22.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("15ث", color = Color.LightGray, fontSize = 12.sp)
-                Spacer(Modifier.width(18.dp))
-                Text("60ث", color = Color.White, fontSize = 13.sp)
-                Spacer(Modifier.width(18.dp))
-                Text("3د", color = Color.LightGray, fontSize = 12.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(15 to "15ث", 60 to "60ث", 180 to "3د").forEach { (seconds, label) ->
+                    Surface(
+                        onClick = { selectedDurationSeconds = seconds },
+                        enabled = !recording,
+                        color = if (selectedDurationSeconds == seconds) Color(0xFF25F4EE) else Color(0x55333333),
+                        shape = RoundedCornerShape(18.dp)
+                    ) {
+                        Text(label, color = if (selectedDurationSeconds == seconds) Color.Black else Color.White,
+                            fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp))
+                    }
+                }
             }
             Spacer(Modifier.height(18.dp))
             Row(
