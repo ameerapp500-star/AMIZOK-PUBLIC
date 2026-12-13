@@ -1387,16 +1387,27 @@ export default {
         ).bind(coins,me,coins,me,idempotencyKey),
         env.AMIZOK_DB.prepare(
           "INSERT INTO wallet_transactions (id,sender_id,recipient_id,gift_code,coins,idempotency_key) SELECT ?,?,?,?,?,? WHERE changes()=1"
-        ).bind(transactionId,me,recipient.id,giftCode,coins,idempotencyKey)
+        ).bind(transactionId,me,recipient.id,giftCode,coins,idempotencyKey),
+        env.AMIZOK_DB.prepare(
+          "INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM wallet_transactions WHERE id=?)"
+        ).bind(id(),recipient.id,me,"gift",transactionId,transactionId)
       ]);
       const created=await env.AMIZOK_DB.prepare("SELECT id FROM wallet_transactions WHERE id=?").bind(transactionId).first();
       if (!created) {
+        // A concurrent retry may have completed the same idempotent request
+        // while this request was waiting for the wallet transaction.
+        const concurrent=await env.AMIZOK_DB.prepare(
+          "SELECT id,coins,recipient_id,gift_code FROM wallet_transactions WHERE sender_id=? AND idempotency_key=?"
+        ).bind(me,idempotencyKey).first<any>();
+        if (concurrent) {
+          if (concurrent.recipient_id !== recipient.id || concurrent.gift_code !== giftCode) {
+            return reply({error:"IDEMPOTENCY_KEY_REUSED",message:"مفتاح العملية مستخدم مسبقاً لهدية مختلفة."},409);
+          }
+          return reply({ok:true,duplicate:true,transactionId:concurrent.id,coins:concurrent.coins});
+        }
         const balance=await env.AMIZOK_DB.prepare("SELECT coins_balance FROM wallet_accounts WHERE user_id=?").bind(me).first<any>();
         return reply({error:"INSUFFICIENT_COINS",balance:Number(balance?.coins_balance ?? 0)},409);
       }
-      await env.AMIZOK_DB.prepare(
-        "INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) VALUES (?,?,?,?,?)"
-      ).bind(id(),recipient.id,me,"gift",transactionId).run();
       const balance=await env.AMIZOK_DB.prepare("SELECT coins_balance FROM wallet_accounts WHERE user_id=?").bind(me).first<any>();
       return reply({ok:true,transactionId,coins,balance:Number(balance?.coins_balance ?? 0)},201);
     }
