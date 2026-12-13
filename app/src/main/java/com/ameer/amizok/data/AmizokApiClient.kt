@@ -232,6 +232,9 @@ class AmizokApiClient(context: Context) {
     suspend fun startConversation(handle: String): JSONObject =
         execute("/conversations", "POST", jsonBody(JSONObject().put("handle", handle)))
 
+    suspend fun deleteConversation(conversationId: String): JSONObject =
+        execute("/conversations/${enc(conversationId)}", "DELETE")
+
     suspend fun messages(conversationId: String): JSONArray =
         execute("/conversations/${enc(conversationId)}/messages").optJSONArray("messages") ?: JSONArray()
 
