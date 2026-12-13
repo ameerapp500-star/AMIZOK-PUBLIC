@@ -2508,8 +2508,13 @@ private fun InboxPage(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(enabled = api.isSignedIn && !isRefreshing, onClick = {
                     scope.launch {
-                        runCatching { refreshInbox() }
-                            .onFailure { error = it.message ?: "تعذر تحديث الوارد." }
+                        try {
+                            refreshInbox()
+                        } catch (failure: kotlinx.coroutines.CancellationException) {
+                            throw failure
+                        } catch (failure: Exception) {
+                            error = failure.message ?: "تعذر تحديث الوارد."
+                        }
                     }
                 }) {
                     Text(if (isRefreshing) "جارٍ التحديث..." else "تحديث", color = Color.LightGray)
@@ -2517,10 +2522,14 @@ private fun InboxPage(
                 if (api.isSignedIn && unreadCount > 0) {
                     TextButton(onClick = {
                         scope.launch {
-                            runCatching {
+                            try {
                                 api.markNotificationsRead()
                                 refreshInbox()
-                            }.onFailure { error = it.message ?: "تعذر تحديد الإشعارات كمقروءة." }
+                            } catch (failure: kotlinx.coroutines.CancellationException) {
+                                throw failure
+                            } catch (failure: Exception) {
+                                error = failure.message ?: "تعذر تحديد الإشعارات كمقروءة."
+                            }
                         }
                     }) {
                         Text("قراءة الكل", color = Color(0xFF36E8E3))
@@ -2907,7 +2916,13 @@ private fun ConversationDialog(
         messages = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.reversed()
     }
     LaunchedEffect(conversationId) {
-        runCatching { refreshMessages() }.onFailure { error = it.message ?: "تعذر تحميل الرسائل." }
+        try {
+            refreshMessages()
+        } catch (failure: kotlinx.coroutines.CancellationException) {
+            throw failure
+        } catch (failure: Exception) {
+            error = failure.message ?: "تعذر تحميل الرسائل."
+        }
     }
 
     Dialog(onDismissRequest=onDismiss) {
@@ -4950,11 +4965,16 @@ private fun CommentsDialog(
 
     LaunchedEffect(video.id, remoteVideo) {
         if (remoteVideo) {
-            if (api.isSignedIn) {
-                runCatching { myHandle = api.currentUser().optJSONObject("user")?.optString("handle").orEmpty() }
+            try {
+                if (api.isSignedIn) {
+                    myHandle = api.currentUser().optJSONObject("user")?.optString("handle").orEmpty()
+                }
+                refreshComments()
+            } catch (failure: kotlinx.coroutines.CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                error = failure.message ?: "تعذر تحميل التعليقات."
             }
-            runCatching { refreshComments() }
-                .onFailure { error = it.message ?: "تعذر تحميل التعليقات." }
         } else {
             comments.add(JSONObject().put("handle","متابع").put("body","فيديو جميل 🔥"))
             comments.add(JSONObject().put("handle","صديق").put("body","استمر بالتوفيق ❤️"))
