@@ -397,8 +397,7 @@ fun AmizokApp() {
                     .clip(RoundedCornerShape(25.dp))
                     .background(
                         Brush.horizontalGradient(
-                            listOf(Color(0xFF142531), Color(0xFF101923), Color(0xFF17212D))                        )
-                    )
+                            listOf(Color(0xFF142531), Color(0xFF101923), Color(0xFF17212D))                        )                    )
                     .border(1.dp, Color(0xFF3A5968), RoundedCornerShape(25.dp)),
                 containerColor = Color.Transparent,
                 contentColor = Color.White,
@@ -797,8 +796,7 @@ fun AmizokApp() {
     pendingVideoUri?.let { selectedUri ->
         AlertDialog(
             onDismissRequest = { if (!isPublishing) pendingVideoUri = null },            title = { Text("تفاصيل الفيديو") },
-            text = {
-                Column(
+            text = {                Column(
                     Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -1197,8 +1195,7 @@ fun AmizokApp() {
 private fun AmizokLaunchIntro(onFinished: () -> Unit) {
     var revealed by remember { mutableStateOf(false) }    var fadingOut by remember { mutableStateOf(false) }
     val logoScale by animateFloatAsState(
-        targetValue = if (revealed) 1f else 0.76f,
-        animationSpec = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
+        targetValue = if (revealed) 1f else 0.76f,        animationSpec = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
         label = "amizok-logo-scale"
     )
     val logoAlpha by animateFloatAsState(
@@ -1597,8 +1594,7 @@ private fun VideoCard(
                 Modifier.align(Alignment.Center).padding(horizontal = 32.dp),                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text("AMIZOK", color = Color.White.copy(alpha = .13f), fontSize = 42.sp, fontWeight = FontWeight.Black)
-                Text("فيديو تجريبي", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("اختَر فيديو من زر النشر حتى تشوفه هنا", color = Color.White.copy(alpha = .7f), fontSize = 13.sp)
+                Text("فيديو تجريبي", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)                Text("اختَر فيديو من زر النشر حتى تشوفه هنا", color = Color.White.copy(alpha = .7f), fontSize = 13.sp)
             }
         }
         if (!clearMode) {
@@ -1997,8 +1993,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                         Brush.horizontalGradient(listOf(Color(0xE8000000), Color(0x88000000), Color.Transparent))
                     ))
                     Column(
-                        Modifier.align(Alignment.CenterStart).fillMaxWidth(0.78f).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        Modifier.align(Alignment.CenterStart).fillMaxWidth(0.78f).padding(16.dp),                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text("فيديو مميز من المجتمع", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
                         Text("اكتشف محتوى جديداً", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
@@ -2397,8 +2392,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                         Text("هذا الحساب خاص. تابع الحساب حتى تتمكن من مشاهدة فيديوهاته بعد الموافقة.")
                     } else {
                         val profileVideos = details.optJSONArray("videos")
-                        Text("الفيديوهات المنشورة: "+(profileVideos?.length() ?: 0))
-                        if (profileVideos != null) {
+                        Text("الفيديوهات المنشورة: "+(profileVideos?.length() ?: 0))                        if (profileVideos != null) {
                             for (index in 0 until minOf(profileVideos.length(), 5)) {
                                 Text("• "+profileVideos.optJSONObject(index)?.optString("caption").orEmpty(), color = Color.LightGray)
                             }
@@ -2797,8 +2791,7 @@ private fun InboxPage(
                     item {
                         InboxEmptyState(
                             title = if (query.isBlank()) "ما عندك محادثات بعد" else "ما لقينا محادثات مطابقة",
-                            subtitle = "اكتب اسم المستخدم أعلاه حتى تبدأ محادثة جديدة."
-                        )
+                            subtitle = "اكتب اسم المستخدم أعلاه حتى تبدأ محادثة جديدة."                        )
                     }
                 }
                 items(visibleConversations,key={it.optString("id")}) { item ->
@@ -3197,8 +3190,7 @@ private fun ProfilePage(
         val stored = runCatching { JSONArray(prefs.getString("items", "[]")) }.getOrElse { JSONArray() }
         val validEntries = JSONArray()
         offlineRows = (0 until stored.length()).mapNotNull { index ->
-            val row = stored.optJSONObject(index) ?: return@mapNotNull null
-            val fileName = row.optString("file")
+            val row = stored.optJSONObject(index) ?: return@mapNotNull null            val fileName = row.optString("file")
             if (fileName.isBlank() || !fileName.startsWith("offline_") || fileName.contains('/') || fileName.contains('\\')) {
                 return@mapNotNull null
             }
@@ -3278,26 +3270,6 @@ private fun ProfilePage(
                 modifier = Modifier.size(40.dp).background(Color(0xFF14212C), CircleShape)
                     .border(1.dp, Color(0xFF294553), CircleShape)
             ) { Text("⋮", color = Color.White, fontSize = 23.sp) }
-            IconButton(
-                onClick = { showProfileSettings = true },
-                modifier = Modifier.size(40.dp).padding(start = 2.dp)
-                    .background(Color(0xFF14212C), CircleShape)
-                    .border(1.dp, Color(0xFF294553), CircleShape)
-            ) { Text("⚙", color = Color(0xFF36E8E3), fontSize = 18.sp) }
-            IconButton(
-                onClick = {
-                    profileScope.launch {
-                        profileRequest {
-                            val rows = api.notifications()
-                            activityRows = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
-                            showActivityCenter = true
-                        }.onFailure { adminError = it.message ?: "تعذر تحميل الإشعارات." }
-                    }
-                },
-                modifier = Modifier.size(40.dp).padding(start = 2.dp)
-                    .background(Color(0xFF14212C), CircleShape)
-                    .border(1.dp, Color(0xFF294553), CircleShape)
-            ) { Text("♧", color = Color(0xFF65E6B8), fontSize = 18.sp) }
             DropdownMenu(expanded = profileMenu, onDismissRequest = { profileMenu = false }) {
                 DropdownMenuItem(text = { Text("الإعدادات والخصوصية") }, onClick = { profileMenu = false; showProfileSettings = true })
                 DropdownMenuItem(text = { Text("رمز QR الخاص بي") }, onClick = { profileMenu = false; showQrCode = true })
@@ -3412,11 +3384,6 @@ private fun ProfilePage(
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF456273)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                     ) { Text("مشاركة الحساب", fontWeight = FontWeight.SemiBold, fontSize = 12.sp) }
-                    IconButton(
-                        onClick = onSaved,
-                        modifier = Modifier.size(44.dp).background(Color(0xFF172C37), RoundedCornerShape(14.dp))
-                            .border(1.dp, Color(0xFF2A414F), RoundedCornerShape(14.dp))
-                    ) { Icon(Icons.Default.Bookmark, contentDescription = "المحفوظات", tint = Color(0xFF8EDFE0)) }
                 }
             }
         }
@@ -3597,8 +3564,7 @@ private fun ProfilePage(
         offlineError?.let { Text(it, color = Color(0xFFFFB86B), fontSize = 11.sp) }
         Surface(
             modifier = Modifier.fillMaxWidth().padding(top = 18.dp)
-                .clickable { showCreatorTools = !showCreatorTools },
-            color = Color(0xFF101923),
+                .clickable { showCreatorTools = !showCreatorTools },            color = Color(0xFF101923),
             shape = RoundedCornerShape(16.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF294553))
         ) {
@@ -3906,33 +3872,11 @@ private fun ProfilePage(
             }
         }
         }
-        Spacer(Modifier.height(18.dp))
-        OutlinedButton(onClick = onSaved, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.Bookmark, null); Spacer(Modifier.width(8.dp)); Text("المحفوظات ($saved)")
-        }
-        OutlinedButton(
-            onClick = {
-                profileScope.launch {
-                    historyError = null
-                    profileRequest { historyVideos = api.historyVideos(); showHistory = true }
-                        .onFailure { historyError = it.message ?: "تعذر تحميل سجل المشاهدة." }
-                }
-            },
-            enabled = apiConfigured && api.isSignedIn,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Icon(Icons.Default.History, null); Spacer(Modifier.width(8.dp)); Text("سجل المشاهدة")
-        }
-        historyError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+        // Saved content and viewing history are available from the profile tabs and top menu.
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text("حساب خاص", color = Color.White, modifier = Modifier.weight(1f))
             Switch(checked = privateAccount, onCheckedChange = onPrivateChange, enabled = !privacyUpdating)
         }
-        TextButton(onClick = {
-            draftDisplayName = account?.optString("display_name").orEmpty()
-            draftBio = bio
-            editProfile = true
-        }) { Text("تعديل الملف الشخصي") }
         if (editProfile) {
             AlertDialog(
                 onDismissRequest = { editProfile = false },
@@ -3997,8 +3941,7 @@ private fun ProfilePage(
                                 } catch (failure: kotlinx.coroutines.CancellationException) {
                                     throw failure
                                 } catch (failure: Exception) {
-                                    planMessage = failure.message ?: "تعذر إيقاف الخطة."
-                                } finally {
+                                    planMessage = failure.message ?: "تعذر إيقاف الخطة."                                } finally {
                                     savingPlan = false
                                 }
                             }
@@ -4397,8 +4340,7 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                                         Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
                                     }
                                     HorizontalDivider(color = Color(0x223F3F3F))
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text("◉", color = Color.White, fontSize = 19.sp, modifier = Modifier.width(34.dp))
+                                    Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {                                        Text("◉", color = Color.White, fontSize = 19.sp, modifier = Modifier.width(34.dp))
                                         Text("توفير البيانات", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
                                         Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
                                     }
@@ -4797,8 +4739,7 @@ private fun ProfileCount(number: String, label: String, modifier: Modifier = Mod
         ) {
             Text(number, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
             Text(label, color = Color(0xFF9CB2C1), fontSize = 10.sp, fontWeight = FontWeight.Medium)
-        }
-    }
+        }    }
 }
 
 @Composable
@@ -5197,8 +5138,7 @@ private fun CommentsDialog(
                     Spacer(Modifier.weight(1f))
                     Text("${comments.size}", color = Color(0xFF9BAAB4), fontSize = 10.sp)
                 }
-                LazyColumn(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                    val orderedComments = if (newestFirst) comments.sortedByDescending { it.optString("created_at") } else comments.toList()
+                LazyColumn(Modifier.weight(1f).padding(vertical = 8.dp)) {                    val orderedComments = if (newestFirst) comments.sortedByDescending { it.optString("created_at") } else comments.toList()
                     items(orderedComments, key = { it.optString("id", it.optString("handle") + it.optString("body")) }) { comment ->
                         val parentId = comment.optString("parent_id")
                         Column(
