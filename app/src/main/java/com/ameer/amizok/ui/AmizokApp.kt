@@ -2049,7 +2049,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
-                        Icon(Icons.Default.SearchOff, contentDescription = null, tint = Color(0xFF36E8E3), modifier = Modifier.size(28.dp))
+                        Icon(Icons.Default.Search, contentDescription = null, tint = Color(0xFF36E8E3), modifier = Modifier.size(28.dp))
                         Text("ما لقينا نتائج مطابقة", color = Color.White, fontWeight = FontWeight.Bold)
                         Text("جرّب كلمة ثانية أو اسم حساب مختلف.", color = Color(0xFF9CB2C1), fontSize = 11.sp)
                     }
