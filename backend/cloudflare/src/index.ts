@@ -88,8 +88,41 @@ async function rateLimitActor(request: Request, userId: string | null): Promise<
   return "ip:" + b64(new Uint8Array(digest)).slice(0, 32);
 }
 
+const MAX_JSON_BODY_BYTES = 64 * 1024;
+
 async function bodyJson(request: Request): Promise<any | null> {
-  try { return await request.json(); } catch { return null; }
+  const declaredLength = request.headers.get("Content-Length");
+  if (declaredLength !== null) {
+    const parsedLength = Number(declaredLength);
+    if (!Number.isSafeInteger(parsedLength) || parsedLength < 0 || parsedLength > MAX_JSON_BODY_BYTES) return null;
+  }
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_JSON_BODY_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return null;
+  } finally {
+    reader.releaseLock();
+  }
 }
 async function isAdminAccount(env: Env, userId: string): Promise<boolean> {
   const allowed = String(env.ADMIN_HANDLES ?? "").split(",")
