@@ -269,7 +269,13 @@ notice_rows = db.execute(
     ("viewer",30),
 ).fetchall()
 assert len(notice_rows) == 1 and notice_rows[0][1] == "message", notice_rows
-print("PASS: conversation, message, and notification query smoke tests.")
+db.execute(
+    "INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) VALUES ('notice_owner','owner_public','viewer','follow','viewer')"
+)
+db.execute("DELETE FROM notifications WHERE recipient_id=?",("viewer",))
+assert db.execute("SELECT COUNT(*) FROM notifications WHERE recipient_id='viewer'").fetchone()[0] == 0
+assert db.execute("SELECT COUNT(*) FROM notifications WHERE recipient_id='owner_public'").fetchone()[0] == 1
+print("PASS: conversation, message, and notification query smoke tests, including account-scoped clear-all.")
 
 # Exercise discovery search and trending ranking SQL.
 search_users = db.execute(
@@ -731,6 +737,13 @@ assert "const maxSize = isImage ? 10 * 1024 * 1024 : 50 * 1024 * 1024;" in worke
 assert "receivedBytes > maxSize || receivedBytes > size" in worker_source
 assert 'throw new Error("VIDEO_UPLOAD_SIZE_MISMATCH")' in worker_source
 assert "body: boundedBody" in worker_source
+assert 'if (method === "DELETE" && path === "/notifications")' in worker_source
+assert 'DELETE FROM notifications WHERE recipient_id=?' in worker_source
+api_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
+assert 'execute("/notifications", "DELETE")' in api_source
+assert "api.clearNotifications()" in android_source
+assert 'showClearNotifications = true' in android_source
+assert "سيتم حذف الإشعارات من صندوقك نهائياً" in android_source
 # Story deletion uses a durable queue and retries storage cleanup on scheduled runs.
 assert "CREATE TABLE IF NOT EXISTS media_deletion_queue" in Path("migrations/0015_media_deletion_queue.sql").read_text()
 assert "async function purgeQueuedMedia(env: Env)" in worker_source
