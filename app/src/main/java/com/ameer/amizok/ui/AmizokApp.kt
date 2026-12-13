@@ -2903,16 +2903,8 @@ Text("Content & Activity", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bo
                                     }
                                 }
                             }
-                            Text("About", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                AmizokBrandMark(Modifier.size(30.dp))
-                                Spacer(Modifier.width(10.dp))
-                                Column {
-                                    Text("AMIZOK", color = Color.White, fontWeight = FontWeight.Black)
-                                    Text("A place for content, community and creativity", color = Color(0xFF9A9A9A), fontSize = 10.sp)
-                                }
-                            }
-                        }
+                            Text("v${com.ameer.amizok.BuildConfig.VERSION_NAME}", color = Color(0xFF85858D), fontSize = 11.sp,
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             OutlinedButton(onClick = { showProfileSettings = false; onAuthClick() },
                                 modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp),
