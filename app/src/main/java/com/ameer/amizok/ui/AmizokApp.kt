@@ -3251,14 +3251,23 @@ private fun ProfilePage(
                                 Text(row.caption.ifBlank { "فيديو بدون وصف" }, color = Color.White, modifier = Modifier.weight(1f), maxLines = 2, fontSize = 12.sp)
                                 TextButton(onClick = { offlinePlayerVideo = row }) { Text("تشغيل") }
                                 TextButton(onClick = {
-                                    val safeId = row.id.replace(Regex("[^A-Za-z0-9_-]"), "_")
-                                    File(context.filesDir, "offline_${safeId}.mp4").delete()
-                                    offlineRows = offlineRows.filterNot { it.id == row.id }
                                     val prefs = context.getSharedPreferences("amizok_offline_videos", Context.MODE_PRIVATE)
                                     val stored = runCatching { JSONArray(prefs.getString("items", "[]")) }.getOrElse { JSONArray() }
                                     val next = JSONArray()
-                                    for (i in 0 until stored.length()) if (stored.optJSONObject(i)?.optString("id") != row.id) next.put(stored.getJSONObject(i))
-                                    prefs.edit().putString("items", next.toString()).apply()
+                                    var removedFileName = ""
+                                    for (i in 0 until stored.length()) {
+                                        val entry = stored.optJSONObject(i) ?: continue
+                                        if (entry.optString("id") == row.id) removedFileName = entry.optString("file")
+                                        else next.put(entry)
+                                    }
+                                    if (prefs.edit().putString("items", next.toString()).commit()) {
+                                        if (removedFileName.startsWith("offline_") && !removedFileName.contains('/') && !removedFileName.contains('\\')) {
+                                            File(context.filesDir, removedFileName).delete()
+                                        }
+                                        offlineRows = offlineRows.filterNot { it.id == row.id }
+                                    } else {
+                                        offlineError = "تعذر حذف الفيديو من قائمة دون إنترنت."
+                                    }
                                 }) { Text("حذف", color = MaterialTheme.colorScheme.error) }
                             }
                         }
