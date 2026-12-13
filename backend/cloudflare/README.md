@@ -69,7 +69,7 @@ All authenticated API routes require `Authorization: Bearer <AMIZOK session toke
 
 - Test registration, login, video upload, playback, range seeking, privacy, and deletion against the deployed Worker on real Android devices.
 - CORS currently allows all origins for initial testing; restrict it to official AMIZOK app origins before production.
-- Rate limits are now applied to the highest-risk authentication, upload and report endpoints. Add broader per-route rate limits, email verification, account recovery, and end-to-end abuse/privacy integration tests before public release.
+- Rate limits now cover authentication, uploads, reports, profile/follow/comment/message activity, video engagement, story views and deletion, gifts, advertiser actions, password changes, and destructive account/history actions. Email verification, account recovery, and end-to-end abuse/privacy integration tests are still required before public release.
 - Supabase Free projects have limited storage and bandwidth and may be paused after inactivity. Monitor usage; do not promise unlimited hosting.
 - Gift balances are internal accounting units only, not cash or redeemable funds. Creator subscription plans are catalog entries only; checkout remains disabled. Local advertiser campaigns use manual, administrator-verified payments only (cash, Zain Cash, SuperQi, or bank transfer); they are not an automatic payment gateway. Do not promise automatic coin top-ups, paid creator subscriptions, or creator cash payouts until a payment provider, signed webhooks, refunds, entitlement lifecycle, and compliance review are configured and tested.
 - Live audio/video streaming requires a dedicated real-time media provider; story video playback does not implement live streaming.
