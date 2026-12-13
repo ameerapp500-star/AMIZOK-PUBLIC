@@ -2304,9 +2304,15 @@ private fun InboxPage(
             LazyColumn(Modifier.weight(1f).padding(top=12.dp)) {
                 item { Text("الإشعارات",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp) }
                 items(visibleNotifications,key={it.optString("id")}) { item ->
-                    Column(Modifier.fillMaxWidth().clickable {
-                        scope.launch { runCatching { api.markNotificationsRead(item.optString("id")); refreshInbox() } }
-                    }.padding(vertical=10.dp)) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(vertical = 5.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (item.optInt("is_read") == 1) Color(0xFF111923) else Color(0xFF142832))
+                            .border(1.dp, if (item.optInt("is_read") == 1) Color(0xFF263744) else Color(0xFF28616A), RoundedCornerShape(14.dp))
+                            .clickable {
+                                scope.launch { runCatching { api.markNotificationsRead(item.optString("id")); refreshInbox() } }
+                            }.padding(12.dp)
+                    ) {
                         val actor = item.optString("handle").takeIf { it.isNotBlank() }?.let { "@$it" } ?: "AMIZOK"
                         val kind = when(item.optString("kind")) {
                             "like" -> "أعجب بالفيديو"
@@ -2382,11 +2388,15 @@ private fun InboxPage(
                 }
                 items(visibleConversations,key={it.optString("id")}) { item ->
                     Row(
-                        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        Modifier.fillMaxWidth().padding(vertical = 5.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(Color(0xFF111923))
+                            .border(1.dp, Color(0xFF263744), RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(
-                            Modifier.weight(1f).clickable { activeConversation = item }.padding(vertical = 5.dp)
+                            Modifier.weight(1f).clickable { activeConversation = item }.padding(vertical = 7.dp)
                         ) {
                             Text("@"+item.optString("other_handle"),color=Color(0xFF25F4EE),fontWeight=FontWeight.Bold)
                             Text(item.optString("last_message","ابدأ المحادثة"),color=Color.LightGray,maxLines=1)
@@ -2829,12 +2839,17 @@ private fun ProfilePage(
                 Triple("saved", "♧", "المحفوظات")
             ).forEach { (key, glyph, label) ->
                 val selected = profileTab == key
-                Column(Modifier.weight(1f).clickable { profileTab = key }.padding(vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(glyph, color = if (selected) Color.White else Color(0xFF85858D), fontSize = 25.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Box(Modifier.fillMaxWidth(0.55f).height(2.dp)
-                        .background(if (selected) Color.White else Color.Transparent, RoundedCornerShape(2.dp)))
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                        .background(if (selected) Color(0xFF173541) else Color.Transparent)
+                        .clickable { profileTab = key }
+                        .padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(glyph, color = if (selected) Color(0xFF36E8E3) else Color(0xFF85858D), fontSize = 22.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text(label, color = if (selected) Color.White else Color(0xFF9AAAB5),
+                        fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
                 }
             }
         }
@@ -2849,13 +2864,13 @@ private fun ProfilePage(
             Text(when(profileTab) { "private" -> "ما عندك فيديوهات خاصة حالياً."; "reposts" -> "ما أعدت نشر فيديوهات بعد."; "saved" -> "ما عندك فيديوهات محفوظة."; "liked" -> "ما عندك فيديوهات أعجبتك."; else -> "ما نشرت فيديوهات بعد." }, color = Color.LightGray, fontSize = 12.sp, modifier = Modifier.padding(vertical = 12.dp))
         } else {
             profileItems.take(30).chunked(3).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     row.forEach { item ->
                         Column(
-                            Modifier.weight(1f).padding(vertical = 1.dp)
+                            Modifier.weight(1f).padding(vertical = 4.dp)
                         ) {
                             Box(Modifier.fillMaxWidth().aspectRatio(0.72f)) {
-                                VideoThumbnail(video = item, api = api, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(2.dp)))
+                                VideoThumbnail(video = item, api = api, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(12.dp)).border(1.dp, Color(0xFF263744), RoundedCornerShape(12.dp)))
                                 Box(Modifier.align(Alignment.BottomStart).padding(5.dp).background(Color(0x99000000), RoundedCornerShape(5.dp)).padding(horizontal = 5.dp, vertical = 3.dp)) {
                                     Text("▶", color = Color.White, fontSize = 9.sp)
                                 }
