@@ -177,7 +177,7 @@ internal val iraqiAdProvinces = listOf(
 internal fun adProvinceLabel(code: String): String = iraqiAdProvinces.firstOrNull { it.first == code }?.second ?: "كل العراق"
 
 private enum class MainTab(val label: String) {
-    Home("Home"), Discover("Explore"), Create("Create"), Inbox("Inbox"), Profile("Profile")
+    Home("الرئيسية"), Discover("استكشاف"), Create("إنشاء"), Inbox("الرسائل"), Profile("حسابي")
 }
 
 @OptIn(androidx.media3.common.util.UnstableApi::class)
