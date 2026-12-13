@@ -2196,6 +2196,7 @@ private fun InboxPage(
     var deletingConversation by remember { mutableStateOf(false) }
     var showClearNotifications by remember { mutableStateOf(false) }
     var clearingNotifications by remember { mutableStateOf(false) }
+    var startingConversation by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     suspend fun refreshInbox() {
@@ -2351,22 +2352,36 @@ private fun InboxPage(
                     modifier = Modifier.weight(1f), singleLine = true,
                     placeholder = { Text("اسم المستخدم") }
                 )
-                IconButton(onClick = {
-                    if (handle.isNotBlank()) scope.launch {
+                IconButton(enabled = handle.isNotBlank() && !startingConversation, onClick = {
+                    if (handle.isNotBlank() && !startingConversation) scope.launch {
+                        startingConversation = true
                         runCatching {
-                            val result = api.startConversation(handle.trim())
+                            val result = api.startConversation(handle.trim().removePrefix("@"))
                             activeConversation = JSONObject()
                                 .put("id",result.optString("conversationId"))
                                 .put("other_handle",result.optString("otherHandle"))
                             handle = ""
                             refreshInbox()
                         }.onFailure { error = it.message ?: "تعذر بدء المحادثة." }
+                        startingConversation = false
                     }
-                }) { Icon(Icons.Default.Send,null,tint=Color(0xFF36E8E3)) }
+                }) {
+                    if (startingConversation) CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp), color = Color(0xFF36E8E3), strokeWidth = 2.dp
+                    ) else Icon(Icons.Default.Send,null,tint=Color(0xFF36E8E3))
+                }
             }
             error?.let { Text(it,color=MaterialTheme.colorScheme.error,fontSize=12.sp) }
             LazyColumn(Modifier.weight(1f).padding(top=12.dp)) {
                 item { Text("الإشعارات",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp) }
+                if (visibleNotifications.isEmpty()) {
+                    item {
+                        InboxEmptyState(
+                            title = if (query.isBlank()) "ما عندك إشعارات حالياً" else "ما لقينا إشعارات مطابقة",
+                            subtitle = "راح تظهر هنا التفاعلات والمتابعات والهدايا الجديدة."
+                        )
+                    }
+                }
                 items(visibleNotifications,key={it.optString("id")}) { item ->
                     Column(
                         Modifier.fillMaxWidth().padding(vertical = 5.dp)
@@ -2374,7 +2389,12 @@ private fun InboxPage(
                             .background(if (item.optInt("is_read") == 1) Color(0xFF111923) else Color(0xFF142832))
                             .border(1.dp, if (item.optInt("is_read") == 1) Color(0xFF263744) else Color(0xFF28616A), RoundedCornerShape(14.dp))
                             .clickable {
-                                scope.launch { runCatching { api.markNotificationsRead(item.optString("id")); refreshInbox() } }
+                                scope.launch {
+                                    runCatching {
+                                        api.markNotificationsRead(item.optString("id"))
+                                        refreshInbox()
+                                    }.onFailure { error = it.message ?: "تعذر تحديث حالة الإشعار." }
+                                }
                             }.padding(12.dp)
                     ) {
                         val actor = item.optString("handle").takeIf { it.isNotBlank() }?.let { "@$it" } ?: "AMIZOK"
@@ -2449,6 +2469,14 @@ private fun InboxPage(
                 item {
                     Spacer(Modifier.height(14.dp))
                     Text("الرسائل",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp)
+                }
+                if (visibleConversations.isEmpty()) {
+                    item {
+                        InboxEmptyState(
+                            title = if (query.isBlank()) "ما عندك محادثات بعد" else "ما لقينا محادثات مطابقة",
+                            subtitle = "اكتب اسم المستخدم أعلاه حتى تبدأ محادثة جديدة."
+                        )
+                    }
                 }
                 items(visibleConversations,key={it.optString("id")}) { item ->
                     Row(
@@ -2543,6 +2571,31 @@ private fun InboxPage(
             onDismiss = { activeConversation = null },
             onUpdated = { scope.launch { runCatching { refreshInbox() } } }
         )
+    }
+}
+
+@Composable
+private fun InboxEmptyState(title: String, subtitle: String) {
+    Column(
+        Modifier.fillMaxWidth()
+            .padding(vertical = 12.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFF101923))
+            .border(1.dp, Color(0xFF263744), RoundedCornerShape(18.dp))
+            .padding(horizontal = 18.dp, vertical = 22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier.size(42.dp)
+                .background(Color(0xFF173B43), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.ChatBubble, contentDescription = null, tint = Color(0xFF36E8E3))
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Spacer(Modifier.height(4.dp))
+        Text(subtitle, color = Color(0xFF9BAAB4), fontSize = 11.sp, lineHeight = 17.sp)
     }
 }
 
