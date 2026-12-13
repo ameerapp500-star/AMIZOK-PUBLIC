@@ -1812,7 +1812,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("♫ أصوات مستخدمة", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                TextButton(onClick = { query = "الصوت" }) { Text("See all  ›", color = Color(0xFFB7B7C0)) }
+                TextButton(onClick = { query = "الصوت" }) { Text("عرض الكل  ›", color = Color(0xFFB7B7C0)) }
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 displayVideos.map { it.music }.filter { it.isNotBlank() }.distinct().take(8).forEachIndexed { index, sound ->
@@ -1830,7 +1830,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("⭐ #صناع_المحتوى", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                TextButton(onClick = { query = "صناع المحتوى" }) { Text("See all  ›", color = Color(0xFFB7B7C0)) }
+                TextButton(onClick = { query = "صناع المحتوى" }) { Text("عرض الكل  ›", color = Color(0xFFB7B7C0)) }
             }
             Text("منشئو محتوى من المجتمع", color = Color(0xFF92939C), fontSize = 11.sp)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1922,7 +1922,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
         } else {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("🏆 تحديات المجتمع", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("See all  ›", color = Color(0xFFB7B7C0), fontSize = 12.sp)
+                Text("عرض الكل  ›", color = Color(0xFFB7B7C0), fontSize = 12.sp)
             }
         }
     }
@@ -3508,7 +3508,7 @@ private fun ProfilePage(
         if (showBlockedAccounts) {
             AlertDialog(
                 onDismissRequest = { showBlockedAccounts = false },
-                title = { Text("Blocked accounts") },
+                title = { Text("الحسابات المحظورة") },
                 text = {
                     Column(
                         Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
@@ -3702,7 +3702,7 @@ private fun ProfilePage(
                                 modifier = Modifier.clickable { showProfileSettings = false }.padding(horizontal = 8.dp))
                             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("AMIZOK", color = Color(0xFF65E6B8), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                                Text("Settings and privacy", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Text("الإعدادات والخصوصية", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             }
                             AmizokBrandMark(Modifier.size(34.dp))
                         }
@@ -3711,7 +3711,7 @@ private fun ProfilePage(
                             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("Account", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+                            Text("الحساب", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
                             Surface(color = Color(0xFF111923), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF263B49))) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
                                     Row(Modifier.fillMaxWidth().clickable {
@@ -3721,13 +3721,13 @@ private fun ProfilePage(
                                         editProfile = true
                                     }.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("♙", color = Color.White, fontSize = 20.sp, modifier = Modifier.width(34.dp))
-                                        Text("Manage account", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                                        Text("إدارة الحساب", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
                                         Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
                                     }
                                     HorizontalDivider(color = Color(0x223F3F3F))
                                     Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("♙", color = Color.White, fontSize = 20.sp, modifier = Modifier.width(34.dp))
-                                        Text("Privacy", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                                        Text("خصوصية الحساب", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
                                         Switch(checked = privateAccount, onCheckedChange = onPrivateChange)
                                     }
                                     HorizontalDivider(color = Color(0x223F3F3F))
@@ -3754,15 +3754,15 @@ private fun ProfilePage(
                                     ) {
                                         Text("⊘", color = Color.White, fontSize = 20.sp, modifier = Modifier.width(34.dp))
                                         Column(Modifier.weight(1f)) {
-                                            Text("Blocked accounts", color = Color.White, fontSize = 14.sp)
-                                            Text("Review and unblock accounts", color = Color(0xFF9AABB5), fontSize = 10.sp)
+                                            Text("الحسابات المحظورة", color = Color.White, fontSize = 14.sp)
+                                            Text("عرض الحسابات المحظورة وإلغاء الحظر", color = Color(0xFF9AABB5), fontSize = 10.sp)
                                         }
                                         Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
                                     }
                                     HorizontalDivider(color = Color(0x223F3F3F))
                                     Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("♢", color = Color.White, fontSize = 20.sp, modifier = Modifier.width(34.dp))
-                                        Text("Security & login", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                                        Text("الأمان وتسجيل الدخول", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
                                         Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
                                     }
                                     HorizontalDivider(color = Color(0x223F3F3F))
@@ -3771,12 +3771,12 @@ private fun ProfilePage(
                                         showPlanEditor = true
                                     }.padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("♧", color = Color.White, fontSize = 20.sp, modifier = Modifier.width(34.dp))
-                                        Text("Creator tools", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                                        Text("أدوات صانع المحتوى", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
                                         Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
                                     }
                                 }
                             }
-Text("Content & Activity", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
                             Surface(
                                 color = Color(0xFF111923),
                                 shape = RoundedCornerShape(18.dp),
@@ -3785,8 +3785,8 @@ Text("Content & Activity", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bo
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
                                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
-                                            Text("Notifications", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                            Text("Notifications and follow requests", color = Color(0xFF9AABB5), fontSize = 10.sp)
+                                            Text("الإشعارات", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            Text("الإشعارات وطلبات المتابعة", color = Color(0xFF9AABB5), fontSize = 10.sp)
                                         }
                                         TextButton(onClick = {
                                             showProfileSettings = false
@@ -3806,8 +3806,8 @@ Text("Content & Activity", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bo
                                     HorizontalDivider(color = Color(0x334B7185))
                                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
-                                            Text("Watch history", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                            Text("Videos you've watched", color = Color(0xFF9AABB5), fontSize = 10.sp)
+                                            Text("سجل المشاهدة", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            Text("الفيديوهات التي شاهدتها", color = Color(0xFF9AABB5), fontSize = 10.sp)
                                         }
                                         TextButton(onClick = {
                                             showProfileSettings = false
@@ -3823,8 +3823,8 @@ Text("Content & Activity", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bo
                                     HorizontalDivider(color = Color(0x334B7185))
                                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
-                                            Text("Content preferences", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                            Text("Personalize the videos you see", color = Color(0xFF9AABB5), fontSize = 10.sp)
+                                            Text("تفضيلات المحتوى", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            Text("تخصيص الفيديوهات التي تظهر لك", color = Color(0xFF9AABB5), fontSize = 10.sp)
                                         }
                                         Switch(checked = autoplayEnabled, onCheckedChange = {
                                             autoplayEnabled = it
@@ -3833,15 +3833,15 @@ Text("Content & Activity", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bo
                                     }
                                     HorizontalDivider(color = Color(0x334B7185))
                                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text("Language", color = Color.White, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                                        Text("English / العربية", color = Color(0xFF9AABB5), fontSize = 11.sp)
+                                        Text("لغة التطبيق", color = Color.White, modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                                        Text("العربية", color = Color(0xFF9AABB5), fontSize = 11.sp)
                                         Text("›", color = Color(0xFF888A92), fontSize = 22.sp, modifier = Modifier.padding(start = 8.dp))
                                     }
                                     HorizontalDivider(color = Color(0x334B7185))
                                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Column(Modifier.weight(1f)) {
-                                            Text("Offline videos", color = Color.White, fontWeight = FontWeight.SemiBold)
-                                            Text("Manage videos saved on this device", color = Color(0xFF9AABB5), fontSize = 10.sp)
+                                            Text("الفيديوهات دون إنترنت", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            Text("إدارة الفيديوهات المحفوظة على هذا الجهاز", color = Color(0xFF9AABB5), fontSize = 10.sp)
                                         }
                                         TextButton(onClick = { showProfileSettings = false; showOfflineVideos = true }) {
                                             Text("فتح", color = Color(0xFF36E8E3))
@@ -3849,26 +3849,26 @@ Text("Content & Activity", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bo
                                     }
                                 }
                             }
-                            Text("Cache & Cellular", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+                            Text("التخزين واستهلاك البيانات", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
                             Surface(color = Color(0xFF111923), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF263B49))) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
                                     Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("▤", color = Color.White, fontSize = 19.sp, modifier = Modifier.width(34.dp))
-                                        Text("Free up space", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                                        Text("إدارة مساحة التخزين", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
                                         Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
                                     }
                                     HorizontalDivider(color = Color(0x223F3F3F))
                                     Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("◉", color = Color.White, fontSize = 19.sp, modifier = Modifier.width(34.dp))
-                                        Text("Data Saver", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                                        Text("توفير البيانات", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
                                         Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
                                     }
                                 }
                             }
-                            Text("Support & About", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+                            Text("الدعم ومعلومات التطبيق", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
                             Surface(color = Color(0xFF111923), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF263B49))) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
-                                    listOf("Report a problem", "Help Center", "Terms & Policies").forEachIndexed { index, label ->
+                                    listOf("الإبلاغ عن مشكلة", "مركز المساعدة", "الشروط والسياسات").forEachIndexed { index, label ->
                                         Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Text(listOf("△", "ⓘ", "▤")[index], color = Color.White, fontSize = 19.sp, modifier = Modifier.width(34.dp))
                                             Text(label, color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
@@ -3884,15 +3884,15 @@ Text("Content & Activity", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bo
                             OutlinedButton(onClick = { showProfileSettings = false; onAuthClick() },
                                 modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
-                                Text("Switch account")
+                                Text("تبديل الحساب")
                             }
                             Button(onClick = { showProfileSettings = false; onSignOut() },
                                 modifier = Modifier.weight(1f), shape = RoundedCornerShape(10.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4A2028), contentColor = Color(0xFFFF6B78))) {
-                                Text("↪  Log out")
+                                Text("↪  تسجيل الخروج")
                             }
                         }
-                        Text("AMIZOK • Your privacy, your identity", color = Color(0xFFE2E2E2), fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
+                        Text("AMIZOK • خصوصيتك وهويتك", color = Color(0xFFE2E2E2), fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
                     }
                 }
             }
@@ -4575,7 +4575,7 @@ private fun CommentsDialog(
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 6.dp)) {
                     Spacer(Modifier.width(42.dp))
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Comments (${comments.size})", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                        Text("التعليقات (${comments.size})", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
                         Text("تعليقات الفيديو", color = Color(0xFF92939C), fontSize = 10.sp)
                     }
                     Text("×", color = Color.White, fontSize = 27.sp,
@@ -4622,7 +4622,7 @@ private fun CommentsDialog(
                                         Text("@${comment.optString("handle")}", color = Color(0xFF36E8E3), fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                         if (comment.optString("handle") == video.handle.removePrefix("@")) {
                                             Surface(color = Color(0xFF173B43), shape = RoundedCornerShape(6.dp)) {
-                                                Text("Creator", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+                                                Text("المنشئ", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
                                             }
                                         }
                                     }
@@ -4633,7 +4633,7 @@ private fun CommentsDialog(
                             if (remoteVideo && comment.optString("id").isNotBlank()) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = { replyTo = comment }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
-                                        Text("Reply", color = Color.LightGray, fontSize = 11.sp)
+                                        Text("رد", color = Color.LightGray, fontSize = 11.sp)
                                     }
                                     val commentOwner = comment.optString("handle")
                                     val videoOwner = video.handle.removePrefix("@")
@@ -4678,7 +4678,7 @@ private fun CommentsDialog(
                     OutlinedTextField(
                         value = draft, onValueChange = { draft = it.take(1000) },
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text(if (replyTo == null) "Add comment..." else "Write a reply...") },
+                        placeholder = { Text(if (replyTo == null) "أضف تعليقاً..." else "اكتب رداً...") },
                         singleLine = true
                     )
                     IconButton(onClick = {
