@@ -1732,6 +1732,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
     val followStates = remember { mutableStateMapOf<String, String>() }
     val discoverScope = rememberCoroutineScope()
     var searchError by remember { mutableStateOf<String?>(null) }
+    var searchLoading by remember { mutableStateOf(false) }
     var profileDetails by remember { mutableStateOf<JSONObject?>(null) }
     var profileSubscriptionPlan by remember { mutableStateOf<JSONObject?>(null) }
     var stories by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
@@ -1777,13 +1778,19 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
         }
     }
     val filtered = videos.filter { it.caption.contains(query, true) || it.creator.contains(query, true) || it.handle.contains(query, true) }
-    LaunchedEffect(query,api.isConfigured) {
+    LaunchedEffect(query, api.isConfigured) {
         if (api.isConfigured) {
+            val searchTerm = query.trim()
             searchError = null
-            if (query.trim().length >= 2) delay(350)
-            runCatching {
-                if (query.trim().length >= 2) {
-                    val result = api.search(query.trim())
+            searchLoading = searchTerm.length >= 2
+            if (searchLoading) {
+                remoteVideos = emptyList()
+                remoteUsers = emptyList()
+            }
+            try {
+                if (searchTerm.length >= 2) {
+                    delay(350)
+                    val result = api.search(searchTerm)
                     val videoRows = result.optJSONArray("videos") ?: JSONArray()
                     remoteVideos = (0 until videoRows.length()).mapNotNull { videoRows.optJSONObject(it) }.map { row ->
                         VideoItem(
@@ -1797,10 +1804,19 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                     val userRows = result.optJSONArray("users") ?: JSONArray()
                     remoteUsers = (0 until userRows.length()).mapNotNull { userRows.optJSONObject(it) }
                 } else {
+                    searchLoading = false
                     remoteVideos = api.trending()
                     remoteUsers = emptyList()
                 }
-            }.onFailure { searchError = it.message ?: "تعذر البحث." }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                searchError = error.message ?: "تعذر البحث."
+            } finally {
+                searchLoading = false
+            }
+        } else {
+            searchLoading = false
         }
     }
     val displayVideos = if (api.isConfigured) remoteVideos else filtered
@@ -2004,9 +2020,41 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
             }
         }
         Spacer(Modifier.height(14.dp))
-        if (query.length >= 2) {
-            Text("نتائج البحث", color = Color.White, fontWeight = FontWeight.Bold)
+        if (query.trim().length >= 2) {
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("نتائج البحث", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                if (searchLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(17.dp),
+                        color = Color(0xFF36E8E3),
+                        strokeWidth = 2.dp
+                    )
+                    Text("جارٍ البحث...", color = Color(0xFF9CB2C1), fontSize = 10.sp)
+                }
+            }
             searchError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp) }
+            if (!searchLoading && searchError == null && remoteUsers.isEmpty() && displayVideos.isEmpty()) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    color = Color(0xFF111F2A),
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF294553))
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Icon(Icons.Default.SearchOff, contentDescription = null, tint = Color(0xFF36E8E3), modifier = Modifier.size(28.dp))
+                        Text("ما لقينا نتائج مطابقة", color = Color.White, fontWeight = FontWeight.Bold)
+                        Text("جرّب كلمة ثانية أو اسم حساب مختلف.", color = Color(0xFF9CB2C1), fontSize = 11.sp)
+                    }
+                }
+            }
             LazyColumn {
                 if (api.isConfigured && remoteUsers.isNotEmpty()) {
                     item { Text("الحسابات", color = Color.White, fontWeight = FontWeight.Bold) }
