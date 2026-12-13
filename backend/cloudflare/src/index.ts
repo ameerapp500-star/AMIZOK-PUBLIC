@@ -1193,16 +1193,30 @@ export default {
       };
       const media = mediaTypes[contentType];
       const size = Number(request.headers.get("Content-Length") ?? 0);
-      if (!media || !Number.isSafeInteger(size) || size < 1 || size > 30*1024*1024 || !request.body) {
+      const maxStoryBytes = 30*1024*1024;
+      if (!media || !Number.isSafeInteger(size) || size < 1 || size > maxStoryBytes || !request.body) {
         return reply({ error:"STORY_UPLOAD_INVALID",message:"القصة يجب أن تكون صورة أو فيديو مدعوماً وبحجم لا يتجاوز 30 ميغابايت" },400);
       }
       const storyId = id();
       const mediaKey = "stories/" + me + "/" + storyId + "." + media.ext;
       try {
+        let receivedBytes = 0;
+        const boundedBody = request.body.pipeThrough(new TransformStream<Uint8Array,Uint8Array>({
+          transform(chunk,controller) {
+            receivedBytes += chunk.byteLength;
+            if (receivedBytes > maxStoryBytes || receivedBytes > size) {
+              throw new Error("STORY_UPLOAD_SIZE_MISMATCH");
+            }
+            controller.enqueue(chunk);
+          },
+          flush() {
+            if (receivedBytes !== size) throw new Error("STORY_UPLOAD_SIZE_MISMATCH");
+          }
+        }));
         const stored = await fetch(storageObjectUrl(env,mediaKey),{
           method:"POST",
           headers:(()=>{ const h=storageHeaders(env,contentType); h.set("x-upsert","false"); h.set("cache-control","3600"); return h; })(),
-          body:request.body
+          body:boundedBody
         });
         if (!stored.ok) throw new Error("STORY_STORAGE_UPLOAD_FAILED");
         await env.AMIZOK_DB.prepare(
