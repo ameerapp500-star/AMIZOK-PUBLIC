@@ -1299,14 +1299,16 @@ private fun VideoCard(
                 Text("اختَر فيديو من زر النشر حتى تشوفه هنا", color = Color.White.copy(alpha = .7f), fontSize = 13.sp)
             }
         }
-        Box(
-            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(150.dp)
-                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.48f), Color.Transparent)))
-        )
-        Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(300.dp)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f))))
-        )
+        if (!clearMode) {
+            Box(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().height(150.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.48f), Color.Transparent)))
+            )
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(300.dp)
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f))))
+            )
+        }
         Row(
             Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 52.dp),
             verticalAlignment = Alignment.CenterVertically,
