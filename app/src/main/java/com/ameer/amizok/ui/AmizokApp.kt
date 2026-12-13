@@ -377,8 +377,13 @@ fun AmizokApp() {
             NavigationBar(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
                     .clip(RoundedCornerShape(25.dp))
-                    .border(1.dp, Color(0xFF355363), RoundedCornerShape(25.dp)),
-                containerColor = Color(0xFF101923),
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFF142531), Color(0xFF101923), Color(0xFF17212D))
+                        )
+                    )
+                    .border(1.dp, Color(0xFF3A5968), RoundedCornerShape(25.dp)),
+                containerColor = Color.Transparent,
                 contentColor = Color.White,
                 tonalElevation = 14.dp,
             ) {
@@ -400,7 +405,25 @@ fun AmizokApp() {
                                 selectedTab = tab
                             }
                         },
-                        icon = { Icon(icon, contentDescription = tab.label, modifier = Modifier.size(if (tab == MainTab.Create) 29.dp else 22.dp)) },
+                        icon = {
+                            if (tab == MainTab.Create) {
+                                Box(
+                                    Modifier.size(42.dp)
+                                        .background(
+                                            Brush.linearGradient(
+                                                listOf(Color(0xFF36E8E3), Color(0xFF168FA4))
+                                            ),
+                                            RoundedCornerShape(14.dp)
+                                        )
+                                        .border(1.dp, Color(0xFF8AFFFF).copy(alpha = 0.55f), RoundedCornerShape(14.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(icon, contentDescription = tab.label, tint = Color(0xFF071218), modifier = Modifier.size(25.dp))
+                                }
+                            } else {
+                                Icon(icon, contentDescription = tab.label, modifier = Modifier.size(22.dp))
+                            }
+                        },
                         label = { Text(tab.label, fontSize = 10.sp, fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium) },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = Color(0xFF36E8E3),
