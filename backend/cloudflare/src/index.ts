@@ -1628,10 +1628,17 @@ export default {
           COALESCE((SELECT creator_earnings_coins FROM wallet_accounts WHERE user_id=?),0) AS gift_earnings_coins
       `).bind(me,me,me,me,me,me,me,me,me,me,me).first();
       const viewsTrend = await env.AMIZOK_DB.prepare(`
-        SELECT vv.view_day AS day,COUNT(*) AS views
-        FROM video_views vv JOIN videos v ON v.id=vv.video_id
-        WHERE v.user_id=? AND vv.view_day>=date('now','-6 days')
-        GROUP BY vv.view_day ORDER BY vv.view_day ASC
+        WITH RECURSIVE days(day,n) AS (
+          SELECT date('now','-6 days'),0
+          UNION ALL SELECT date(day,'+1 day'),n+1 FROM days WHERE n<6
+        ), daily AS (
+          SELECT vv.view_day AS day,COUNT(*) AS views
+          FROM video_views vv JOIN videos v ON v.id=vv.video_id
+          WHERE v.user_id=? AND vv.view_day>=date('now','-6 days')
+          GROUP BY vv.view_day
+        )
+        SELECT days.day,COALESCE(daily.views,0) AS views
+        FROM days LEFT JOIN daily ON daily.day=days.day ORDER BY days.day ASC
       `).bind(me).all();
       const topVideos = await env.AMIZOK_DB.prepare(`
         SELECT v.id,v.caption,
