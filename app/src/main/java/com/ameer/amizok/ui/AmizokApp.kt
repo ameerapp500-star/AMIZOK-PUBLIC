@@ -645,7 +645,14 @@ fun AmizokApp() {
                                 Modifier.size(104.dp).background(Color(0x332D9DCE), CircleShape)
                                     .border(1.dp, Color(0xFF36E8E3), CircleShape),
                                 contentAlignment = Alignment.Center
-                            ) { Text("▶", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.Black) }
+                            ) {
+                                Image(
+                                    painter = painterResource(com.ameer.amizok.R.drawable.amizok_logo),
+                                    contentDescription = "شعار AMIZOK",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.size(72.dp).clip(RoundedCornerShape(20.dp))
+                                )
+                            }
                             Text("مساحة الإبداع", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                             Text("اختار نوع المحتوى وابدأ من جهازك", color = Color(0xFFB8C6D2), fontSize = 13.sp)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
