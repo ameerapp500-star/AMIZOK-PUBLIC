@@ -3436,31 +3436,17 @@ private fun CommentsDialog(
                         Text("✕", color = Color.White, fontSize = 18.sp)
                     }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("التعليقات", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                        Text("${comments.size} تعليق", color = Color(0xFF9BAAB4), fontSize = 11.sp)
+                        Text("Comments (${comments.size})", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                        Text(" ", color = Color(0xFF9BAAB4), fontSize = 11.sp)
                     }
                     AmizokBrandMark(Modifier.size(28.dp))
-                }
-                Box(
-                    Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp)
-                        .height(112.dp).clip(RoundedCornerShape(14.dp))
-                ) {
-                    VideoThumbnail(video = video, api = api, modifier = Modifier.fillMaxSize())
-                    Box(
-                        Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(top = 24.dp)
-                            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f))))
-                            .padding(horizontal = 12.dp, vertical = 9.dp)
-                    ) {
-                        Text(video.caption.ifBlank { "تعليقات المجتمع على هذا المنشور" },
-                            color = Color.White, fontSize = 12.sp, maxLines = 2)
-                    }
                 }
                 Row(
                     Modifier.fillMaxWidth().padding(top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf(false to "الأعلى", true to "الأحدث").forEach { (newest, label) ->
+                    listOf(false to "Top", true to "Newest").forEach { (newest, label) ->
                         Surface(
                             onClick = { newestFirst = newest },
                             color = if (newestFirst == newest) Color(0xFF303039) else Color(0xFF171D24),
@@ -3471,7 +3457,7 @@ private fun CommentsDialog(
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    Text("${comments.size} تعليق", color = Color(0xFF9BAAB4), fontSize = 10.sp)
+                    Text("${comments.size}", color = Color(0xFF9BAAB4), fontSize = 10.sp)
                 }
                 LazyColumn(Modifier.weight(1f).padding(vertical = 8.dp)) {
                     val orderedComments = if (newestFirst) comments.sortedByDescending { it.optString("created_at") } else comments.toList()
@@ -3540,7 +3526,7 @@ private fun CommentsDialog(
                     OutlinedTextField(
                         value = draft, onValueChange = { draft = it.take(1000) },
                         modifier = Modifier.weight(1f),
-                        placeholder = { Text(if (replyTo == null) "اكتب تعليقاً..." else "اكتب ردك...") },
+                        placeholder = { Text(if (replyTo == null) "Add comment..." else "Write a reply...") },
                         singleLine = true
                     )
                     IconButton(onClick = {
