@@ -3890,9 +3890,17 @@ private fun ProfilePage(
                         if (creatorPlan != null) TextButton(enabled = !savingPlan, onClick = {
                             profileScope.launch {
                                 savingPlan = true
-                                runCatching { api.disableSubscriptionPlan(); creatorPlan = null; showPlanEditor = false }
-                                    .onFailure { planMessage = it.message ?: "تعذر إيقاف الخطة." }
-                                savingPlan = false
+                                try {
+                                    api.disableSubscriptionPlan()
+                                    creatorPlan = null
+                                    showPlanEditor = false
+                                } catch (failure: kotlinx.coroutines.CancellationException) {
+                                    throw failure
+                                } catch (failure: Exception) {
+                                    planMessage = failure.message ?: "تعذر إيقاف الخطة."
+                                } finally {
+                                    savingPlan = false
+                                }
                             }
                         }) { Text("إيقاف الخطة") }
                         TextButton(onClick = { showPlanEditor = false }) { Text("إلغاء") }
