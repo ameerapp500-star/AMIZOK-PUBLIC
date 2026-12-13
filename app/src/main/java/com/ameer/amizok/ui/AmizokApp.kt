@@ -374,7 +374,7 @@ fun AmizokApp() {
                         icon = { Icon(icon, contentDescription = tab.label, modifier = Modifier.size(if (tab == MainTab.Create) 29.dp else 22.dp)) },
                         label = { Text(tab.label, fontSize = 10.sp) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Color(0xFF168CFF),
+                            selectedIconColor = Color(0xFF25F4EE),
                             selectedTextColor = Color.White,
                             unselectedIconColor = Color.LightGray,
                             unselectedTextColor = Color.LightGray,
@@ -2889,18 +2889,12 @@ private fun ProfilePage(
 
 @Composable
 private fun ProfileCount(number: String, label: String) {
-    Surface(
-        color = Color(0xFF111F2A),
-        shape = RoundedCornerShape(12.dp),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x332D9DCE))
+    Column(
+        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(number, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text(label, color = Color(0xFF9CB2C1), fontSize = 11.sp)
-        }
+        Text(number, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Text(label, color = Color(0xFFAAAAAA), fontSize = 10.sp)
     }
 }
 
