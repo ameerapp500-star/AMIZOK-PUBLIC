@@ -28,6 +28,17 @@ db.executemany(
     [(uid, handle, handle, private) for uid, handle, private in users],
 )
 
+# Story-report migration preserves existing reports and permits story targets.
+db.execute(
+    "INSERT INTO reports (id,reporter_id,target_type,target_id,reason) VALUES ('legacy_report','viewer','video','v_public','legacy')"
+)
+db.executescript(Path("migrations/0014_story_reports.sql").read_text())
+assert db.execute("SELECT target_type,target_id FROM reports WHERE id='legacy_report'").fetchone() == ("video","v_public")
+db.execute(
+    "INSERT INTO reports (id,reporter_id,target_type,target_id,reason) VALUES ('story_report','viewer','story','story_public','inappropriate_story')"
+)
+assert db.execute("SELECT target_type FROM reports WHERE id='story_report'").fetchone() == ("story",)
+
 # Profile visits are unique per visitor per day and exclude self-visits at the API layer.
 db.execute("INSERT OR IGNORE INTO profile_visits (profile_id,visitor_id,visit_day) VALUES ('owner_public','viewer','2026-12-12')")
 db.execute("INSERT OR IGNORE INTO profile_visits (profile_id,visitor_id,visit_day) VALUES ('owner_public','viewer','2026-12-12')")
