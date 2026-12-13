@@ -3900,7 +3900,11 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
         }
         if (showWallet) {
             val wallet = walletData?.optJSONObject("wallet")
-            val giftOptions = listOf("rose" to "وردة • 10", "heart" to "قلب • 50", "star" to "نجمة • 100", "crown" to "تاج • 500")
+            val giftOptions = listOf("rose" to "وردة • 10 عملات", "heart" to "قلب • 50 عملة", "star" to "نجمة • 100 عملة", "crown" to "تاج • 500 عملة")
+            val giftCosts = mapOf("rose" to 10L, "heart" to 50L, "star" to 100L, "crown" to 500L)
+            val selectedGiftCost = giftCosts[selectedGift] ?: 10L
+            val availableGiftCoins = wallet?.optLong("coins_balance") ?: 0L
+            val enoughGiftCoins = availableGiftCoins >= selectedGiftCost
             AlertDialog(
                 onDismissRequest = { if (!sendingGift) showWallet = false },
                 title = {
@@ -3972,6 +3976,10 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                                 RadioButton(selected = selectedGift == code, onClick = { selectedGift = code })
                                 Text(label, color = Color.White, modifier = Modifier.clickable { selectedGift = code })
                             }
+                        }
+                        if (!enoughGiftCoins) {
+                            Text("رصيدك غير كافٍ لهذه الهدية. تحتاج $selectedGiftCost عملة، ورصيدك $availableGiftCoins.",
+                                color = Color(0xFFFFC66D), fontSize = 11.sp)
                         }
                         walletError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -4057,7 +4065,7 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                 },
                 confirmButton = {
                     TextButton(
-                        enabled = !sendingGift && giftRecipient.isNotBlank(),
+                        enabled = !sendingGift && giftRecipient.isNotBlank() && enoughGiftCoins && !giftRecipient.equals(currentHandle, ignoreCase = true),
                         onClick = {
                             profileScope.launch {
                                 sendingGift = true
@@ -4065,6 +4073,7 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                                 runCatching {
                                     api.sendGift(giftRecipient,selectedGift,java.util.UUID.randomUUID().toString())
                                     walletData = api.wallet()
+                                    walletError = "تم إرسال الهدية بنجاح."
                                     giftRecipient = ""
                                 }.onFailure { walletError = it.message ?: "تعذر إرسال الهدية." }
                                 sendingGift = false
