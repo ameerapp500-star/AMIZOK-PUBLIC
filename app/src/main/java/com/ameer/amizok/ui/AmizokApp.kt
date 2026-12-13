@@ -2224,13 +2224,13 @@ private fun ProfilePage(
     Column(Modifier.fillMaxSize().background(Color(0xFF08090D)).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { profileMenu = true }) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "رجوع", tint = Color.White)
+                Icon(Icons.Default.Home, contentDescription = "رجوع", tint = Color.White)
             }
             Text("@${currentHandle.ifBlank { "my_account" }}", color = Color.White,
                 fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             IconButton(onClick = { showProfileSettings = true }) {
-                Icon(Icons.Default.Settings, contentDescription = "الإعدادات", tint = Color.White)
+                Icon(Icons.Default.MoreVert, contentDescription = "الإعدادات", tint = Color.White)
             }
             IconButton(onClick = {
                 profileScope.launch {
@@ -2240,7 +2240,7 @@ private fun ProfilePage(
                         showActivityCenter = true
                     }.onFailure { adminError = it.message ?: "تعذر تحميل الإشعارات." }
                 }
-            }) { Icon(Icons.Default.NotificationsNone, contentDescription = "الإشعارات", tint = Color.White) }
+            }) { Icon(Icons.Default.ChatBubble, contentDescription = "الإشعارات", tint = Color.White) }
             DropdownMenu(expanded = profileMenu, onDismissRequest = { profileMenu = false }) {
                 DropdownMenuItem(text = { Text("الإعدادات والخصوصية") }, onClick = { profileMenu = false; showProfileSettings = true })
                 DropdownMenuItem(text = { Text("رمز QR الخاص بي") }, onClick = { profileMenu = false; showQrCode = true })
@@ -2292,15 +2292,15 @@ private fun ProfilePage(
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF303137)),
                 shape = RoundedCornerShape(24.dp)) { Text("Share Profile", color = Color.White) }
             IconButton(onClick = onSaved, modifier = Modifier.size(44.dp).background(Color(0xFF303137), CircleShape)) {
-                Icon(Icons.Default.BookmarkBorder, contentDescription = "المحفوظات", tint = Color.White)
+                Icon(Icons.Default.Bookmark, contentDescription = "المحفوظات", tint = Color.White)
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 5.dp),
             horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             listOf(
-                Triple("videos", "منشوراتي", Icons.Default.GridView),
-                Triple("liked", "الإعجابات", Icons.Default.FavoriteBorder),
-                Triple("private", "خاص", Icons.Default.Lock),
+                Triple("videos", "منشوراتي", Icons.Default.Home),
+                Triple("liked", "الإعجابات", Icons.Default.Favorite),
+                Triple("private", "خاص", Icons.Default.Person),
                 Triple("saved", "المحفوظات", Icons.Default.BookmarkBorder)
             ).forEach { (key, label, icon) ->
                 val selected = profileTab == key
