@@ -703,4 +703,8 @@ assert '"user","video","comment","message","story"' in worker_source
 assert 'SELECT user_id FROM stories WHERE id=? AND expires_at>CURRENT_TIMESTAMP' in worker_source
 assert 'CANNOT_REPORT_OWN_CONTENT' in worker_source
 assert "INSERT INTO reports (id,reporter_id,target_type,target_id,reason)" in worker_source
-print("PASS: JSON limits, media ranges, avatar throttling, wallet retry safety, and story-report authorization are present.")
+assert "const maxStoryBytes = 30*1024*1024;" in worker_source
+assert "request.body.pipeThrough(new TransformStream<Uint8Array,Uint8Array>" in worker_source
+assert "receivedBytes > maxStoryBytes || receivedBytes > size" in worker_source
+assert "if (receivedBytes !== size)" in worker_source
+print("PASS: JSON limits, media ranges, avatar throttling, wallet retries, story reports, and streamed story upload bounds are present.")
