@@ -53,6 +53,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -184,6 +191,7 @@ private enum class MainTab(val label: String) {
 @Composable
 fun AmizokApp() {
     val context = LocalContext.current
+    var showLaunchIntro by remember { mutableStateOf(true) }
     val api = remember { AmizokApiClient(context) }
     val scope = rememberCoroutineScope()
     var account by remember { mutableStateOf<JSONObject?>(null) }
@@ -360,6 +368,7 @@ fun AmizokApp() {
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = Color(0xFF080B10),
         bottomBar = {
@@ -1121,6 +1130,123 @@ fun AmizokApp() {
                 }
             },
             confirmButton = { TextButton(onClick = { showMore = false }) { Text("إغلاق") } }
+        )
+    }
+    if (showLaunchIntro) {
+        AmizokLaunchIntro(
+            onFinished = { showLaunchIntro = false }
+        )
+    }
+    }
+}
+
+@Composable
+private fun AmizokLaunchIntro(onFinished: () -> Unit) {
+    var revealed by remember { mutableStateOf(false) }
+    var fadingOut by remember { mutableStateOf(false) }
+    val logoScale by animateFloatAsState(
+        targetValue = if (revealed) 1f else 0.76f,
+        animationSpec = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
+        label = "amizok-logo-scale"
+    )
+    val logoAlpha by animateFloatAsState(
+        targetValue = if (revealed) 1f else 0f,
+        animationSpec = tween(durationMillis = 850),
+        label = "amizok-logo-alpha"
+    )
+    val exitAlpha by animateFloatAsState(
+        targetValue = if (fadingOut) 0f else 1f,
+        animationSpec = tween(durationMillis = 280),
+        label = "amizok-intro-exit"
+    )
+    val glow = rememberInfiniteTransition(label = "amizok-glow")
+    val glowScale by glow.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.08f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2300, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "amizok-glow-scale"
+    )
+
+    LaunchedEffect(Unit) {
+        delay(180)
+        revealed = true
+        delay(4240)
+        fadingOut = true
+        delay(300)
+        onFinished()
+    }
+
+    Box(
+        Modifier.fillMaxSize()
+            .graphicsLayer { alpha = exitAlpha }
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF080B10), Color(0xFF101923), Color(0xFF080B10))
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier.size(300.dp)
+                .graphicsLayer {
+                    scaleX = glowScale
+                    scaleY = glowScale
+                    alpha = 0.24f
+                }
+                .background(Color(0xFF123B43), CircleShape)
+        )
+        Box(
+            Modifier.size(220.dp)
+                .graphicsLayer {
+                    scaleX = glowScale
+                    scaleY = glowScale
+                    alpha = 0.16f
+                }
+                .background(Color(0xFF36E8E3), CircleShape)
+        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp)
+        ) {
+            Image(
+                painter = painterResource(com.ameer.amizok.R.drawable.amizok_logo),
+                contentDescription = "شعار AMIZOK",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(174.dp)
+                    .graphicsLayer {
+                        scaleX = logoScale
+                        scaleY = logoScale
+                        alpha = logoAlpha
+                    }
+            )
+            Spacer(Modifier.height(25.dp))
+            Text(
+                "AMIZOK",
+                color = Color(0xFFF4F7FA),
+                fontSize = 31.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 3.sp,
+                modifier = Modifier.graphicsLayer { alpha = logoAlpha }
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "عالمك… بإبداعك",
+                color = Color(0xFF36E8E3),
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.graphicsLayer { alpha = logoAlpha }
+            )
+        }
+        Text(
+            "© 2026 AMIZOK • جميع الحقوق محفوظة",
+            color = Color(0xFF8FA1AC),
+            fontSize = 10.sp,
+            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 34.dp)
+                .graphicsLayer { alpha = logoAlpha }
         )
     }
 }
