@@ -2987,14 +2987,21 @@ private fun ProfilePage(
     var autoplayEnabled by remember { mutableStateOf(settingsPreferences.getBoolean("autoplay_enabled", true)) }
     val currentHandle = account?.optString("handle").orEmpty()
     var avatarPath by remember(account?.optString("id")) { mutableStateOf(account?.optString("avatar_url").orEmpty().takeUnless { it == "null" } ?: "") }
+    var uploadingAvatar by remember { mutableStateOf(false) }
     val qrBitmap = remember(currentHandle) { makeProfileQr("AMIZOK:@$currentHandle") }
     val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             profileScope.launch {
-                runCatching {
-                    val result = api.uploadAvatar(uri)
-                    avatarPath = result.optString("avatar_url") + "?v=" + System.currentTimeMillis()
-                }.onFailure { adminError = it.message ?: "تعذر تحديث صورة الحساب." }
+                if (uploadingAvatar) return@launch
+                uploadingAvatar = true
+                try {
+                    runCatching {
+                        val result = api.uploadAvatar(uri)
+                        avatarPath = result.optString("avatar_url") + "?v=" + System.currentTimeMillis()
+                    }.onFailure { adminError = it.message ?: "تعذر تحديث صورة الحساب." }
+                } finally {
+                    uploadingAvatar = false
+                }
             }
         }
     }
@@ -3133,7 +3140,7 @@ private fun ProfilePage(
             ) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     Box(
-                        Modifier.size(104.dp).clickable(enabled = account != null && api.isSignedIn) { avatarPicker.launch(arrayOf("image/*")) }
+                        Modifier.size(104.dp).clickable(enabled = account != null && api.isSignedIn && !uploadingAvatar) { avatarPicker.launch(arrayOf("image/*")) }
                             .background(Brush.sweepGradient(listOf(Color(0xFF36E8E3), Color(0xFF527BFF), Color(0xFF36E8E3))), CircleShape)
                             .padding(3.dp).background(Color(0xFF08090D), CircleShape).padding(3.dp),
                         contentAlignment = Alignment.Center
@@ -3142,6 +3149,18 @@ private fun ProfilePage(
                             modifier = Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
                         else Text(account?.optString("display_name")?.take(1)?.uppercase() ?: "A",
                             color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
+                        if (uploadingAvatar) {
+                            Box(
+                                Modifier.fillMaxSize().background(Color(0xAA080B10), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(30.dp),
+                                    color = Color(0xFF36E8E3),
+                                    strokeWidth = 3.dp
+                                )
+                            }
+                        }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -3159,8 +3178,12 @@ private fun ProfilePage(
                 Text(bio.ifBlank { "أهلاً بيكم بحسابي على AMIZOK ✨" }, color = Color(0xFFE1E8EE), fontSize = 13.sp,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 if (account != null && api.isSignedIn) {
-                    Text("اضغط على الصورة لتحديثها", color = Color(0xFF65E6B8), fontSize = 9.sp,
-                        modifier = Modifier.padding(top = 7.dp))
+                    Text(
+                        if (uploadingAvatar) "جارٍ رفع صورة الحساب..." else "اضغط على الصورة لتحديثها",
+                        color = if (uploadingAvatar) Color(0xFF36E8E3) else Color(0xFF65E6B8),
+                        fontSize = 9.sp,
+                        modifier = Modifier.padding(top = 7.dp)
+                    )
                 }
             }
         }
