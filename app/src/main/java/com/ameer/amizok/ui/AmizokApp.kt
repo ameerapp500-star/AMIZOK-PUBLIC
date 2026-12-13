@@ -2489,6 +2489,7 @@ private fun ProfilePage(
     var adminOverview by remember { mutableStateOf<JSONObject?>(null) }
     var adminError by remember { mutableStateOf<String?>(null) }
     var topVideos by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var creatorViewsTrend by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var showHistory by remember { mutableStateOf(false) }
     var historyVideos by remember { mutableStateOf<List<VideoItem>>(emptyList()) }
     var historyError by remember { mutableStateOf<String?>(null) }
@@ -2608,6 +2609,8 @@ private fun ProfilePage(
                 analytics = report.optJSONObject("totals")
                 val rows = report.optJSONArray("topVideos") ?: JSONArray()
                 topVideos = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                val trend = report.optJSONArray("viewsTrend") ?: JSONArray()
+                creatorViewsTrend = (0 until trend.length()).mapNotNull { trend.optJSONObject(it) }
                 val handle = account?.optString("handle").orEmpty()
                 val plans = api.subscriptionPlans(handle)
                 creatorPlan = plans.optJSONObject(0)
@@ -2904,6 +2907,27 @@ private fun ProfilePage(
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("أرباح الهدايا", color = Color.LightGray, fontSize = 11.sp)
                         Text(stats.optLong("gift_earnings_coins").toString() + " عملة", color = Color(0xFF25F4EE), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+        if (creatorViewsTrend.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text("نشاط المشاهدات — آخر 7 أيام", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Column(
+                Modifier.fillMaxWidth().background(Color(0xFF111820), RoundedCornerShape(12.dp)).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val maxDailyViews = creatorViewsTrend.maxOfOrNull { it.optLong("views") }?.coerceAtLeast(1L) ?: 1L
+                creatorViewsTrend.forEach { day ->
+                    val count = day.optLong("views")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(day.optString("day"), color = Color.LightGray, fontSize = 10.sp, modifier = Modifier.width(88.dp))
+                        Box(Modifier.weight(1f).height(8.dp).background(Color(0xFF30343D), RoundedCornerShape(8.dp))) {
+                            Box(Modifier.fillMaxWidth((count.toFloat() / maxDailyViews.toFloat()).coerceIn(0f, 1f))
+                                .height(8.dp).background(Color(0xFF25F4EE), RoundedCornerShape(8.dp)))
+                        }
+                        Text(count.toString(), color = Color.White, fontSize = 11.sp, modifier = Modifier.width(34.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
                     }
                 }
             }
