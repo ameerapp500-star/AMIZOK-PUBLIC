@@ -4500,6 +4500,8 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                                                 uniqueTransactions.values.forEach { merged.put(it) }
                                                 page.put("transactions", merged)
                                                 walletData = page
+                                            } catch (failure: kotlinx.coroutines.CancellationException) {
+                                                throw failure
                                             } catch (error: Exception) {
                                                 walletError = error.message ?: "تعذر تحميل المزيد من العمليات."
                                             } finally {
@@ -4565,6 +4567,8 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                                                 try {
                                                     api.removeHistoryVideo(item.id)
                                                     historyVideos = historyVideos.filterNot { it.id == item.id }
+                                                } catch (failure: kotlinx.coroutines.CancellationException) {
+                                                    throw failure
                                                 } catch (error: Exception) {
                                                     historyError = error.message ?: "تعذر حذف الفيديو من سجل المشاهدة."
                                                 } finally {
