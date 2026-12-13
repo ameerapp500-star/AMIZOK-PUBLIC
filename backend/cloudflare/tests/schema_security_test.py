@@ -594,3 +594,54 @@ except sqlite3.IntegrityError:
     pass
 print("PASS: advertiser review, paid activation, revenue records, and per-viewer daily impression deduplication.")
 
+# Account deletion must collect all user-owned media before cascading database rows.
+db.execute(
+    "INSERT INTO users (id,handle,display_name,avatar_key) VALUES (?,?,?,?)",
+    ("media_cleanup_owner","media_cleanup_owner","Media Cleanup Owner","avatars/media_cleanup_owner/avatar.webp"),
+)
+db.execute(
+    "INSERT INTO videos (id,user_id,media_key,media_type,size_bytes) VALUES (?,?,?,?,?)",
+    ("cleanup_video","media_cleanup_owner","videos/media_cleanup_owner/video.mp4","video",1024),
+)
+db.execute(
+    "INSERT INTO stories (id,user_id,media_key,media_type,size_bytes,expires_at) VALUES (?,?,?,?,?,datetime('now','+24 hours'))",
+    ("cleanup_story","media_cleanup_owner","stories/media_cleanup_owner/story.jpg","image",512),
+)
+db.execute(
+    "INSERT INTO advertiser_profiles (user_id,business_name,category,phone,status) VALUES (?,?,?,?,?)",
+    ("media_cleanup_owner","Cleanup Shop","Retail","07800000000","approved"),
+)
+db.execute(
+    "INSERT INTO advertiser_media (id,advertiser_id,media_key,media_type) VALUES (?,?,?,?)",
+    ("cleanup_ad_media","media_cleanup_owner","advertiser-media/media_cleanup_owner/ad.mp4","video"),
+)
+db.execute(
+    "INSERT INTO sounds (id,title,creator_id,media_key) VALUES (?,?,?,?)",
+    ("cleanup_sound","Creator sound","media_cleanup_owner","sounds/media_cleanup_owner/sound.mp3"),
+)
+owned_media = {
+    row[0] for row in db.execute("""
+        SELECT media_key FROM videos WHERE user_id=? AND media_key IS NOT NULL
+        UNION ALL
+        SELECT media_key FROM stories WHERE user_id=? AND media_key IS NOT NULL
+        UNION ALL
+        SELECT avatar_key AS media_key FROM users WHERE id=? AND avatar_key IS NOT NULL
+        UNION ALL
+        SELECT media_key FROM advertiser_media WHERE advertiser_id=? AND media_key IS NOT NULL
+        UNION ALL
+        SELECT media_key FROM sounds WHERE creator_id=? AND media_key IS NOT NULL
+    """, ("media_cleanup_owner",) * 5).fetchall()
+}
+assert owned_media == {
+    "videos/media_cleanup_owner/video.mp4",
+    "stories/media_cleanup_owner/story.jpg",
+    "avatars/media_cleanup_owner/avatar.webp",
+    "advertiser-media/media_cleanup_owner/ad.mp4",
+    "sounds/media_cleanup_owner/sound.mp3",
+}, owned_media
+db.execute("DELETE FROM users WHERE id='media_cleanup_owner'")
+assert db.execute("SELECT COUNT(*) FROM videos WHERE id='cleanup_video'").fetchone()[0] == 0
+assert db.execute("SELECT COUNT(*) FROM stories WHERE id='cleanup_story'").fetchone()[0] == 0
+assert db.execute("SELECT COUNT(*) FROM advertiser_media WHERE id='cleanup_ad_media'").fetchone()[0] == 0
+assert db.execute("SELECT creator_id FROM sounds WHERE id='cleanup_sound'").fetchone()[0] is None
+print("PASS: account deletion collects avatar, video, story, advertiser, and creator-sound media before DB cascades.")
