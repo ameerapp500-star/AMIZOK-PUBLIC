@@ -3427,8 +3427,9 @@ private fun CommentsDialog(
                         val parentId = comment.optString("parent_id")
                         Column(
                             Modifier.fillMaxWidth()
-                                .padding(start = if (parentId.isNotBlank() && parentId != "null") 22.dp else 0.dp, top = 5.dp, bottom = 5.dp)
-                                .background(Color(0xFF171D24), RoundedCornerShape(12.dp)).padding(10.dp)
+                                .padding(start = if (parentId.isNotBlank() && parentId != "null") 30.dp else 0.dp,
+                                    top = 10.dp, bottom = 10.dp)
+                                .padding(horizontal = 10.dp)
                         ) {
                             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                                 Box(Modifier.size(34.dp).background(Color(0xFF303030), CircleShape), contentAlignment = Alignment.Center) {
@@ -3443,7 +3444,7 @@ private fun CommentsDialog(
                             if (remoteVideo && comment.optString("id").isNotBlank()) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     TextButton(onClick = { replyTo = comment }, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
-                                        Text("رد", color = Color.LightGray, fontSize = 10.sp)
+                                        Text("Reply", color = Color.LightGray, fontSize = 11.sp)
                                     }
                                     val commentOwner = comment.optString("handle")
                                     val videoOwner = video.handle.removePrefix("@")
