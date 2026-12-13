@@ -1,5 +1,7 @@
 package com.ameer.amizok.ui
 
+// Reference-aligned AMIZOK screens: feed, explore, creator camera, comments, profile and settings.
+
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
