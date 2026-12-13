@@ -2982,10 +2982,10 @@ private fun ProfilePage(
             }
         }
         Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            ProfileCount(analytics?.optLong("following")?.toString() ?: following.toString(), "يتابع")
-            ProfileCount(analytics?.optLong("followers")?.toString() ?: "0", "متابع")
-            ProfileCount(analytics?.optLong("likes")?.toString() ?: likes.toString(), "إعجاب")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ProfileCount(analytics?.optLong("following")?.toString() ?: following.toString(), "يتابع", Modifier.weight(1f))
+            ProfileCount(analytics?.optLong("followers")?.toString() ?: "0", "متابع", Modifier.weight(1f))
+            ProfileCount(analytics?.optLong("likes")?.toString() ?: likes.toString(), "إعجاب", Modifier.weight(1f))
         }
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -4267,16 +4267,18 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
 
 
 @Composable
-private fun ProfileCount(number: String, label: String) {
+private fun ProfileCount(number: String, label: String, modifier: Modifier = Modifier) {
     Surface(
         color = Color(0xFF14212C),
         shape = RoundedCornerShape(18.dp),
-        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+        modifier = modifier
+            .heightIn(min = 66.dp)
             .border(1.dp, Color(0xFF2A414F), RoundedCornerShape(18.dp))
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 17.dp, vertical = 11.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 11.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Text(number, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
             Text(label, color = Color(0xFF9CB2C1), fontSize = 10.sp, fontWeight = FontWeight.Medium)
