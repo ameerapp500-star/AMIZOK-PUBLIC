@@ -3079,6 +3079,34 @@ private fun ConversationDialog(
 }
 
 @Composable
+private fun RowScope.ProfileTabItem(
+    tabKey: String,
+    glyph: String,
+    label: String,
+    selected: Boolean,
+    onSelect: () -> Unit
+) {
+    Column(
+        Modifier.weight(1f).clickable(onClick = onSelect).padding(top = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(glyph, color = if (selected) Color(0xFF36E8E3) else Color(0xFF82919D), fontSize = 23.sp)
+        Text(
+            label,
+            color = if (selected) Color.White else Color(0xFF82919D),
+            fontSize = 10.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1
+        )
+        Spacer(Modifier.height(9.dp))
+        Box(
+            Modifier.fillMaxWidth(0.58f).height(3.dp).clip(RoundedCornerShape(3.dp))
+                .background(if (selected) Color(0xFF36E8E3) else Color.Transparent)
+        )
+    }
+}
+
+@Composable
 private fun ProfilePage(
     myVideos: List<VideoItem>, likes: Int, following: Int, saved: Int,
     privateAccount: Boolean, privacyUpdating: Boolean, bio: String, account: JSONObject?, api: AmizokApiClient, apiConfigured: Boolean,
@@ -3337,15 +3365,10 @@ private fun ProfilePage(
         }
         Column(Modifier.fillMaxWidth().padding(top=18.dp)) {
             Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
-                listOf(Triple("videos","▦","الفيديوهات"),Triple("saved","♧","المحفوظات"),Triple("liked","♡","الإعجابات"),Triple("private","▣","خاص")).forEach { (key,glyph,label) ->
-                    val selected=profileTab==key
-                    Column(Modifier.weight(1f).clickable{profileTab=key}.padding(top=10.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                        Text(glyph,color=if(selected)Color(0xFF36E8E3) else Color(0xFF82919D),fontSize=23.sp)
-                        Text(label,color=if(selected)Color.White else Color(0xFF82919D),fontSize=10.sp,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,maxLines=1)
-                        Spacer(Modifier.height(9.dp))
-                        Box(Modifier.fillMaxWidth(0.58f).height(3.dp).clip(RoundedCornerShape(3.dp)).background(if(selected)Color(0xFF36E8E3) else Color.Transparent))
-                    }
-                }
+                ProfileTabItem("videos","▦","الفيديوهات",profileTab=="videos") { profileTab="videos" }
+                ProfileTabItem("saved","♧","المحفوظات",profileTab=="saved") { profileTab="saved" }
+                ProfileTabItem("liked","♡","الإعجابات",profileTab=="liked") { profileTab="liked" }
+                ProfileTabItem("private","▣","خاص",profileTab=="private") { profileTab="private" }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF263744)))
         }
