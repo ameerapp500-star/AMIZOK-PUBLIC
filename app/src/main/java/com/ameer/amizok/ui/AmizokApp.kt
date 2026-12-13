@@ -3075,6 +3075,8 @@ Text("Content & Activity", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bo
     }
 }
 
+}
+
 @Composable
 private fun ProfileCount(number: String, label: String) {
     Column(
