@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - amizok-design-preview-build
-    paths:
-      - .github/workflows/design-preview-apk.yml
 
 permissions:
   contents: read
