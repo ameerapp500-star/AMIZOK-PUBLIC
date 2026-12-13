@@ -846,6 +846,10 @@ assert 'bucket: "comments", limit: 30, windowSeconds: 3600' in worker_source
 assert 'bucket: "messages", limit: 80, windowSeconds: 600' in worker_source
 assert 'bucket: "video_engagement", limit: 180, windowSeconds: 3600' in worker_source
 assert 'bucket: "wallet_gifts", limit: 30, windowSeconds: 3600' in worker_source
+assert '"/auth/change-password": { bucket: "password_change", limit: 5, windowSeconds: 900' in worker_source
+assert '"/account": { bucket: "account_delete", limit: 3, windowSeconds: 86400' in worker_source
+assert 'bucket: "video_delete", limit: 20, windowSeconds: 3600' in worker_source
+assert '"/notifications": { bucket: "notification_delete", limit: 10, windowSeconds: 600' in worker_source
 assert 'bucket: "story_views", limit: 240, windowSeconds: 3600' in worker_source
 assert 'if (method !== "POST" && method !== "DELETE") return null;' in worker_source
 assert "SELECT id,coins,recipient_id,gift_code FROM wallet_transactions WHERE sender_id=? AND idempotency_key=?" in worker_source
