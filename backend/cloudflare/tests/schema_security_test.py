@@ -760,6 +760,13 @@ assert 'execute("/notifications", "DELETE")' in api_source
 assert "api.clearNotifications()" in android_source
 assert 'showClearNotifications = true' in android_source
 assert "سيتم حذف الإشعارات من صندوقك نهائياً" in android_source
+# Inbox notification categories must filter the visible notification list by kind.
+assert 'var notificationTypeFilter by remember { mutableStateOf("all") }' in android_source
+assert '"social" -> item.optString("kind") in setOf("like", "comment", "comment_reply", "share", "repost")' in android_source
+assert '"follow" -> item.optString("kind") in setOf("follow", "follow_request", "follow_accepted")' in android_source
+assert '"communication" -> item.optString("kind") in setOf("message", "gift")' in android_source
+assert 'Text("النوع: $filterLabel"' in android_source
+
 # Story deletion uses a durable queue and retries storage cleanup on scheduled runs.
 assert "CREATE TABLE IF NOT EXISTS media_deletion_queue" in Path("migrations/0015_media_deletion_queue.sql").read_text()
 assert "async function purgeQueuedMedia(env: Env)" in worker_source
