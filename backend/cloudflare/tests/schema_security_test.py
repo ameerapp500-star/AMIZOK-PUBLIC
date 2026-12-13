@@ -127,7 +127,7 @@ required_tables = {
     "blocks", "reports", "sounds", "video_sounds", "video_views",
     "auth_identities", "google_auth_nonces", "video_shares", "video_reposts", "stories", "story_views", "wallet_accounts", "wallet_transactions",
     "advertiser_profiles", "ad_campaigns", "ad_campaign_events", "advertiser_payments", "advertiser_media", "platform_expenses",
-    "api_rate_limits",
+    "api_rate_limits", "media_deletion_queue",
 }
 tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 assert required_tables <= tables, required_tables - tables
@@ -839,6 +839,15 @@ assert "if (total > MAX_JSON_BODY_BYTES)" in worker_source
 assert worker_source.count('for (const name of ["Range","If-Range"])') >= 2
 assert worker_source.count('h.set("Accept-Ranges","bytes")') >= 2
 assert '"/profile/avatar": { bucket: "avatar_upload"' in worker_source
+# Abuse throttling also covers high-volume social mutations, not only auth and uploads.
+assert "function rateLimitPolicyFor(path: string, method: string)" in worker_source
+assert "const policy = rateLimitPolicyFor(path, method);" in worker_source
+assert 'bucket: "comments", limit: 30, windowSeconds: 3600' in worker_source
+assert 'bucket: "messages", limit: 80, windowSeconds: 600' in worker_source
+assert 'bucket: "video_engagement", limit: 180, windowSeconds: 3600' in worker_source
+assert 'bucket: "wallet_gifts", limit: 30, windowSeconds: 3600' in worker_source
+assert 'bucket: "story_views", limit: 240, windowSeconds: 3600' in worker_source
+assert 'if (method !== "POST" && method !== "DELETE") return null;' in worker_source
 assert "SELECT id,coins,recipient_id,gift_code FROM wallet_transactions WHERE sender_id=? AND idempotency_key=?" in worker_source
 assert 'error:"IDEMPOTENCY_KEY_REUSED"' in worker_source
 assert "prior.recipient_id !== recipient.id || prior.gift_code !== giftCode" in worker_source
