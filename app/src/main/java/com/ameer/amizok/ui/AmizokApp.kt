@@ -361,16 +361,16 @@ fun AmizokApp() {
     }
 
     Scaffold(
-        containerColor = Color.Black,
+        containerColor = Color(0xFF080B10),
         bottomBar = {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             NavigationBar(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .border(1.dp, Color(0xFF263642), RoundedCornerShape(24.dp)),
-                containerColor = Color(0xFF101820),
+                    .clip(RoundedCornerShape(25.dp))
+                    .border(1.dp, Color(0xFF355363), RoundedCornerShape(25.dp)),
+                containerColor = Color(0xFF101923),
                 contentColor = Color.White,
-                tonalElevation = 10.dp,
+                tonalElevation = 14.dp,
             ) {
                 MainTab.entries.forEach { tab ->
                     val icon = when (tab) {
@@ -393,11 +393,11 @@ fun AmizokApp() {
                         icon = { Icon(icon, contentDescription = tab.label, modifier = Modifier.size(if (tab == MainTab.Create) 29.dp else 22.dp)) },
                         label = { Text(tab.label, fontSize = 10.sp, fontWeight = if (selectedTab == tab) FontWeight.Bold else FontWeight.Medium) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Color(0xFF25F4EE),
+                            selectedIconColor = Color(0xFF36E8E3),
                             selectedTextColor = Color.White,
                             unselectedIconColor = Color.LightGray,
                             unselectedTextColor = Color.LightGray,
-                            indicatorColor = Color(0xFF102F3B)
+                            indicatorColor = Color(0xFF183642)
                         )
                     )
                 }
@@ -3577,24 +3577,33 @@ private fun ProfilePage(
                 onDismissRequest = { showProfileSettings = false },
                 properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
             ) {
-                Surface(Modifier.fillMaxSize(), color = Color(0xFF08090D), shape = RoundedCornerShape(0.dp)) {
+                Surface(Modifier.fillMaxSize(), color = Color(0xFF080B10), shape = RoundedCornerShape(0.dp)) {
                     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .background(
+                                    Brush.horizontalGradient(listOf(Color(0xFF142A38), Color(0xFF101923))),
+                                    RoundedCornerShape(20.dp)
+                                )
+                                .border(1.dp, Color(0xFF294553), RoundedCornerShape(20.dp))
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text("‹", color = Color.White, fontSize = 30.sp,
                                 modifier = Modifier.clickable { showProfileSettings = false }.padding(horizontal = 8.dp))
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                Text("Settings and privacy", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("AMIZOK", color = Color(0xFF65E6B8), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                                Text("Settings and privacy", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                             }
-                            Text("⌕", color = Color.White, fontSize = 25.sp, modifier = Modifier.padding(horizontal = 6.dp))
-                            Text("?", color = Color.White, fontSize = 21.sp, modifier = Modifier.padding(horizontal = 8.dp))
+                            AmizokBrandMark(Modifier.size(34.dp))
                         }
                         Spacer(Modifier.height(18.dp))
                         Column(
                             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text("Account", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Surface(color = Color(0xFF24252B), shape = RoundedCornerShape(14.dp)) {
+                            Text("Account", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+                            Surface(color = Color(0xFF111923), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF263B49))) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
                                     Row(Modifier.fillMaxWidth().clickable {
                                         showProfileSettings = false
@@ -3658,11 +3667,11 @@ private fun ProfilePage(
                                     }
                                 }
                             }
-Text("Content & Activity", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+Text("Content & Activity", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
                             Surface(
-                                color = Color(0xFF111820),
-                                shape = RoundedCornerShape(16.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x223F3F3F))
+                                color = Color(0xFF111923),
+                                shape = RoundedCornerShape(18.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF263B49))
                             ) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp)) {
                                     Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -3731,8 +3740,8 @@ Text("Content & Activity", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bo
                                     }
                                 }
                             }
-                            Text("Cache & Cellular", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Surface(color = Color(0xFF24252B), shape = RoundedCornerShape(14.dp)) {
+                            Text("Cache & Cellular", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+                            Surface(color = Color(0xFF111923), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF263B49))) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
                                     Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("▤", color = Color.White, fontSize = 19.sp, modifier = Modifier.width(34.dp))
@@ -3747,8 +3756,8 @@ Text("Content & Activity", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bo
                                     }
                                 }
                             }
-                            Text("Support & About", color = Color(0xFFE2E2E2), fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                            Surface(color = Color(0xFF24252B), shape = RoundedCornerShape(14.dp)) {
+                            Text("Support & About", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+                            Surface(color = Color(0xFF111923), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF263B49))) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
                                     listOf("Report a problem", "Help Center", "Terms & Policies").forEachIndexed { index, label ->
                                         Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
