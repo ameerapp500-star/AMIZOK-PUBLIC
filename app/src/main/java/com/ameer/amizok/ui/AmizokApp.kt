@@ -1492,6 +1492,9 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
     var loadingStoryViewers by remember { mutableStateOf(false) }
     var showStoryDeleteConfirm by remember { mutableStateOf(false) }
     var deletingStoryId by remember { mutableStateOf<String?>(null) }
+    var reportingStoryId by remember { mutableStateOf<String?>(null) }
+    var reportedStoryIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var storyReportFeedback by remember { mutableStateOf<String?>(null) }
     var uploadingStory by remember { mutableStateOf(false) }
     var currentUserId by remember { mutableStateOf("") }
     val storyPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -1874,6 +1877,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                     }
                     Text(story.optString("caption"), color = Color.LightGray)
                     Text("المشاهدات: " + story.optLong("view_count"), color = Color.LightGray, fontSize = 12.sp)
+                    storyReportFeedback?.let { Text(it, color = Color(0xFF25F4EE), fontSize = 11.sp) }
                 }
             },
             confirmButton = {
@@ -1901,6 +1905,37 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                                 }
                             }
                         ) { Text(if (loadingStoryViewers) "جارٍ تحميل المشاهدين..." else "مشاهدو القصة") }
+                    }
+                    if (story.optString("user_id") != currentUserId) {
+                        TextButton(
+                            enabled = reportingStoryId != storyId && storyId !in reportedStoryIds,
+                            onClick = {
+                                if (reportingStoryId == null && storyId !in reportedStoryIds) {
+                                    reportingStoryId = storyId
+                                    storyReportFeedback = null
+                                    discoverScope.launch {
+                                        runCatching {
+                                            api.report("story", storyId, "inappropriate_story")
+                                        }.onSuccess {
+                                            reportedStoryIds = reportedStoryIds + storyId
+                                            storyReportFeedback = "تم إرسال بلاغ القصة للمراجعة."
+                                        }.onFailure {
+                                            storyReportFeedback = it.message ?: "تعذر إرسال البلاغ."
+                                        }
+                                        reportingStoryId = null
+                                    }
+                                }
+                            }
+                        ) {
+                            Text(
+                                when {
+                                    storyId in reportedStoryIds -> "تم الإبلاغ"
+                                    reportingStoryId == storyId -> "جارٍ الإرسال..."
+                                    else -> "إبلاغ"
+                                },
+                                color = Color.LightGray
+                            )
+                        }
                     }
                     TextButton(onClick = { selectedStory = null }) { Text("إغلاق") }
                 }
