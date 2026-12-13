@@ -1172,10 +1172,12 @@ export default {
       ).bind(me,recipient.user_id,recipient.user_id,me).first();
       if (blocked) return reply({ error: "MESSAGING_UNAVAILABLE" }, 403);
       const messageId = id();
-      await env.AMIZOK_DB.prepare("INSERT INTO messages (id,conversation_id,sender_id,body) VALUES (?,?,?,?)")
-        .bind(messageId,conversationId,me,messageBody).run();
-      await env.AMIZOK_DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) VALUES (?,?,?,?,?)")
-        .bind(id(),recipient.user_id,me,"message",conversationId).run();
+      await env.AMIZOK_DB.batch([
+        env.AMIZOK_DB.prepare("INSERT INTO messages (id,conversation_id,sender_id,body) VALUES (?,?,?,?)")
+          .bind(messageId,conversationId,me,messageBody),
+        env.AMIZOK_DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) VALUES (?,?,?,?,?)")
+          .bind(id(),recipient.user_id,me,"message",conversationId)
+      ]);
       return reply({ ok: true, id: messageId }, 201);
     }
 
