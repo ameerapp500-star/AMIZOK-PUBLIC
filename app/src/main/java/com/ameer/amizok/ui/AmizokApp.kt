@@ -1534,24 +1534,44 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
             val featuredVideo = displayVideos.first()
             Spacer(Modifier.height(12.dp))
             Surface(
-                modifier = Modifier.fillMaxWidth().clickable { query = featuredVideo.handle.removePrefix("@") },
+                modifier = Modifier.fillMaxWidth().height(178.dp)
+                    .clickable { query = featuredVideo.handle.removePrefix("@") },
                 color = Color(0xFF111820),
-                shape = RoundedCornerShape(18.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x334B7185))
+                shape = RoundedCornerShape(20.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x554B7185))
             ) {
-                Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.fillMaxSize()) {
                     VideoThumbnail(
                         video = featuredVideo,
                         api = api,
-                        modifier = Modifier.size(width = 88.dp, height = 104.dp).clip(RoundedCornerShape(12.dp))
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(20.dp))
                     )
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text("مختارات AMIZOK", color = Color(0xFF25F4EE), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                        Text(featuredVideo.creator, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        Text(featuredVideo.caption.ifBlank { "اكتشف محتوى جديد من مجتمع أميزوك" },
-                            color = Color(0xFFB8C6D2), fontSize = 11.sp, maxLines = 2)
-                        Text("شاهد المزيد  ›", color = Color(0xFFFF426F), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Box(
+                        Modifier.fillMaxSize().background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xEE08090D), Color(0x9908090D), Color.Transparent)
+                            )
+                        )
+                    )
+                    Column(
+                        Modifier.align(Alignment.CenterStart).fillMaxWidth(0.78f).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Text("تحدّي AMIZOK الرائج", color = Color(0xFF25F4EE),
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text(featuredVideo.caption.ifBlank { "اكتشف الفيديوهات الأكثر مشاهدة وشارك مجتمع أميزوك" },
+                            color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black, maxLines = 2)
+                        Text("${featuredVideo.creator}  •  ${featuredVideo.likes} إعجاب",
+                            color = Color(0xFFE0E7EC), fontSize = 11.sp, maxLines = 1)
+                        Surface(
+                            onClick = { query = featuredVideo.handle.removePrefix("@") },
+                            color = Color(0xFF173B43), shape = RoundedCornerShape(18.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF25F4EE))
+                        ) {
+                            Text("اكتشف التحدّي  ›", color = Color.White,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
