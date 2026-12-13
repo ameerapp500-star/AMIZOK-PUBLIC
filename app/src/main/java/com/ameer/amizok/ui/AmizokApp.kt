@@ -1832,6 +1832,41 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
             eyebrow = "DISCOVER"
         )
 
+        if (trendingTags.isNotEmpty() && query.isBlank()) {
+            Text(
+                "مواضيع رائجة",
+                color = Color(0xFFB8C9D4),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+            )
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                trendingTags.forEach { tag ->
+                    FilterChip(
+                        selected = false,
+                        onClick = { query = tag },
+                        label = { Text(tag, maxLines = 1) },
+                        leadingIcon = {
+                            Text("#", color = Color(0xFF36E8E3), fontWeight = FontWeight.Bold)
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            labelColor = Color(0xFFD8E5EC),
+                            iconColor = Color(0xFF36E8E3)
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(
+                            enabled = true,
+                            selected = false,
+                            borderColor = Color(0xFF294553)
+                        )
+                    )
+                }
+            }
+        }
+
         if (api.isConfigured && api.isSignedIn) {
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
