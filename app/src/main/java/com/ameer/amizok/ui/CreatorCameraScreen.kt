@@ -243,12 +243,20 @@ internal fun CreatorCameraScreen(
                     Surface(
                         onClick = { selectedDurationSeconds = seconds },
                         enabled = !recording,
-                        color = if (selectedDurationSeconds == seconds) Color(0xAAFFFFFF) else Color(0x55333333),
-                        shape = RoundedCornerShape(18.dp)
+                        color = if (selectedDurationSeconds == seconds) Color(0xFF36E8E3) else Color(0xAA101923),
+                        shape = RoundedCornerShape(18.dp),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (selectedDurationSeconds == seconds) Color(0xFF9AFFFF) else Color(0x664B6574)
+                        )
                     ) {
-                        Text(label, color = if (selectedDurationSeconds == seconds) Color(0xFF052326) else Color.White,
-                            fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp))
+                        Text(
+                            label,
+                            color = if (selectedDurationSeconds == seconds) Color(0xFF052326) else Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = if (selectedDurationSeconds == seconds) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 17.dp, vertical = 8.dp)
+                        )
                     }
                 }
             }
@@ -262,8 +270,16 @@ internal fun CreatorCameraScreen(
                     Icon(Icons.Default.PhotoLibrary, "المعرض", tint = Color.White, modifier = Modifier.size(30.dp))
                 }
                 Box(
-                    Modifier.size(78.dp).border(4.dp, Color.White, CircleShape)
-                        .padding(7.dp).background(if (recording) Color(0xFFFF3040) else Color(0xFFFF1744), CircleShape)
+                    Modifier.size(82.dp)
+                        .border(2.dp, if (recording) Color(0xFFFF5477) else Color(0xFF8EFFFF), CircleShape)
+                        .padding(7.dp)
+                        .background(
+                            Brush.radialGradient(
+                                if (recording) listOf(Color(0xFFFF8296), Color(0xFFE92750))
+                                else listOf(Color(0xFF65FFF7), Color(0xFF0AB9C5))
+                            ),
+                            CircleShape
+                        )
                         .clickable(enabled = hasPermission) {
                             if (recording) {
                                 if (!stopping) {
