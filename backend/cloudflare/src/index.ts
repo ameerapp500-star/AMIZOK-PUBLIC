@@ -1798,8 +1798,15 @@ export default {
       const videoId = decodeURIComponent(deleteVideoMatch[1]);
       const video = await env.AMIZOK_DB.prepare("SELECT user_id,media_key FROM videos WHERE id=?").bind(videoId).first<any>();
       if (!video || video.user_id !== me) return reply({ error:"VIDEO_NOT_FOUND" },404);
-      if (video.media_key) await deleteMediaObjects(env, [String(video.media_key)]);
-      await env.AMIZOK_DB.prepare("UPDATE videos SET status='removed' WHERE id=? AND user_id=?").bind(videoId,me).run();
+      // Hide the video and durably queue its media in one D1 batch. Storage outages
+      // must not leave a deleted video visible or lose the key needed for cleanup.
+      await env.AMIZOK_DB.batch([
+        env.AMIZOK_DB.prepare(
+          "INSERT OR IGNORE INTO media_deletion_queue (media_key) SELECT media_key FROM videos WHERE id=? AND user_id=? AND media_key IS NOT NULL"
+        ).bind(videoId,me),
+        env.AMIZOK_DB.prepare("UPDATE videos SET status='removed' WHERE id=? AND user_id=?").bind(videoId,me)
+      ]);
+      await purgeQueuedMedia(env).catch(error => console.error("VIDEO_MEDIA_DELETE_QUEUED",error));
       return reply({ ok:true });
     }
 
