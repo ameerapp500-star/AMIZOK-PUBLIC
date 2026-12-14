@@ -729,6 +729,7 @@ class AmizokApiClient(context: Context) {
                         "PROVINCE_INVALID" -> "اختَر محافظة عراقية صحيحة."
                         "ADMIN_NOT_CONFIGURED" -> "لوحة الإدارة غير مهيأة على الخادم حالياً."
                         "EXPENSE_DETAILS_INVALID" -> "بيانات المصروف غير صحيحة. تحقق من المبلغ والتصنيف."
+                        "EXPENSE_SAVE_FAILED" -> "تعذر حفظ المصروف في سجل الإدارة. لم يتم تأكيد العملية؛ حدّث البيانات وحاول مرة ثانية."
                         "ADVERTISER_STATUS_INVALID" -> "حالة حساب المعلن غير صالحة."
                         "ADVERTISER_NOT_FOUND" -> "حساب المعلن غير موجود."
                         "CAMPAIGN_STATUS_INVALID" -> "حالة الحملة المطلوبة غير صالحة."
