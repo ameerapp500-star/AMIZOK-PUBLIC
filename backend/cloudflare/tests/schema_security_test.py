@@ -926,6 +926,22 @@ assert 'bucket: "story_views", limit: 240, windowSeconds: 3600' in worker_source
 assert '"/reports": { bucket: "reports", limit: 10, windowSeconds: 3600' in worker_source
 assert '"/blocks": { bucket: "block_changes", limit: 30, windowSeconds: 3600' in worker_source
 assert '"/follow": { bucket: "follow_change", limit: 50, windowSeconds: 3600' in worker_source
+# Re-following a private profile must preserve an existing accepted relationship.
+db.execute("INSERT INTO follows (follower_id,followed_id,status) VALUES ('viewer','owner_private','accepted') ON CONFLICT(follower_id,followed_id) DO UPDATE SET status='accepted'")
+previous_follow_status = db.execute(
+    "SELECT status FROM follows WHERE follower_id='viewer' AND followed_id='owner_private'"
+).fetchone()[0]
+private_follow_status = "pending" if previous_follow_status != "accepted" else "accepted"
+db.execute(
+    "INSERT INTO follows (follower_id,followed_id,status) VALUES ('viewer','owner_private',?) ON CONFLICT(follower_id,followed_id) DO UPDATE SET status=excluded.status",
+    (private_follow_status,),
+)
+assert db.execute(
+    "SELECT status FROM follows WHERE follower_id='viewer' AND followed_id='owner_private'"
+).fetchone()[0] == "accepted"
+assert 'target.is_private && previousFollow?.status !== "accepted" ? "pending" : "accepted"' in worker_source
+print("PASS: repeating Follow does not downgrade an accepted private-account relationship.")
+
 assert '"/videos/upload": { bucket: "video_upload", limit: 15, windowSeconds: 3600' in worker_source
 assert '"/stories/upload": { bucket: "story_upload", limit: 20, windowSeconds: 3600' in worker_source
 assert 'bucket: "video_views", limit: 240, windowSeconds: 3600' in worker_source
