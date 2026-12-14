@@ -1138,3 +1138,21 @@ assert "push:" not in android_workflow
 assert "pull_request:" not in android_workflow
 print("PASS: Cloudflare deployment cannot trigger an APK build; Android build remains manual-only.")
 
+# Android session-storage regression: tokens must remain encrypted at rest,
+# use a non-exportable AES-256-GCM Android Keystore key, and migrate legacy
+# plaintext only after the encrypted value has been committed successfully.
+secure_session_source = Path("../../app/src/main/java/com/ameer/amizok/data/SecureSessionStore.kt").read_text()
+assert 'KeyStore.getInstance(ANDROID_KEYSTORE)' in secure_session_source
+assert 'KeyGenParameterSpec.Builder(' in secure_session_source
+assert '.setKeySize(256)' in secure_session_source
+assert '.setBlockModes(KeyProperties.BLOCK_MODE_GCM)' in secure_session_source
+assert '.setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)' in secure_session_source
+assert '.setRandomizedEncryptionRequired(true)' in secure_session_source
+assert 'const val TRANSFORMATION = "AES/GCM/NoPadding"' in secure_session_source
+assert 'TOKEN_VALUE, encrypted' in secure_session_source
+assert 'TOKEN_IV, iv' in secure_session_source
+assert 'putString(TOKEN_VALUE, encrypted).putString(TOKEN_IV, iv).commit()' in secure_session_source
+assert 'legacyPrefs.edit().remove(LEGACY_TOKEN).apply()' in secure_session_source
+assert 'require(token.isNotBlank())' in secure_session_source
+assert 'fun clear()' in secure_session_source
+print("PASS: Android session tokens use Keystore AES-256-GCM and migrate legacy plaintext only after encrypted persistence.")
