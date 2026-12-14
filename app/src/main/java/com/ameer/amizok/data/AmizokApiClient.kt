@@ -94,10 +94,14 @@ class AmizokApiClient(context: Context) {
 
     suspend fun currentUser(): JSONObject = execute("/auth/me")
 
-    suspend fun changePassword(currentPassword: String, newPassword: String): JSONObject =
-        execute("/auth/change-password", "POST", jsonBody(JSONObject()
+    suspend fun changePassword(currentPassword: String, newPassword: String): JSONObject {
+        if (currentPassword.isBlank()) throw IOException("اكتب كلمة المرور الحالية.")
+        if (newPassword.length !in 8..128) throw IOException("كلمة المرور الجديدة يجب أن تكون بين 8 و128 حرفاً.")
+        if (currentPassword == newPassword) throw IOException("اختر كلمة مرور جديدة مختلفة عن الحالية.")
+        return execute("/auth/change-password", "POST", jsonBody(JSONObject()
             .put("currentPassword", currentPassword)
             .put("newPassword", newPassword)))
+    }
 
     suspend fun deleteAccount(password: String): JSONObject =
         execute("/account", "DELETE", jsonBody(JSONObject().put("password", password))).also { signOut() }
