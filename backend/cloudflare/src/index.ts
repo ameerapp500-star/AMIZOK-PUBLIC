@@ -1202,7 +1202,9 @@ export default {
       const member = await env.AMIZOK_DB.prepare(
         "SELECT 1 FROM conversation_members WHERE conversation_id=? AND user_id=?"
       ).bind(conversationId, me).first();
-      if (!member) return reply({ error: "CONVERSATION_NOT_FOUND" }, 404);
+      // DELETE is retry-safe: a previous request may have removed this member
+      // before the client lost the success response.
+      if (!member) return reply({ ok:true,alreadyDeleted:true });
       await env.AMIZOK_DB.batch([
         env.AMIZOK_DB.prepare(
           "DELETE FROM conversation_members WHERE conversation_id=? AND user_id=?"
