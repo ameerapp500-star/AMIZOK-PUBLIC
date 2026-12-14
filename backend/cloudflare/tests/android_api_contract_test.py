@@ -76,7 +76,8 @@ print(f"PASS: {len(CONTRACTS)} Android-to-Worker API route contracts are present
 SESSION_STORE = (ROOT / "app/src/main/java/com/ameer/amizok/data/SecureSessionStore.kt").read_text()
 
 for marker in [
-    'Cipher.getInstance("AES/GCM/NoPadding")',
+    'const val TRANSFORMATION = "AES/GCM/NoPadding"',
+    'Cipher.getInstance(TRANSFORMATION)',
     'KeyStore.getInstance(ANDROID_KEYSTORE)',
     'KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT',
     'setRandomizedEncryptionRequired(true)',
