@@ -1799,7 +1799,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
     var storyReportFeedback by remember { mutableStateOf<String?>(null) }
     var uploadingStory by remember { mutableStateOf(false) }
     var currentUserId by remember { mutableStateOf("") }
-    val storyPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val storyPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null && !uploadingStory) {
             runCatching {
                 context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -1932,7 +1932,7 @@ private fun DiscoverPage(videos: List<VideoItem>, api: AmizokApiClient, modifier
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    onClick = { if (!uploadingStory) storyPicker.launch(arrayOf("image/*", "video/*")) },
+                    onClick = { if (!uploadingStory) storyPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
                     color = Color(0xFF14212C), shape = RoundedCornerShape(16.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF294553))
                 ) {
