@@ -20,6 +20,8 @@ import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.URLEncoder
+import java.security.MessageDigest
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /** HTTP failure that preserves the server status and machine-readable error code. */
@@ -52,6 +54,55 @@ class AmizokApiClient(context: Context) {
     fun signOut() {
         sessionStore.clear()
     }
+
+    /**
+     * Keep retry identifiers across Activity recreation and process death.
+     * Only a SHA-256 fingerprint and the random request ID are persisted; message
+     * text and payment details are never written to this preferences file.
+     */
+    private fun pendingOperationStorageKey(operation: String, fingerprint: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest((operation + "\u0000" + fingerprint).toByteArray(Charsets.UTF_8))
+        val hash = digest.joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+        return "v1:$hash"
+    }
+
+    private fun pendingOperationIdempotencyKey(operation: String, fingerprint: String): String {
+        val preferences = appContext.getSharedPreferences("amizok_pending_operations", Context.MODE_PRIVATE)
+        val storageKey = pendingOperationStorageKey(operation, fingerprint)
+        val existing = preferences.getString(storageKey, null)
+        if (existing != null && existing.matches(Regex("^[A-Za-z0-9_-]{12,80}$"))) return existing
+
+        val created = UUID.randomUUID().toString()
+        if (!preferences.edit().putString(storageKey, created).commit()) {
+            throw IOException("تعذر حفظ مفتاح إعادة المحاولة على الجهاز. حاول مرة ثانية.")
+        }
+        return created
+    }
+
+    private fun clearPendingOperationIdempotencyKey(
+        operation: String,
+        fingerprint: String,
+        idempotencyKey: String
+    ) {
+        val preferences = appContext.getSharedPreferences("amizok_pending_operations", Context.MODE_PRIVATE)
+        val storageKey = pendingOperationStorageKey(operation, fingerprint)
+        if (preferences.getString(storageKey, null) == idempotencyKey) {
+            preferences.edit().remove(storageKey).commit()
+        }
+    }
+
+    fun messageIdempotencyKey(conversationId: String, body: String): String =
+        pendingOperationIdempotencyKey("message:$conversationId", body)
+
+    fun clearMessageIdempotencyKey(conversationId: String, body: String, key: String) =
+        clearPendingOperationIdempotencyKey("message:$conversationId", body, key)
+
+    fun adPaymentIdempotencyKey(campaignId: String, amountIqd: Int, method: String): String =
+        pendingOperationIdempotencyKey("ad-payment:$campaignId", "$amountIqd:$method")
+
+    fun clearAdPaymentIdempotencyKey(campaignId: String, amountIqd: Int, method: String, key: String) =
+        clearPendingOperationIdempotencyKey("ad-payment:$campaignId", "$amountIqd:$method", key)
 
     suspend fun register(handle: String, displayName: String, email: String?, password: String): JSONObject {
         val payload = JSONObject()
