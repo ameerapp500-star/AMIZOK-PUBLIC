@@ -995,3 +995,29 @@ assert 'suspend fun startSubscriptionCheckout(creatorHandle: String)' in android
 assert 'PAYMENT_PROVIDER_NOT_CONFIGURED' in worker_source
 assert 'topUpsEnabled:false,payoutsEnabled:false' in worker_source
 print("PASS: password-change, media-upload and payment-provider client/backend contracts.")
+
+# Android navigation and interaction regression checks (static source contract).
+android_ui_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt").read_text()
+for tab in ['Home("الرئيسية")','Discover("استكشاف")','Create("إنشاء")','Inbox("الرسائل")','Profile("حسابي")']:
+    assert tab in android_ui_source, f"Missing main navigation tab: {tab}"
+assert 'MainTab.Home -> VideoFeed(' in android_ui_source
+assert 'MainTab.Discover -> DiscoverPage(' in android_ui_source
+assert 'MainTab.Inbox -> InboxPage(' in android_ui_source
+assert 'MainTab.Profile -> ProfilePage(' in android_ui_source
+assert 'if (tab == MainTab.Create) {\n                                showCreateOptions = true' in android_ui_source
+# Remote optimistic interactions must roll back local state when the server rejects them.
+assert 'تعذر تحديث الإعجاب؛ أعدنا الحالة السابقة.' in android_ui_source
+assert 'تعذر تحديث المحفوظات؛ أعدنا الحالة السابقة.' in android_ui_source
+assert 'تعذر تحديث المتابعة؛ أعدنا الحالة السابقة.' in android_ui_source
+# Privacy state is committed only after a successful API response.
+assert '.onSuccess {\n                                    privateAccount = value' in android_ui_source
+assert 'تعذر تحديث الخصوصية؛ بقي الإعداد السابق.' in android_ui_source
+# Upload and story pickers are based on the system Photo Picker, not raw filesystem paths.
+assert 'ActivityResultContracts.PickVisualMedia()' in android_ui_source
+assert 'val storyUploadPicker = rememberLauncherForActivityResult' in android_ui_source
+assert 'val imagePicker = rememberLauncherForActivityResult' in android_ui_source
+assert 'val picker = rememberLauncherForActivityResult' in android_ui_source
+# No visibly empty click callbacks in the primary screen source.
+import re
+assert not re.search(r'onClick\\s*=\\s*\\{\\s*\\}', android_ui_source)
+print("PASS: main navigation, create entry, optimistic action rollback, privacy and media picker UI contracts.")
