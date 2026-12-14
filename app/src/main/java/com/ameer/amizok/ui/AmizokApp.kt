@@ -3052,8 +3052,14 @@ private fun ConversationDialog(
     val scope = rememberCoroutineScope()
 
     suspend fun refreshMessages() {
-        val rows = api.messages(conversationId)
-        messages = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.reversed()
+        if (refreshingMessages) return
+        refreshingMessages = true
+        try {
+            val rows = api.messages(conversationId)
+            messages = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }.reversed()
+        } finally {
+            refreshingMessages = false
+        }
     }
     LaunchedEffect(conversationId) {
         try {
@@ -3062,6 +3068,17 @@ private fun ConversationDialog(
             throw failure
         } catch (failure: Exception) {
             error = failure.message ?: "تعذر تحميل الرسائل."
+        }
+        while (true) {
+            kotlinx.coroutines.delay(12_000)
+            try {
+                refreshMessages()
+                error = null
+            } catch (failure: kotlinx.coroutines.CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                error = failure.message ?: "تعذر استلام الرسائل الجديدة. تحقق من الاتصال."
+            }
         }
     }
 
@@ -3094,7 +3111,6 @@ private fun ConversationDialog(
                         enabled = !refreshingMessages,
                         onClick = {
                             if (!refreshingMessages) scope.launch {
-                                refreshingMessages = true
                                 error = null
                                 try {
                                     refreshMessages()
@@ -3102,8 +3118,6 @@ private fun ConversationDialog(
                                     throw failure
                                 } catch (failure: Exception) {
                                     error = failure.message ?: "تعذر تحديث الرسائل. تحقق من الاتصال وحاول مجدداً."
-                                } finally {
-                                    refreshingMessages = false
                                 }
                             }
                         }
