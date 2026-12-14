@@ -1004,6 +1004,11 @@ assert 'MainTab.Home -> VideoFeed(' in android_ui_source
 assert 'MainTab.Discover -> DiscoverPage(' in android_ui_source
 assert 'MainTab.Inbox -> InboxPage(' in android_ui_source
 assert 'MainTab.Profile -> ProfilePage(' in android_ui_source
+assert 'var showProvinceMenu by remember { mutableStateOf(false) }' in android_ui_source
+assert 'onClick = { showProvinceMenu = true }' in android_ui_source
+assert 'DropdownMenu(expanded = showProvinceMenu' in android_ui_source
+assert 'iraqiAdProvinces.forEach { (code, label) ->' in android_ui_source
+assert 'if (code != adProvince) onAdProvinceChange(code)' in android_ui_source
 assert 'if (tab == MainTab.Create) {\n                                showCreateOptions = true' in android_ui_source
 # Remote optimistic interactions must roll back local state when the server rejects them.
 assert 'تعذر تحديث الإعجاب؛ أعدنا الحالة السابقة.' in android_ui_source
@@ -1034,6 +1039,7 @@ assert 'api.clearHistory()' in android_ui_source
 assert 'api.profileContent(profileTab, profileSort)' in android_ui_source
 assert 'api.creatorAnalytics()' in android_ui_source
 assert 'api.creatorVisitors()' in android_ui_source
+assert 'showVisitors = true' in android_ui_source
 
 assert 'private fun InboxPage(' in android_ui_source
 assert 'api.notificationsPage()' in android_ui_source
