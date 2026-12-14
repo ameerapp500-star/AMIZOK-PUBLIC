@@ -556,6 +556,8 @@ class AmizokApiClient(context: Context) {
                     val code = json.optString("error")
                     val message = when (code) {
                         "ACCOUNT_SUSPENDED" -> "تم إيقاف هذا الحساب من الإدارة. تواصل مع الدعم للمراجعة."
+                        "CURRENT_PASSWORD_INCORRECT" -> "كلمة المرور الحالية غير صحيحة."
+                        "NEW_PASSWORD_INVALID" -> "كلمة المرور الجديدة يجب أن تكون بين 8 و128 حرفاً."
                         "CANNOT_SUSPEND_SELF" -> "ما تكدر توقف حسابك الإداري."
                         "FORBIDDEN" -> "ما عندك صلاحية لتنفيذ هذا الإجراء."
                         "GIFT_REQUEST_INVALID" -> "بيانات الهدية غير مكتملة. تحقق من اسم الحساب والهدية."

@@ -1382,7 +1382,6 @@ private fun VideoFeed(
                 val (video, ad) = feedPages[page]
                 if (video != null) VideoCard(
                     video = video,
-                    isActive = pagerState.currentPage == page && !pagerState.isScrollInProgress,
                     api = api,
                     isLiked = video.id in liked,
                     isSaved = video.id in saved,
@@ -1396,12 +1395,7 @@ private fun VideoFeed(
                     onShare = { onShare(video) },
                     onMore = { onMore(video) }
                 ) else if (ad != null) {
-                    SponsoredAdCard(
-                        ad = ad,
-                        api = api,
-                        isActive = pagerState.currentPage == page && !pagerState.isScrollInProgress,
-                        onClick = { onAdClick(ad) }
-                    )
+                    SponsoredAdCard(ad = ad, api = api, onClick = { onAdClick(ad) })
                 }
             }
         } else {
@@ -1473,14 +1467,12 @@ private fun VideoFeed(
 
 
 @Composable
-private fun SponsoredAdCard(ad: JSONObject, api: AmizokApiClient, isActive: Boolean, onClick: () -> Unit) {
+private fun SponsoredAdCard(ad: JSONObject, api: AmizokApiClient, onClick: () -> Unit) {
     val context = LocalContext.current
     val mediaPath = ad.optString("media_url")
     val mediaType = ad.optString("media_type")
-    val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, mediaPath, isActive) {
-        if (!isActive) {
-            value = null
-        } else value = withContext(Dispatchers.IO) {
+    val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, mediaPath) {
+        value = withContext(Dispatchers.IO) {
             runCatching {
                 val connection = URL(api.mediaUrl(mediaPath)).openConnection() as HttpURLConnection
                 try {
@@ -1499,13 +1491,10 @@ private fun SponsoredAdCard(ad: JSONObject, api: AmizokApiClient, isActive: Bool
                 setMediaItem(MediaItem.fromUri(api.mediaUrl(mediaPath)))
                 repeatMode = ExoPlayer.REPEAT_MODE_ONE
                 volume = 0f
-                playWhenReady = false
+                playWhenReady = true
                 prepare()
             }
         } else null
-    }
-    LaunchedEffect(player, isActive) {
-        if (isActive) player?.play() else player?.pause()
     }
     DisposableEffect(player) {
         onDispose { player?.release() }
@@ -1554,7 +1543,7 @@ private fun SponsoredAdCard(ad: JSONObject, api: AmizokApiClient, isActive: Bool
 
 @Composable
 private fun VideoCard(
-    video: VideoItem, api: AmizokApiClient, isActive: Boolean, isLiked: Boolean, isSaved: Boolean, isFollowed: Boolean,
+    video: VideoItem, api: AmizokApiClient, isLiked: Boolean, isSaved: Boolean, isFollowed: Boolean,
     authorizationToken: String?, onView: (Long) -> Unit, onLike: () -> Unit, onSave: () -> Unit, onComment: () -> Unit,
     onFollow: () -> Unit, onShare: () -> Unit, onMore: () -> Unit
 ) {
@@ -1592,12 +1581,9 @@ private fun VideoCard(
                 ExoPlayer.Builder(context).setMediaSourceFactory(mediaSourceFactory).build().apply {
                     setMediaItem(MediaItem.fromUri(video.videoUri))
                     repeatMode = ExoPlayer.REPEAT_MODE_ONE
-                    playWhenReady = false
+                    playWhenReady = autoplayEnabled
                     prepare()
                 }
-            }
-            LaunchedEffect(player, isActive, autoplayEnabled) {
-                if (isActive && autoplayEnabled) player.play() else player.pause()
             }
             DisposableEffect(player, video.id) {
                 var recordedView = false
@@ -3208,6 +3194,12 @@ private fun ProfilePage(
     var showOfflineVideos by remember { mutableStateOf(false) }
     var showQrCode by remember { mutableStateOf(false) }
     var showProfileSettings by remember { mutableStateOf(false) }
+    var showPasswordDialog by remember { mutableStateOf(false) }
+    var currentPasswordDraft by remember { mutableStateOf("") }
+    var newPasswordDraft by remember { mutableStateOf("") }
+    var confirmPasswordDraft by remember { mutableStateOf("") }
+    var passwordChangeError by remember { mutableStateOf<String?>(null) }
+    var changingPassword by remember { mutableStateOf(false) }
     var showBlockedAccounts by remember { mutableStateOf(false) }
     var blockedRows by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var blockedAccountsLoading by remember { mutableStateOf(false) }
@@ -4302,9 +4294,23 @@ private fun ProfilePage(
                                         Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
                                     }
                                     HorizontalDivider(color = Color(0x223F3F3F))
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable {
+                                            if (!api.isSignedIn) {
+                                                showProfileSettings = false
+                                                onAuthClick()
+                                            } else {
+                                                passwordChangeError = null
+                                                showPasswordDialog = true
+                                            }
+                                        }.padding(vertical = 13.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Text("♢", color = Color.White, fontSize = 20.sp, modifier = Modifier.width(34.dp))
-                                        Text("الأمان وتسجيل الدخول", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                                        Column(Modifier.weight(1f)) {
+                                            Text("الأمان وتسجيل الدخول", color = Color.White, fontSize = 14.sp)
+                                            Text("تغيير كلمة مرور حسابك", color = Color(0xFF9AABB5), fontSize = 10.sp)
+                                        }
                                         Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
                                     }
                                     HorizontalDivider(color = Color(0x223F3F3F))
@@ -4439,6 +4445,95 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                 }
             }
         }
+        }
+        if (showPasswordDialog) {
+            AlertDialog(
+                onDismissRequest = {
+                    if (!changingPassword) {
+                        showPasswordDialog = false
+                        passwordChangeError = null
+                    }
+                },
+                title = { Text("تغيير كلمة المرور") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "اكتب كلمة المرور الحالية، ثم اختر كلمة جديدة لا تقل عن 8 أحرف.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp
+                        )
+                        OutlinedTextField(
+                            value = currentPasswordDraft,
+                            onValueChange = { currentPasswordDraft = it.take(128) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("كلمة المرور الحالية") },
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            enabled = !changingPassword
+                        )
+                        OutlinedTextField(
+                            value = newPasswordDraft,
+                            onValueChange = { newPasswordDraft = it.take(128) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("كلمة المرور الجديدة") },
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            enabled = !changingPassword
+                        )
+                        OutlinedTextField(
+                            value = confirmPasswordDraft,
+                            onValueChange = { confirmPasswordDraft = it.take(128) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("تأكيد كلمة المرور الجديدة") },
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            enabled = !changingPassword
+                        )
+                        passwordChangeError?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !changingPassword &&
+                            currentPasswordDraft.isNotBlank() &&
+                            newPasswordDraft.length in 8..128 &&
+                            newPasswordDraft == confirmPasswordDraft,
+                        onClick = {
+                            if (changingPassword) return@TextButton
+                            changingPassword = true
+                            passwordChangeError = null
+                            profileScope.launch {
+                                profileRequest {
+                                    api.changePassword(currentPasswordDraft, newPasswordDraft)
+                                }.onSuccess {
+                                    currentPasswordDraft = ""
+                                    newPasswordDraft = ""
+                                    confirmPasswordDraft = ""
+                                    showPasswordDialog = false
+                                    passwordChangeError = null
+                                }.onFailure {
+                                    passwordChangeError = it.message ?: "تعذر تغيير كلمة المرور."
+                                }
+                                changingPassword = false
+                            }
+                        }
+                    ) { Text(if (changingPassword) "جارٍ الحفظ..." else "حفظ كلمة المرور") }
+                },
+                dismissButton = {
+                    TextButton(
+                        enabled = !changingPassword,
+                        onClick = {
+                            showPasswordDialog = false
+                            currentPasswordDraft = ""
+                            newPasswordDraft = ""
+                            confirmPasswordDraft = ""
+                            passwordChangeError = null
+                        }
+                    ) { Text("إلغاء") }
+                }
+            )
         }
         if (showWallet) {
             val wallet = walletData?.optJSONObject("wallet")
