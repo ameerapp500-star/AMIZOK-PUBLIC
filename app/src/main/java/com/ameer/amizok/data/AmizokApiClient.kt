@@ -416,8 +416,14 @@ class AmizokApiClient(context: Context) {
     suspend fun reviewAdCampaign(campaignId: String, status: String, note: String = "", priceIqd: Int = 0): JSONObject =
         execute("/admin/campaigns/${enc(campaignId)}/review","POST",jsonBody(JSONObject().put("status",status).put("note",note).put("priceIqd",priceIqd)))
 
-    suspend fun recordPlatformExpense(amountIqd: Int, category: String, note: String = ""): JSONObject =
-        execute("/admin/expenses","POST",jsonBody(JSONObject().put("amountIqd",amountIqd).put("category",category).put("note",note)))
+    fun platformExpenseIdempotencyKey(amountIqd: Int, category: String, note: String): String =
+        pendingOperationIdempotencyKey("platform-expense", "$amountIqd:${category.trim()}:${note.trim()}")
+
+    fun clearPlatformExpenseIdempotencyKey(amountIqd: Int, category: String, note: String, key: String) =
+        clearPendingOperationIdempotencyKey("platform-expense", "$amountIqd:${category.trim()}:${note.trim()}", key)
+
+    suspend fun recordPlatformExpense(amountIqd: Int, category: String, note: String = "", idempotencyKey: String): JSONObject =
+        execute("/admin/expenses","POST",jsonBody(JSONObject().put("amountIqd",amountIqd).put("category",category).put("note",note).put("idempotencyKey",idempotencyKey)))
 
     suspend fun recordAdPayment(campaignId: String, amountIqd: Int, method: String, idempotencyKey: String, reference: String = "", note: String = ""): JSONObject =
         execute("/admin/campaigns/${enc(campaignId)}/payment","POST",jsonBody(JSONObject()
