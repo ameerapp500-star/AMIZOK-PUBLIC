@@ -131,3 +131,8 @@ assert "IDEMPOTENCY_KEY_REUSED" in expense_worker
 assert "INSERT OR IGNORE INTO platform_expenses" in expense_worker
 assert "platform_expenses_idempotency_unique" in Path("migrations/0021_platform_expense_idempotency.sql").read_text()
 print("PASS: platform expense retries are idempotent across Android, Worker and D1.")
+
+
+# The Android API client must explain the rare expense persistence failure.
+assert '"EXPENSE_SAVE_FAILED"' in Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
+print("PASS: platform expense persistence failures have actionable Arabic feedback.")
