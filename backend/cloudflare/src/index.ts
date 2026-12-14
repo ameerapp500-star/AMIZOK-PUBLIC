@@ -1187,7 +1187,7 @@ export default {
       const allowed = !user.is_private || me === user.id || follows?.status === "accepted";
       const canSeeFollowersVideos = me === user.id || follows?.status === "accepted" ? 1 : 0;
       const canSeePrivateVideos = me === user.id ? 1 : 0;
-      const counts = await env.AMIZOK_DB.prepare("SELECT (SELECT COUNT(*) FROM videos WHERE user_id=? AND status='published' AND (visibility='public' OR (visibility='followers' AND ?) OR (visibility='private' AND ?))) videos,(SELECT COUNT(*) FROM follows WHERE followed_id=? AND status='accepted') followers,(SELECT COUNT(*) FROM follows WHERE follower_id=? AND status='accepted') following,(SELECT COUNT(DISTINCT visitor_id) FROM profile_visits WHERE profile_id=?) profile_views").bind(user.id,canSeeFollowersVideos,canSeePrivateVideos,user.id,user.id,user.id).first();
+      const counts = await env.AMIZOK_DB.prepare("SELECT (SELECT COUNT(*) FROM videos WHERE user_id=? AND status='published' AND (visibility='public' OR (visibility='followers' AND ?) OR (visibility='private' AND ?))) videos,(SELECT COUNT(*) FROM follows WHERE followed_id=? AND status='accepted') followers,(SELECT COUNT(*) FROM follows WHERE follower_id=? AND status='accepted') following,(SELECT COUNT(*) FROM profile_visits WHERE profile_id=?) profile_views").bind(user.id,canSeeFollowersVideos,canSeePrivateVideos,user.id,user.id,user.id).first();
       const videos = allowed ? await env.AMIZOK_DB.prepare("SELECT id,caption,'/videos/' || id || '/media' AS media_url,media_type,duration_ms,created_at FROM videos WHERE user_id=? AND status='published' AND (visibility='public' OR (visibility='followers' AND ?) OR visibility='private' AND ?) ORDER BY created_at DESC LIMIT 30").bind(user.id, me === user.id || follows?.status === "accepted" ? 1 : 0, me === user.id ? 1 : 0).all() : { results: [] };
       const { avatar_key, ...publicUser } = user;
       return reply({ user: { ...publicUser, avatar_url: avatar_key ? "/users/" + user.handle + "/avatar" : null }, counts, followStatus: follows?.status ?? null, videos: videos.results ?? [], restricted: !allowed });
@@ -1901,7 +1901,7 @@ export default {
           (SELECT COUNT(*) FROM video_reposts r JOIN videos v ON v.id=r.video_id WHERE v.user_id=?) AS reposts,
           (SELECT COUNT(*) FROM follows WHERE followed_id=? AND status='accepted') AS followers,
           (SELECT COUNT(*) FROM follows WHERE follower_id=? AND status='accepted') AS following,
-          (SELECT COUNT(DISTINCT visitor_id) FROM profile_visits WHERE profile_id=?) AS profile_views,
+          (SELECT COUNT(*) FROM profile_visits WHERE profile_id=?) AS profile_views,
           COALESCE((SELECT creator_earnings_coins FROM wallet_accounts WHERE user_id=?),0) AS gift_earnings_coins
       `).bind(me,me,me,me,me,me,me,me,me,me,me).first();
       const viewsTrend = await env.AMIZOK_DB.prepare(`
