@@ -136,3 +136,14 @@ print("PASS: platform expense retries are idempotent across Android, Worker and 
 # The Android API client must explain the rare expense persistence failure.
 assert '"EXPENSE_SAVE_FAILED"' in Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
 print("PASS: platform expense persistence failures have actionable Arabic feedback.")
+
+
+# The gift idempotency key must survive a failed wallet refresh. Clearing it
+# immediately after POST /wallet/gifts would allow a second debit on retry.
+gift_ui = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt").read_text()
+gift_start = gift_ui.index("val giftRequestId = api.giftIdempotencyKey(giftRecipient,selectedGift)")
+gift_end = gift_ui.index('giftRecipient = ""', gift_start)
+gift_flow = gift_ui[gift_start:gift_end]
+assert gift_flow.index("api.sendGift(") < gift_flow.index("walletData = api.wallet()")
+assert gift_flow.index("walletData = api.wallet()") < gift_flow.index("api.clearGiftIdempotencyKey(")
+print("PASS: wallet gift idempotency key is retained until wallet refresh succeeds.")
