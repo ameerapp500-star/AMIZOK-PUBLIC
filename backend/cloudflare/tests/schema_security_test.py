@@ -1568,6 +1568,10 @@ assert 'if (!commentVideo || !(await canViewVideo(env,me,String(commentVideo.vid
 assert 'SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)' in report_handler_source
 assert 'if (commentBlocked) return reply({ error:"COMMENT_NOT_AVAILABLE" },404);' in report_handler_source
 print("PASS: video/comment reports are restricted to visible content and hidden blocked-comment authors.");
+assert 'SELECT is_private FROM users WHERE id=?' in report_handler_source
+assert 'if (storyBlocked || (Number(storyOwner?.is_private ?? 0) === 1 && !storyFollow))' in report_handler_source
+assert 'return reply({ error:"STORY_NOT_AVAILABLE" },404);' in report_handler_source
+print("PASS: story reports enforce the same private-account and block visibility rules as story viewing.");
 
 
 # Manual advertiser-payment retry safety must be consistent across Android and Worker.
