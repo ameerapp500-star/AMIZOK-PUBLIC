@@ -68,3 +68,48 @@ if missing:
     raise AssertionError("\n".join(missing))
 
 print(f"PASS: {len(CONTRACTS)} Android-to-Worker API route contracts are present.")
+
+
+# Authentication/session and monetization safety contracts.
+# These are source-level regression checks; device/provider integration is
+# deliberately left to the final end-to-end test stage.
+SESSION_STORE = (ROOT / "app/src/main/java/com/ameer/amizok/data/SecureSessionStore.kt").read_text()
+
+for marker in [
+    'Cipher.getInstance("AES/GCM/NoPadding")',
+    'KeyStore.getInstance(ANDROID_KEYSTORE)',
+    'KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT',
+    'setRandomizedEncryptionRequired(true)',
+    'securePrefs.edit().putString(TOKEN_VALUE, encrypted).putString(TOKEN_IV, iv).commit()',
+]:
+    assert marker in SESSION_STORE, f"Encrypted Android session-storage contract missing: {marker}"
+
+for marker in [
+    'payload.exp > Math.floor(Date.now()/1000)',
+    'crypto.subtle.verify("HMAC"',
+    'head.alg !== "HS256"',
+    'Math.floor(Date.now()/1000) + 1209600',
+]:
+    assert marker in WORKER, f"Signed/expiring server session contract missing: {marker}"
+
+google_auth = WORKER.split('if (method === "POST" && path === "/auth/google")', 1)[1].split('if (method === "POST" && path === "/auth/change-password")', 1)[0]
+assert 'DELETE FROM google_auth_nonces WHERE nonce=? AND expires_at>=?' in google_auth
+assert 'if (!consumed.meta.changes)' in google_auth
+assert 'claims.nonce !== expectedNonce' in WORKER
+assert 'claims.aud !== expectedAudience' in WORKER
+assert 'crypto.subtle.verify(' in WORKER
+print("PASS: Android sessions are encrypted with Android Keystore; Worker sessions are signed and expire; Google login consumes a verified one-time nonce.")
+
+account_guard = WORKER.split('const me = await currentUser(request, env);', 1)[1].split('const policy = rateLimitPolicyFor', 1)[0]
+assert 'if (!accountState) return reply({ error: "UNAUTHORIZED" }, 401)' in account_guard
+assert 'accountState.is_suspended' in account_guard
+assert 'path !== "/auth/me" && path !== "/account"' in account_guard
+print("PASS: deleted and suspended accounts are rejected by the authenticated request guard.")
+
+checkout = WORKER.split('if (method === "POST" && path === "/subscriptions/checkout")', 1)[1].split('if (method === "GET" && path === "/wallet")', 1)[0]
+assert 'PAYMENT_PROVIDER_NOT_CONFIGURED' in checkout
+assert 'paymentsEnabled:false' in WORKER
+assert 'topUpsEnabled:false' in WORKER
+assert 'payoutsEnabled:false' in WORKER
+assert 'creatorPayoutsEnabled: false' in WORKER
+print("PASS: paid checkout, wallet top-ups and creator payouts remain explicitly disabled without provider integration.")
