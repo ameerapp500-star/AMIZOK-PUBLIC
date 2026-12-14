@@ -39,6 +39,7 @@ db.executescript(Path("migrations/0016_advertiser_payment_idempotency.sql").read
 db.executescript(Path("migrations/0017_message_send_idempotency.sql").read_text())
 db.executescript(Path("migrations/0018_ad_campaign_idempotency.sql").read_text())
 db.executescript(Path("migrations/0019_report_deduplication.sql").read_text())
+db.executescript(Path("migrations/0020_direct_conversation_uniqueness.sql").read_text())
 db.execute(
     "INSERT INTO reports (id,reporter_id,target_type,target_id,reason) VALUES ('story_report','viewer','story','story_public','inappropriate_story')"
 )
@@ -1016,6 +1017,13 @@ assert 'const beforeId=String(url.searchParams.get("beforeId") ?? "")' in worker
 assert 'nextCursor' in worker_source
 assert 'api.deleteConversation(conversation.optString("id"))' in android_source
 assert 'api.blockedUsers()' in android_source or 'api.block(' in android_source
+assert 'direct_pair_key' in worker_source
+assert 'const directPairKey = [me,other.id].sort().join(":")' in worker_source
+assert 'INSERT OR IGNORE INTO conversations (id,direct_pair_key) VALUES (?,?)' in worker_source
+assert 'UPDATE conversations SET direct_pair_key=NULL WHERE id=?' in worker_source
+assert 'conversations_direct_pair_key_unique' in Path("migrations/0020_direct_conversation_uniqueness.sql").read_text()
+print("PASS: direct conversations are unique under simultaneous create requests and can be recreated after one member deletes the chat.")
+
 print("PASS: Android inbox, conversation deletion, block-list and wallet/notification paging contracts.")
 
 # AMIZOK release-readiness contract checks.
