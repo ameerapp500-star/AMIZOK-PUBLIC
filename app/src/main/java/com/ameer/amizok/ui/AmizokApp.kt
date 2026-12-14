@@ -4556,6 +4556,8 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                                                         }
                                                         runCatching {
                                                             context.startActivity(Intent.createChooser(reportIntent, "إرسال بلاغ عن مشكلة"))
+                                                        }.onFailure {
+                                                            android.widget.Toast.makeText(context, "تعذر فتح خيارات المشاركة.", android.widget.Toast.LENGTH_SHORT).show()
                                                         }
                                                     }
                                                     1 -> {
@@ -4667,7 +4669,7 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                 onDismissRequest = { showLegalInfo = false },
                 title = { Text("الشروط والسياسات") },
                 text = {
-                    Text("استخدم AMIZOK باحترام وشارك محتوى تملك حق نشره. يُمنع انتحال الهوية أو المضايقة أو نشر المحتوى غير القانوني. قد تتم مراجعة البلاغات واتخاذ إجراءات على الحسابات المخالفة. احمِ كلمة مرورك ومعلوماتك الشخصية.")
+                    Text("هذا ملخص إرشادي مبدئي وليس بديلاً عن وثيقة الشروط وسياسة الخصوصية الكاملة. استخدم AMIZOK باحترام وشارك محتوى تملك حق نشره. يُمنع انتحال الهوية أو المضايقة أو نشر المحتوى غير القانوني. قد تتم مراجعة البلاغات واتخاذ إجراءات على الحسابات المخالفة. احمِ كلمة مرورك ومعلوماتك الشخصية.")
                 },
                 confirmButton = { TextButton(onClick = { showLegalInfo = false }) { Text("إغلاق") } }
             )
