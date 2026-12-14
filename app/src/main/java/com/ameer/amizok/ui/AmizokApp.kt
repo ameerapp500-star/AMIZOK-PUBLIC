@@ -5124,8 +5124,11 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                                     // but the response was lost or the app process was restarted.
                                     val giftRequestId = api.giftIdempotencyKey(giftRecipient,selectedGift)
                                     api.sendGift(giftRecipient,selectedGift,giftRequestId)
-                                    api.clearGiftIdempotencyKey(giftRecipient,selectedGift,giftRequestId)
+                                    // Keep the same idempotency key until the wallet refresh also succeeds.
+                                    // If refresh fails, retrying the dialog must return the original gift,
+                                    // not debit the sender a second time with a newly generated key.
                                     walletData = api.wallet()
+                                    api.clearGiftIdempotencyKey(giftRecipient,selectedGift,giftRequestId)
                                     walletError = null
                                     giftRecipient = ""
                                 } catch (failure: kotlinx.coroutines.CancellationException) {
