@@ -35,6 +35,7 @@ db.execute(
 db.executescript(Path("migrations/0014_story_reports.sql").read_text())
 assert db.execute("SELECT target_type,target_id FROM reports WHERE id='legacy_report'").fetchone() == ("video","v_public")
 db.executescript(Path("migrations/0015_media_deletion_queue.sql").read_text())
+db.executescript(Path("migrations/0016_advertiser_payment_idempotency.sql").read_text())
 db.execute(
     "INSERT INTO reports (id,reporter_id,target_type,target_id,reason) VALUES ('story_report','viewer','story','story_public','inappropriate_story')"
 )
@@ -203,8 +204,16 @@ db.execute(
     "INSERT INTO ad_campaigns (id,advertiser_id,title,media_type,media_url,package_days,status,price_iqd) VALUES ('ad_campaign_1','viewer','Test campaign','image','https://example.test/ad.jpg',7,'pending_payment',100000)"
 )
 db.execute(
-    "INSERT INTO advertiser_payments (id,campaign_id,advertiser_id,amount_iqd,method,received_by) VALUES ('ad_payment_1','ad_campaign_1','viewer',40000,'zain_cash','owner_public')"
+    "INSERT INTO advertiser_payments (id,campaign_id,advertiser_id,amount_iqd,method,received_by,idempotency_key) VALUES ('ad_payment_1','ad_campaign_1','viewer',40000,'zain_cash','owner_public','payment-retry-key-0001')"
 )
+try:
+    db.execute(
+        "INSERT INTO advertiser_payments (id,campaign_id,advertiser_id,amount_iqd,method,received_by,idempotency_key) VALUES ('ad_payment_retry','ad_campaign_1','viewer',40000,'zain_cash','owner_public','payment-retry-key-0001')"
+    )
+    raise AssertionError("Payment idempotency keys must be unique.")
+except sqlite3.IntegrityError:
+    pass
+assert db.execute("SELECT COUNT(*) FROM advertiser_payments WHERE idempotency_key='payment-retry-key-0001'").fetchone()[0] == 1
 db.execute(
     "INSERT INTO platform_expenses (id,amount_iqd,category,note,created_by) VALUES ('expense_1',10000,'Hosting','Monthly hosting','owner_public')"
 )
@@ -1222,3 +1231,22 @@ for contract in [
 ]:
     assert contract in report_handler_source, f"Report authorization contract missing: {contract}"
 print("PASS: report endpoints validate target existence, reject own content, and restrict message reports to conversation participants.")
+
+
+# Manual advertiser-payment retry safety must be consistent across Android and Worker.
+payment_api_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
+payment_ui_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AdvertiserDashboard.kt").read_text()
+assert "idempotencyKey: String" in payment_api_source
+assert '.put("idempotencyKey",idempotencyKey)' in payment_api_source
+assert "paymentAttempts" in payment_ui_source
+assert "java.util.UUID.randomUUID().toString()" in payment_ui_source
+assert "paymentAttempts=paymentAttempts-id" in payment_ui_source
+payment_worker_source = Path("src/index.ts").read_text()
+payment_worker_source = payment_worker_source.split("const campaignPaymentMatch", 1)[1].split('if (method === "GET" && path === "/admin/overview")', 1)[0]
+assert "WHERE idempotency_key=?" in payment_worker_source
+assert "IDEMPOTENCY_KEY_REUSED" in payment_worker_source
+assert "INSERT INTO advertiser_payments" in payment_worker_source
+assert "c.price_iqd >=" in payment_worker_source
+assert "CAMPAIGN_PAYMENT_CONFLICT" in payment_worker_source
+assert "idempotency_key TEXT NOT NULL DEFAULT ''" in Path("migrations/0016_advertiser_payment_idempotency.sql").read_text()
+print("PASS: manual advertiser payments are retry-safe across UI, API, Worker and a unique database key.")
