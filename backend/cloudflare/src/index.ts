@@ -1234,6 +1234,9 @@ export default {
       if (!member) return reply({ ok:true,alreadyDeleted:true });
       await env.AMIZOK_DB.batch([
         env.AMIZOK_DB.prepare(
+          "UPDATE conversations SET direct_pair_key=NULL WHERE id=?"
+        ).bind(conversationId),
+        env.AMIZOK_DB.prepare(
           "DELETE FROM conversation_members WHERE conversation_id=? AND user_id=?"
         ).bind(conversationId, me),
         env.AMIZOK_DB.prepare(
@@ -1254,19 +1257,40 @@ export default {
         "SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)"
       ).bind(me,other.id,other.id,me).first();
       if (blocked) return reply({ error: "MESSAGING_UNAVAILABLE" }, 403);
-      let conversation = await env.AMIZOK_DB.prepare(`
-        SELECT c.id FROM conversations c
-        WHERE EXISTS(SELECT 1 FROM conversation_members a WHERE a.conversation_id=c.id AND a.user_id=?)
-          AND EXISTS(SELECT 1 FROM conversation_members b WHERE b.conversation_id=c.id AND b.user_id=?)
-          AND (SELECT COUNT(*) FROM conversation_members x WHERE x.conversation_id=c.id)=2
-        LIMIT 1
-      `).bind(me,other.id).first<any>();
+      const directPairKey = [me,other.id].sort().join(":");
+      let conversation = await env.AMIZOK_DB.prepare(
+        "SELECT id FROM conversations WHERE direct_pair_key=?"
+      ).bind(directPairKey).first<any>();
       if (!conversation) {
+        // Reuse a legacy direct conversation if one exists, then claim its unique pair key.
+        conversation = await env.AMIZOK_DB.prepare(`
+          SELECT c.id FROM conversations c
+          WHERE EXISTS(SELECT 1 FROM conversation_members a WHERE a.conversation_id=c.id AND a.user_id=?)
+            AND EXISTS(SELECT 1 FROM conversation_members b WHERE b.conversation_id=c.id AND b.user_id=?)
+            AND (SELECT COUNT(*) FROM conversation_members x WHERE x.conversation_id=c.id)=2
+          ORDER BY c.created_at ASC,c.id ASC LIMIT 1
+        `).bind(me,other.id).first<any>();
+      }
+      if (conversation) {
+        await env.AMIZOK_DB.prepare(
+          "UPDATE conversations SET direct_pair_key=? WHERE id=? AND direct_pair_key IS NULL"
+        ).bind(directPairKey,conversation.id).run();
+        conversation = await env.AMIZOK_DB.prepare(
+          "SELECT id FROM conversations WHERE direct_pair_key=?"
+        ).bind(directPairKey).first<any>() ?? conversation;
+      } else {
         const conversationId = id();
-        await env.AMIZOK_DB.prepare("INSERT INTO conversations (id) VALUES (?)").bind(conversationId).run();
-        await env.AMIZOK_DB.prepare("INSERT INTO conversation_members (conversation_id,user_id) VALUES (?,?),(?,?)")
-          .bind(conversationId,me,conversationId,other.id).run();
-        conversation = { id: conversationId };
+        await env.AMIZOK_DB.prepare(
+          "INSERT OR IGNORE INTO conversations (id,direct_pair_key) VALUES (?,?)"
+        ).bind(conversationId,directPairKey).run();
+        conversation = await env.AMIZOK_DB.prepare(
+          "SELECT id FROM conversations WHERE direct_pair_key=?"
+        ).bind(directPairKey).first<any>();
+        if (!conversation) return reply({ error:"CONVERSATION_CREATE_FAILED" },409);
+        if (conversation.id === conversationId) {
+          await env.AMIZOK_DB.prepare("INSERT INTO conversation_members (conversation_id,user_id) VALUES (?,?),(?,?)")
+            .bind(conversationId,me,conversationId,other.id).run();
+        }
       }
       return reply({ conversationId: conversation.id, otherHandle: other.handle }, 201);
     }
