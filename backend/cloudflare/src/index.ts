@@ -1876,8 +1876,11 @@ export default {
       if (!video?.media_key) return reply({ error:"MEDIA_NOT_FOUND" },404);
       try {
         const upstreamHeaders = storageHeaders(env);
-        if (request.headers.has("Range") && !request.headers.has("If-Range")) {
-          upstreamHeaders.set("Range", request.headers.get("Range")!);
+        // Preserve conditional byte-range requests so seeking still works
+        // when the player supplies an If-Range validator.
+        for (const name of ["Range","If-Range"]) {
+          const value = request.headers.get(name);
+          if (value) upstreamHeaders.set(name,value);
         }
         const stored = await fetch(storageObjectUrl(env, String(video.media_key)), {
           method: "GET",
