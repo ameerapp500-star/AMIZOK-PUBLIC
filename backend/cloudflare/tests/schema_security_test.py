@@ -1203,3 +1203,22 @@ for route in [
 ]:
     assert route in worker_source, f"Backend route handler missing: {route}"
 print("PASS: creator, messaging, reporting, advertiser and subscription API routes have matching Worker handlers.")
+
+
+# Report-target authorization regression: every target must exist, own-content
+# reports are rejected, and message reports require the reporter to be a
+# participant in the target conversation.
+report_handler_source = Path("src/index.ts").read_text()
+report_handler_source = report_handler_source.split('if (method === "POST" && path === "/reports")', 1)[1].split('if (method === "GET" && path === "/blocks")', 1)[0]
+for contract in [
+    'SELECT id FROM users WHERE id=?',
+    'SELECT user_id FROM videos WHERE id=? AND status=\'published\'',
+    'SELECT user_id FROM comments WHERE id=?',
+    'SELECT sender_id,conversation_id FROM messages WHERE id=?',
+    'SELECT 1 FROM conversation_members WHERE conversation_id=? AND user_id=?',
+    'MESSAGE_NOT_FOUND',
+    'MESSAGE_NOT_AVAILABLE',
+    'CANNOT_REPORT_OWN_CONTENT',
+]:
+    assert contract in report_handler_source, f"Report authorization contract missing: {contract}"
+print("PASS: report endpoints validate target existence, reject own content, and restrict message reports to conversation participants.")
