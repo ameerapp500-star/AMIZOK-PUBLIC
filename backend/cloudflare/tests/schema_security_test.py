@@ -1293,6 +1293,7 @@ ad_event_source = ad_event_source.split('const adEventMatch = path.match', 1)[1]
 assert 'SELECT c.id,c.advertiser_id FROM ad_campaigns' in ad_event_source
 assert 'if (campaign.advertiser_id === me) return reply({ ok:true,ignored:true });' in ad_event_source
 assert 'INSERT OR IGNORE INTO ad_campaign_events' in ad_event_source
+assert ad_event_source.index('if (!me) return reply({ error:"SIGN_IN_REQUIRED" },401);') < ad_event_source.index('SELECT c.id,c.advertiser_id FROM ad_campaigns')
 print("PASS: advertiser self-impressions and self-clicks are excluded; duplicate viewer events remain deduplicated.")
 
 # Report-target authorization regression: every target must exist, own-content
