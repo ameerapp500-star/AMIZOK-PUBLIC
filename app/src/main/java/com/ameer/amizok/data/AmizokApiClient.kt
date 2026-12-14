@@ -12,6 +12,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import okio.BufferedSink
 import okio.source
 import org.json.JSONArray
@@ -375,71 +376,80 @@ class AmizokApiClient(context: Context) {
     suspend fun deleteStory(storyId: String): JSONObject =
         execute("/stories/${enc(storyId)}", "DELETE", jsonBody(JSONObject()))
 
-    suspend fun uploadAdvertiserMedia(uri: Uri): JSONObject = withContext(Dispatchers.IO) {
+    private suspend fun uploadMediaUri(
+        uri: Uri,
+        path: String,
+        maxBytes: Long,
+        defaultMime: String,
+        allowedMimes: Set<String>,
+        tooLargeMessage: String,
+        readErrorMessage: String,
+        invalidMimeMessage: String
+    ): JSONObject = withContext(Dispatchers.IO) {
         ensureConfigured()
-        val descriptor = appContext.contentResolver.openAssetFileDescriptor(uri, "r")
-            ?: throw IOException("تعذر فتح ملف الإعلان")
-        val length = descriptor.use { it.length }
-        if (length <= 0L || length > 30L * 1024L * 1024L) {
-            throw IOException("حجم ملف الإعلان يجب ألا يتجاوز 30 ميغابايت")
-        }
-        val mime = appContext.contentResolver.getType(uri) ?: "image/jpeg"
-        if (mime !in setOf("image/jpeg","image/png","image/webp","video/mp4","video/webm","video/quicktime")) {
-            throw IOException("صيغة صورة أو فيديو الإعلان غير مدعومة")
-        }
-        val body = object : RequestBody() {
-            override fun contentType() = mime.toMediaType()
-            override fun contentLength() = length
-            override fun writeTo(sink: BufferedSink) {
-                val input = appContext.contentResolver.openInputStream(uri)
-                    ?: throw IOException("تعذر قراءة ملف الإعلان")
-                input.use { sink.writeAll(it.source()) }
+        val mime = (appContext.contentResolver.getType(uri) ?: defaultMime)
+            .lowercase()
+            .substringBefore(';')
+        if (mime !in allowedMimes) throw IOException(invalidMimeMessage)
+
+        // Photo Picker providers may not expose AssetFileDescriptor.length.
+        // Stage the selected content once to guarantee an exact HTTP Content-Length.
+        val stagedFile = java.io.File.createTempFile("amizok-upload-", ".bin", appContext.cacheDir)
+        try {
+            var totalBytes = 0L
+            val input = appContext.contentResolver.openInputStream(uri)
+                ?: throw IOException(readErrorMessage)
+            input.use { source ->
+                stagedFile.outputStream().buffered().use { destination ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        totalBytes += count
+                        if (totalBytes > maxBytes) throw IOException(tooLargeMessage)
+                        destination.write(buffer, 0, count)
+                    }
+                }
             }
+            if (totalBytes <= 0L) throw IOException("الملف المحدد فارغ أو تعذرت قراءته.")
+            execute(path, "POST", stagedFile.asRequestBody(mime.toMediaType()))
+        } finally {
+            stagedFile.delete()
         }
-        execute("/advertiser/media","POST",body)
     }
 
-    suspend fun uploadStory(uri: Uri, caption: String = ""): JSONObject = withContext(Dispatchers.IO) {
-        ensureConfigured()
-        val descriptor = appContext.contentResolver.openAssetFileDescriptor(uri, "r")
-            ?: throw IOException("تعذر فتح ملف القصة")
-        val length = descriptor.use { it.length }
-        if (length <= 0L || length > 30L * 1024L * 1024L) {
-            throw IOException("حجم القصة يجب أن يكون أقل من 30 ميغابايت")
-        }
-        val mime = appContext.contentResolver.getType(uri) ?: "image/jpeg"
-        if (mime !in setOf("image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "video/quicktime")) {
-            throw IOException("صيغة القصة غير مدعومة")
-        }
-        val body = object : RequestBody() {
-            override fun contentType() = mime.toMediaType()
-            override fun contentLength() = length
-            override fun writeTo(sink: BufferedSink) {
-                val input = appContext.contentResolver.openInputStream(uri)
-                    ?: throw IOException("تعذر قراءة ملف القصة")
-                input.use { sink.writeAll(it.source()) }
-            }
-        }
-        execute("/stories/upload?caption=${enc(caption)}", "POST", body)
-    }
+    suspend fun uploadAdvertiserMedia(uri: Uri): JSONObject = uploadMediaUri(
+        uri = uri,
+        path = "/advertiser/media",
+        maxBytes = 30L * 1024L * 1024L,
+        defaultMime = "image/jpeg",
+        allowedMimes = setOf("image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "video/quicktime"),
+        tooLargeMessage = "حجم ملف الإعلان يجب ألا يتجاوز 30 ميغابايت.",
+        readErrorMessage = "تعذر قراءة ملف الإعلان.",
+        invalidMimeMessage = "صيغة صورة أو فيديو الإعلان غير مدعومة."
+    )
 
-    suspend fun uploadImage(uri: Uri, caption: String, visibility: String = "public"): JSONObject = withContext(Dispatchers.IO) {
-        ensureConfigured()
-        val descriptor = appContext.contentResolver.openAssetFileDescriptor(uri, "r") ?: throw IOException("تعذر فتح الصورة")
-        val length = descriptor.use { it.length }
-        if (length <= 0L || length > 10L * 1024L * 1024L) throw IOException("حجم الصورة يجب ألا يتجاوز 10 ميغابايت")
-        val mime = appContext.contentResolver.getType(uri) ?: "image/jpeg"
-        if (mime !in setOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/avif")) throw IOException("صيغة الصورة غير مدعومة؛ استخدم JPG أو PNG أو WebP أو HEIC")
-        val body = object : RequestBody() {
-            override fun contentType() = mime.toMediaType()
-            override fun contentLength() = length
-            override fun writeTo(sink: BufferedSink) {
-                val input = appContext.contentResolver.openInputStream(uri) ?: throw IOException("تعذر قراءة الصورة")
-                input.use { sink.writeAll(it.source()) }
-            }
-        }
-        execute("/videos/upload?caption=${enc(caption)}&visibility=${enc(visibility)}&duration_ms=0", "POST", body)
-    }
+    suspend fun uploadStory(uri: Uri, caption: String = ""): JSONObject = uploadMediaUri(
+        uri = uri,
+        path = "/stories/upload?caption=${enc(caption)}",
+        maxBytes = 30L * 1024L * 1024L,
+        defaultMime = "image/jpeg",
+        allowedMimes = setOf("image/jpeg", "image/png", "image/webp", "video/mp4", "video/webm", "video/quicktime"),
+        tooLargeMessage = "حجم القصة يجب أن يكون أقل من 30 ميغابايت.",
+        readErrorMessage = "تعذر قراءة ملف القصة.",
+        invalidMimeMessage = "صيغة القصة غير مدعومة."
+    )
+
+    suspend fun uploadImage(uri: Uri, caption: String, visibility: String = "public"): JSONObject = uploadMediaUri(
+        uri = uri,
+        path = "/videos/upload?caption=${enc(caption)}&visibility=${enc(visibility)}&duration_ms=0",
+        maxBytes = 10L * 1024L * 1024L,
+        defaultMime = "image/jpeg",
+        allowedMimes = setOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/avif"),
+        tooLargeMessage = "حجم الصورة يجب ألا يتجاوز 10 ميغابايت.",
+        readErrorMessage = "تعذر قراءة الصورة.",
+        invalidMimeMessage = "صيغة الصورة غير مدعومة؛ استخدم JPG أو PNG أو WebP أو HEIC."
+    )
 
     private fun readBoundedImageBytes(input: java.io.InputStream): ByteArray {
         val maxBytes = 20 * 1024 * 1024
@@ -492,30 +502,16 @@ class AmizokApiClient(context: Context) {
         caption: String,
         visibility: String = "public",
         durationMs: Long = 0
-    ): JSONObject = withContext(Dispatchers.IO) {
-        ensureConfigured()
-        val descriptor = appContext.contentResolver.openAssetFileDescriptor(uri, "r")
-            ?: throw IOException("تعذر فتح ملف الفيديو")
-        val length = descriptor.use { it.length }
-        if (length <= 0L || length > 50L * 1024L * 1024L) {
-            throw IOException("حجم الفيديو يجب أن يكون أقل من 50 ميغابايت")
-        }
-        val mime = appContext.contentResolver.getType(uri) ?: "video/mp4"
-        if (mime !in setOf("video/mp4", "video/webm", "video/quicktime")) {
-            throw IOException("صيغة الفيديو غير مدعومة")
-        }
-        val query = "?caption=${enc(caption)}&visibility=${enc(visibility)}&duration_ms=$durationMs"
-        val body = object : RequestBody() {
-            override fun contentType() = mime.toMediaType()
-            override fun contentLength() = length
-            override fun writeTo(sink: BufferedSink) {
-                val input = appContext.contentResolver.openInputStream(uri)
-                    ?: throw IOException("تعذر قراءة الفيديو")
-                input.use { sink.writeAll(it.source()) }
-            }
-        }
-        execute("/videos/upload$query", "POST", body)
-    }
+    ): JSONObject = uploadMediaUri(
+        uri = uri,
+        path = "/videos/upload?caption=${enc(caption)}&visibility=${enc(visibility)}&duration_ms=$durationMs",
+        maxBytes = 50L * 1024L * 1024L,
+        defaultMime = "video/mp4",
+        allowedMimes = setOf("video/mp4", "video/webm", "video/quicktime"),
+        tooLargeMessage = "حجم الفيديو يجب أن يكون أقل من 50 ميغابايت.",
+        readErrorMessage = "تعذر قراءة الفيديو.",
+        invalidMimeMessage = "صيغة الفيديو غير مدعومة."
+    )
 
     private fun parseVideos(array: JSONArray): List<VideoItem> =
         (0 until array.length()).mapNotNull { index ->
