@@ -921,6 +921,20 @@ assert '"/account": { bucket: "account_delete", limit: 3, windowSeconds: 86400' 
 assert 'bucket: "video_delete", limit: 20, windowSeconds: 3600' in worker_source
 assert '"/notifications": { bucket: "notification_delete", limit: 10, windowSeconds: 600' in worker_source
 assert 'bucket: "story_views", limit: 240, windowSeconds: 3600' in worker_source
+
+# Additional high-risk mutations must remain throttled per actor.
+assert '"\\/reports": { bucket: "reports", limit: 10, windowSeconds: 3600' in worker_source
+assert '"\\/blocks": { bucket: "block_changes", limit: 30, windowSeconds: 3600' in worker_source
+assert '"\\/follow": { bucket: "follow_change", limit: 50, windowSeconds: 3600' in worker_source
+assert '"\\/videos/upload": { bucket: "video_upload", limit: 15, windowSeconds: 3600' in worker_source
+assert '"\\/stories/upload": { bucket: "story_upload", limit: 20, windowSeconds: 3600' in worker_source
+assert 'bucket: "video_views", limit: 240, windowSeconds: 3600' in worker_source
+assert 'bucket: "ad_events", limit: 120, windowSeconds: 3600' in worker_source
+assert 'bucket: "comment_delete", limit: 30, windowSeconds: 3600' in worker_source
+assert 'const actor = await rateLimitActor(request, policy.byUser ? me : null);' in worker_source
+assert 'const status = await consumeRateLimit(env, policy.bucket, actor, policy.limit, policy.windowSeconds);' in worker_source
+assert 'retryAfter: status.retryAfter' in worker_source
+
 assert 'if (method !== "POST" && method !== "DELETE") return null;' in worker_source
 assert "SELECT id,coins,recipient_id,gift_code FROM wallet_transactions WHERE sender_id=? AND idempotency_key=?" in worker_source
 assert 'error:"IDEMPOTENCY_KEY_REUSED"' in worker_source
