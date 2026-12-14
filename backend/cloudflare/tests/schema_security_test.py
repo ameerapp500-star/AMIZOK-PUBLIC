@@ -371,9 +371,32 @@ inbox = db.execute("""
         WHERE cm.conversation_id=c.id AND cm.user_id<>? LIMIT 1) AS other_display_name
     FROM conversations c JOIN conversation_members mine ON mine.conversation_id=c.id
     WHERE mine.user_id=?
+      AND NOT EXISTS (
+        SELECT 1 FROM conversation_members other_member
+        JOIN blocks b ON
+          (b.blocker_id=mine.user_id AND b.blocked_id=other_member.user_id)
+          OR (b.blocker_id=other_member.user_id AND b.blocked_id=mine.user_id)
+        WHERE other_member.conversation_id=c.id AND other_member.user_id<>mine.user_id
+      )
     ORDER BY COALESCE(last_message_at,c.created_at) DESC LIMIT 100
 """,("viewer","viewer","viewer")).fetchone()
 assert inbox[0] == "conversation_1" and inbox[2] == "hello" and inbox[4] == "public_owner", inbox
+db.execute("INSERT INTO blocks (blocker_id,blocked_id) VALUES ('owner_public','viewer')")
+blocked_inbox = db.execute("""
+    SELECT c.id,
+      (SELECT m.body FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message
+    FROM conversations c JOIN conversation_members mine ON mine.conversation_id=c.id
+    WHERE mine.user_id=?
+      AND NOT EXISTS (
+        SELECT 1 FROM conversation_members other_member
+        JOIN blocks b ON
+          (b.blocker_id=mine.user_id AND b.blocked_id=other_member.user_id)
+          OR (b.blocker_id=other_member.user_id AND b.blocked_id=mine.user_id)
+        WHERE other_member.conversation_id=c.id AND other_member.user_id<>mine.user_id
+      )
+""",("viewer",)).fetchall()
+assert blocked_inbox == [], blocked_inbox
+db.execute("DELETE FROM blocks WHERE blocker_id='owner_public' AND blocked_id='viewer'")
 message_rows = db.execute(
     "SELECT m.id,m.sender_id,m.body,m.created_at,u.handle,u.display_name FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.conversation_id=? ORDER BY m.created_at DESC LIMIT ?",
     ("conversation_1",50),
@@ -1606,6 +1629,15 @@ for contract in [
 assert account_delete_source.index("INSERT OR IGNORE INTO media_deletion_queue") < account_delete_source.index("DELETE FROM users WHERE id=?")
 assert "if (!reauthenticated) return reply({ error:" in account_delete_source
 print("PASS: account deletion requires fresh identity proof and queues owned media before account cascade.")
+
+# Inbox previews must be hidden for either-direction blocks, not merely message reads.
+inbox_worker_source = Path("src/index.ts").read_text().split('if (method === "GET" && path === "/conversations")', 1)[1].split('const conversationDeleteMatch', 1)[0]
+assert "AND NOT EXISTS (" in inbox_worker_source
+assert "JOIN blocks b ON" in inbox_worker_source
+assert "b.blocker_id=mine.user_id AND b.blocked_id=other_member.user_id" in inbox_worker_source
+assert "b.blocker_id=other_member.user_id AND b.blocked_id=mine.user_id" in inbox_worker_source
+print("PASS: inbox hides conversation previews when either participant blocks the other.")
+
 
 # Private-story media and viewer lists must be gated before any media access or analytics response.
 story_route_source = Path("src/index.ts").read_text().split("const storyMatch = path.match", 1)[1].split('if (method === "GET" && path === "/subscription-plans")', 1)[0]
