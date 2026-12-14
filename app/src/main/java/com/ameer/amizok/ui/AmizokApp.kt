@@ -3271,6 +3271,8 @@ private fun ProfilePage(
     var showOfflineVideos by remember { mutableStateOf(false) }
     var showQrCode by remember { mutableStateOf(false) }
     var showProfileSettings by remember { mutableStateOf(false) }
+    var showHelpCenter by remember { mutableStateOf(false) }
+    var showLegalInfo by remember { mutableStateOf(false) }
     var showStorageManager by remember { mutableStateOf(false) }
     var storageCacheBytes by remember { mutableStateOf(0L) }
     var clearingCache by remember { mutableStateOf(false) }
@@ -4540,7 +4542,34 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                             Surface(color = Color(0xFF111923), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF263B49))) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
                                     listOf("الإبلاغ عن مشكلة", "مركز المساعدة", "الشروط والسياسات").forEachIndexed { index, label ->
-                                        Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Row(
+                                            Modifier.fillMaxWidth().clickable {
+                                                when (index) {
+                                                    0 -> {
+                                                        val reportIntent = Intent(Intent.ACTION_SEND).apply {
+                                                            type = "text/plain"
+                                                            putExtra(Intent.EXTRA_SUBJECT, "بلاغ عن مشكلة في AMIZOK")
+                                                            putExtra(
+                                                                Intent.EXTRA_TEXT,
+                                                                "أواجه مشكلة في تطبيق AMIZOK.\n\nإصدار التطبيق: ${com.ameer.amizok.BuildConfig.VERSION_NAME}\nإصدار Android: ${android.os.Build.VERSION.RELEASE}\n\nوصف المشكلة:\n"
+                                                            )
+                                                        }
+                                                        runCatching {
+                                                            context.startActivity(Intent.createChooser(reportIntent, "إرسال بلاغ عن مشكلة"))
+                                                        }
+                                                    }
+                                                    1 -> {
+                                                        showProfileSettings = false
+                                                        showHelpCenter = true
+                                                    }
+                                                    2 -> {
+                                                        showProfileSettings = false
+                                                        showLegalInfo = true
+                                                    }
+                                                }
+                                            }.padding(vertical = 13.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
                                             Text(listOf("△", "ⓘ", "▤")[index], color = Color.White, fontSize = 19.sp, modifier = Modifier.width(34.dp))
                                             Text(label, color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
                                             Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
@@ -4616,6 +4645,31 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                 dismissButton = {
                     TextButton(enabled = !clearingCache, onClick = { showStorageManager = false }) { Text("إغلاق") }
                 }
+            )
+        }
+        if (showHelpCenter) {
+            AlertDialog(
+                onDismissRequest = { showHelpCenter = false },
+                title = { Text("مركز المساعدة") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("إذا واجهت مشكلة في تسجيل الدخول، تأكد من اتصال الإنترنت ثم أعد المحاولة.")
+                        Text("إذا تعذر رفع صورة أو فيديو، تحقق من صلاحية الوصول للصور والفيديوهات ومن حجم الملف.")
+                        Text("إذا واجهت مشكلة في تشغيل فيديو، جرّب الاتصال بشبكة مستقرة ثم أعد فتح التطبيق.")
+                        Text("لإرسال تفاصيل مشكلة جديدة، استخدم خيار «الإبلاغ عن مشكلة» من الإعدادات.")
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showHelpCenter = false }) { Text("إغلاق") } }
+            )
+        }
+        if (showLegalInfo) {
+            AlertDialog(
+                onDismissRequest = { showLegalInfo = false },
+                title = { Text("الشروط والسياسات") },
+                text = {
+                    Text("استخدم AMIZOK باحترام وشارك محتوى تملك حق نشره. يُمنع انتحال الهوية أو المضايقة أو نشر المحتوى غير القانوني. قد تتم مراجعة البلاغات واتخاذ إجراءات على الحسابات المخالفة. احمِ كلمة مرورك ومعلوماتك الشخصية.")
+                },
+                confirmButton = { TextButton(onClick = { showLegalInfo = false }) { Text("إغلاق") } }
             )
         }
         if (showDeleteAccountDialog) {
