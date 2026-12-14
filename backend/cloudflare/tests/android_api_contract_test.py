@@ -70,6 +70,17 @@ if missing:
 print(f"PASS: {len(CONTRACTS)} Android-to-Worker API route contracts are present.")
 
 
+# Advertiser payment idempotency binds the key to the complete audited payment payload.
+for marker in [
+    "prior.reference !== reference",
+    "prior.note !== note",
+    "prior.received_by !== me",
+    "prior.campaign_id !== campaignId",
+    "Number(prior.amount_iqd) !== amount",
+]:
+    assert marker in WORKER, f"Advertiser payment retry fingerprint missing: {marker}"
+print("PASS: advertiser payment retries reject changed audit details or a different admin actor.")
+
 # Authentication/session and monetization safety contracts.
 # These are source-level regression checks; device/provider integration is
 # deliberately left to the final end-to-end test stage.
