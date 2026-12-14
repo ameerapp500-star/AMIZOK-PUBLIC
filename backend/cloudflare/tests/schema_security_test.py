@@ -946,6 +946,8 @@ assert 'if (method === "DELETE" && path === "/notifications")' in worker_source
 assert 'DELETE FROM notifications WHERE recipient_id=?' in worker_source
 android_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt").read_text()
 api_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
+assert '"UNAUTHORIZED", "SIGN_IN_REQUIRED"' in api_source
+assert "انتهت جلسة الدخول أو لم تعد صالحة" in api_source
 assert '"/wallet?before=${enc(beforeCreatedAt)}&beforeId=${enc(beforeId)}"' in api_source
 assert '"/notifications?before=${enc(beforeCreatedAt)}&beforeId=${enc(beforeId)}"' in api_source
 assert "val notificationPage = api.notificationsPage()" in android_source
