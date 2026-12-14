@@ -2122,9 +2122,13 @@ export default {
     if (method === "GET" && path === "/blocks") {
       if (!me) return reply({ error: "UNAUTHORIZED" }, 401);
       const rows = await env.AMIZOK_DB.prepare(
-        "SELECT u.id, u.handle, u.display_name, u.avatar_url, b.created_at FROM blocks b JOIN users u ON u.id=b.blocked_id WHERE b.blocker_id=? ORDER BY b.created_at DESC LIMIT 200"
+        "SELECT u.id, u.handle, u.display_name, u.avatar_key, b.created_at FROM blocks b JOIN users u ON u.id=b.blocked_id WHERE b.blocker_id=? ORDER BY b.created_at DESC LIMIT 200"
       ).bind(me).all<any>();
-      return reply({ users: rows.results ?? [] });
+      const users = (rows.results ?? []).map((user:any) => {
+        const { avatar_key, ...publicUser } = user;
+        return { ...publicUser, avatar_url: avatar_key ? "/users/" + user.handle + "/avatar" : null };
+      });
+      return reply({ users });
     }
 
     if (method === "POST" && path === "/blocks") {
