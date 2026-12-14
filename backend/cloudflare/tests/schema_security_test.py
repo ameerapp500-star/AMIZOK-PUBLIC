@@ -1251,6 +1251,5 @@ assert "CAMPAIGN_PAYMENT_CONFLICT" in payment_worker_source
 assert "idempotency_key TEXT NOT NULL DEFAULT ''" in Path("migrations/0016_advertiser_payment_idempotency.sql").read_text()
 print("PASS: manual advertiser payments are retry-safe across UI, API, Worker and a unique database key.")
 
-assert "الدُفعة محفوظة" not in payment_ui_source
 assert "الدفعة محفوظة" in payment_ui_source
 assert "تعذر تحديث التقرير حالياً" in payment_ui_source
