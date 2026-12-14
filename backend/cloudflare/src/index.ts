@@ -1141,10 +1141,30 @@ export default {
       const avatarKey = "avatars/" + me + "/" + id() + "." + extension;
       const previous = await env.AMIZOK_DB.prepare("SELECT avatar_key FROM users WHERE id=?").bind(me).first<any>();
       try {
+        // Enforce the actual avatar stream length, not only the client-supplied
+        // Content-Length, and keep memory bounded to the 5 MiB avatar limit.
+        const avatarReader = request.body!.getReader();
+        const avatarBytes = new Uint8Array(size);
+        let receivedBytes = 0;
+        try {
+          while (true) {
+            const chunk = await avatarReader.read();
+            if (chunk.done) break;
+            if (receivedBytes + chunk.value.byteLength > size || receivedBytes + chunk.value.byteLength > 5 * 1024 * 1024) {
+              await avatarReader.cancel().catch(() => {});
+              throw new Error("AVATAR_UPLOAD_SIZE_MISMATCH");
+            }
+            avatarBytes.set(chunk.value, receivedBytes);
+            receivedBytes += chunk.value.byteLength;
+          }
+        } finally {
+          avatarReader.releaseLock();
+        }
+        if (receivedBytes !== size) throw new Error("AVATAR_UPLOAD_SIZE_MISMATCH");
         const stored = await fetch(storageObjectUrl(env,avatarKey), {
           method:"POST",
           headers:(() => { const h=storageHeaders(env,contentType); h.set("x-upsert","false"); h.set("cache-control","3600"); return h; })(),
-          body:request.body
+          body:avatarBytes
         });
         if (!stored.ok) throw new Error("AVATAR_STORAGE_UPLOAD_FAILED");
         await env.AMIZOK_DB.prepare("UPDATE users SET avatar_key=? WHERE id=?").bind(avatarKey,me).run();
