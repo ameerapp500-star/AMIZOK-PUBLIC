@@ -3580,7 +3580,7 @@ private fun ProfilePage(
         offlineError?.let { Text(it, color = Color(0xFFFFB86B), fontSize = 11.sp) }
         Surface(
             modifier = Modifier.fillMaxWidth().padding(top = 18.dp)
-                .clickable { showCreatorTools = !showCreatorTools },
+                .clickable { showCreatorTools = true },
             color = Color(0xFF101923),
             shape = RoundedCornerShape(16.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF294553))
@@ -3601,6 +3601,31 @@ private fun ProfilePage(
             }
         }
         if (showCreatorTools) {
+            Dialog(
+                onDismissRequest = { showCreatorTools = false },
+                properties = DialogProperties(usePlatformDefaultWidth = false)
+            ) {
+                Surface(Modifier.fillMaxSize(), color = Color(0xFF080B10), shape = RoundedCornerShape(0.dp)) {
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                            .padding(horizontal = 18.dp, vertical = 14.dp)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                "‹",
+                                color = Color.White,
+                                fontSize = 30.sp,
+                                modifier = Modifier.clickable { showCreatorTools = false }.padding(horizontal = 8.dp)
+                            )
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("AMIZOK", color = Color(0xFF36E8E3), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                                Text("استوديو المنشئ", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.width(36.dp))
+                        }
         if (apiConfigured && api.isSignedIn) {
             Spacer(Modifier.height(10.dp))
             Row(
@@ -3888,6 +3913,9 @@ private fun ProfilePage(
                 Text("الخطة: ${it.optString("title")} • ${it.optInt("monthly_price_minor") / 100.0} USD شهرياً", color = Color.LightGray, fontSize = 11.sp)
             }
         }
+                    }
+                }
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text("حساب خاص", color = Color.White, modifier = Modifier.weight(1f))
