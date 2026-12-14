@@ -104,6 +104,19 @@ class AmizokApiClient(context: Context) {
     fun clearAdPaymentIdempotencyKey(campaignId: String, amountIqd: Int, method: String, key: String) =
         clearPendingOperationIdempotencyKey("ad-payment:$campaignId", "$amountIqd:$method", key)
 
+    fun giftIdempotencyKey(recipientHandle: String, giftCode: String): String =
+        pendingOperationIdempotencyKey(
+            "wallet-gift",
+            "${recipientHandle.removePrefix("@").trim().lowercase()}:$giftCode"
+        )
+
+    fun clearGiftIdempotencyKey(recipientHandle: String, giftCode: String, key: String) =
+        clearPendingOperationIdempotencyKey(
+            "wallet-gift",
+            "${recipientHandle.removePrefix("@").trim().lowercase()}:$giftCode",
+            key
+        )
+
     suspend fun register(handle: String, displayName: String, email: String?, password: String): JSONObject {
         val payload = JSONObject()
             .put("handle", handle)
