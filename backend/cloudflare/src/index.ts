@@ -1719,7 +1719,7 @@ export default {
       const beforeCreatedAt=String(url.searchParams.get("before") ?? "");
       const beforeId=String(url.searchParams.get("beforeId") ?? "");
       const hasCursor=beforeCreatedAt.length>0 && beforeCreatedAt.length<=40 && beforeId.length>0 && beforeId.length<=128;
-      const notificationSql="SELECT n.id,n.kind,n.entity_id,n.is_read,n.created_at,u.handle,u.display_name FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.recipient_id=?";
+      const notificationSql="SELECT n.id,n.kind,n.entity_id,n.is_read,n.created_at,u.handle,u.display_name FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.recipient_id=? AND (n.actor_id IS NULL OR NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=n.recipient_id AND b.blocked_id=n.actor_id) OR (b.blocker_id=n.actor_id AND b.blocked_id=n.recipient_id)))";
       const rows=hasCursor
         ? await env.AMIZOK_DB.prepare(notificationSql+" AND (n.created_at<? OR (n.created_at=? AND n.id<?)) ORDER BY n.created_at DESC,n.id DESC LIMIT ?")
             .bind(me,beforeCreatedAt,beforeCreatedAt,beforeId,limit+1).all()
