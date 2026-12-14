@@ -1328,3 +1328,28 @@ assert "if (!member) return reply({ ok:true,alreadyDeleted:true });" in conversa
 assert "DELETE FROM conversation_members WHERE conversation_id=? AND user_id=?" in conversation_delete_source
 assert "DELETE FROM conversations WHERE id=? AND NOT EXISTS" in conversation_delete_source
 print("PASS: conversation deletion is safe to retry and only removes the current user's membership.")
+
+
+# Android retry keys must survive Activity recreation and process death. The
+# client stores only a hashed operation fingerprint and random idempotency key,
+# never the private message body or payment details.
+api_client_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
+message_ui_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt").read_text()
+advertiser_ui_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AdvertiserDashboard.kt").read_text()
+for contract in [
+    'getSharedPreferences("amizok_pending_operations", Context.MODE_PRIVATE)',
+    'MessageDigest.getInstance("SHA-256")',
+    'preferences.edit().putString(storageKey, created).commit()',
+    'fun messageIdempotencyKey(conversationId: String, body: String)',
+    'fun clearMessageIdempotencyKey(conversationId: String, body: String, key: String)',
+    'fun adPaymentIdempotencyKey(campaignId: String, amountIqd: Int, method: String)',
+    'fun clearAdPaymentIdempotencyKey(campaignId: String, amountIqd: Int, method: String, key: String)',
+]:
+    assert contract in api_client_source, f"Persistent retry-key contract missing: {contract}"
+assert 'api.messageIdempotencyKey(conversationId,body)' in message_ui_source
+assert 'api.clearMessageIdempotencyKey(conversationId,body,clientMessageId)' in message_ui_source
+assert 'pendingMessageAttempt' not in message_ui_source
+assert 'api.adPaymentIdempotencyKey(id,amountNow,paymentMethod)' in advertiser_ui_source
+assert 'api.clearAdPaymentIdempotencyKey(id,amountNow,paymentMethod,idempotencyKey)' in advertiser_ui_source
+assert 'paymentAttempts' not in advertiser_ui_source
+print("PASS: Android message and advertiser-payment idempotency keys persist across app restarts without persisting message text or payment details.")
