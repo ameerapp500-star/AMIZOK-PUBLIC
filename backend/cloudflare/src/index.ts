@@ -1267,7 +1267,18 @@ export default {
       }
       const b = await bodyJson(request);
       const messageBody = String(b?.body ?? "").trim();
+      const clientMessageId = String(b?.clientMessageId ?? "");
       if (!messageBody || messageBody.length > 4000) return reply({ error: "MESSAGE_INVALID" }, 400);
+      if (!/^[A-Za-z0-9_-]{12,80}$/.test(clientMessageId)) return reply({ error:"MESSAGE_IDEMPOTENCY_KEY_INVALID" },400);
+      const prior = await env.AMIZOK_DB.prepare(
+        "SELECT id,conversation_id,body FROM messages WHERE sender_id=? AND client_message_id=?"
+      ).bind(me,clientMessageId).first<any>();
+      if (prior) {
+        if (prior.conversation_id !== conversationId || prior.body !== messageBody) {
+          return reply({ error:"MESSAGE_IDEMPOTENCY_KEY_REUSED" },409);
+        }
+        return reply({ ok:true,duplicate:true,id:prior.id },200);
+      }
       const recipient = await env.AMIZOK_DB.prepare(
         "SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>? LIMIT 1"
       ).bind(conversationId,me).first<any>();
@@ -1278,8 +1289,8 @@ export default {
       if (blocked) return reply({ error: "MESSAGING_UNAVAILABLE" }, 403);
       const messageId = id();
       await env.AMIZOK_DB.batch([
-        env.AMIZOK_DB.prepare("INSERT INTO messages (id,conversation_id,sender_id,body) VALUES (?,?,?,?)")
-          .bind(messageId,conversationId,me,messageBody),
+        env.AMIZOK_DB.prepare("INSERT INTO messages (id,conversation_id,sender_id,body,client_message_id) VALUES (?,?,?,?,?)")
+          .bind(messageId,conversationId,me,messageBody,clientMessageId),
         env.AMIZOK_DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) VALUES (?,?,?,?,?)")
           .bind(id(),recipient.user_id,me,"message",conversationId)
       ]);
