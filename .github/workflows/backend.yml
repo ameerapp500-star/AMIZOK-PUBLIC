@@ -9,7 +9,7 @@ on:
       - 'app/src/main/java/com/ameer/amizok/ui/**'
       - '.github/workflows/backend.yml'
   pull_request:
-    branches: [ main ]
+    branches: [ main, amizok-six-screens-google-auth-audit ]
     paths:
       - 'backend/cloudflare/**'
       - 'app/src/main/java/com/ameer/amizok/data/**'
