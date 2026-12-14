@@ -526,7 +526,13 @@ fun AmizokApp() {
                     else {
                         if (willLike) liked.add(id) else liked.remove(id)
                         if (api.isConfigured && id.toLongOrNull() == null && !id.startsWith("local-")) {
-                            scope.launch { apiRequestResult { api.like(id,willLike) }.onFailure { notice = it.message ?: "تعذر تحديث الإعجاب." } }
+                            scope.launch {
+                                apiRequestResult { api.like(id,willLike) }
+                                    .onFailure {
+                                        if (willLike) liked.remove(id) else liked.add(id)
+                                        notice = it.message ?: "تعذر تحديث الإعجاب؛ أعدنا الحالة السابقة."
+                                    }
+                            }
                         }
                     }
                 },
@@ -537,7 +543,18 @@ fun AmizokApp() {
                         if (willSave) saved.add(id) else saved.remove(id)
                         if (savedMode && !willSave) savedFeed.removeAll { it.id == id }
                         if (api.isConfigured && id.toLongOrNull() == null && !id.startsWith("local-")) {
-                            scope.launch { apiRequestResult { api.save(id,willSave) }.onFailure { notice = it.message ?: "تعذر تحديث المحفوظات." } }
+                            scope.launch {
+                                apiRequestResult { api.save(id,willSave) }
+                                    .onFailure {
+                                        if (willSave) saved.remove(id) else saved.add(id)
+                                        if (savedMode && !willSave) {
+                                            videos.firstOrNull { it.id == id }?.let { item ->
+                                                if (savedFeed.none { it.id == id }) savedFeed.add(item)
+                                            }
+                                        }
+                                        notice = it.message ?: "تعذر تحديث المحفوظات؛ أعدنا الحالة السابقة."
+                                    }
+                            }
                         }
                     }
                 },
@@ -548,7 +565,13 @@ fun AmizokApp() {
                     else {
                         if (willFollow) followed.add(handle) else followed.remove(handle)
                         if (api.isConfigured && handle != "@my_account") {
-                            scope.launch { apiRequestResult { api.follow(handle,willFollow) }.onFailure { notice = it.message ?: "تعذر تحديث المتابعة." } }
+                            scope.launch {
+                                apiRequestResult { api.follow(handle,willFollow) }
+                                    .onFailure {
+                                        if (willFollow) followed.remove(handle) else followed.add(handle)
+                                        notice = it.message ?: "تعذر تحديث المتابعة؛ أعدنا الحالة السابقة."
+                                    }
+                            }
                         }
                     }
                 },
