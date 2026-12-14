@@ -518,10 +518,12 @@ export default {
       const contactPhone = String(b?.contactPhone ?? "").trim();
       const targetProvince = String(b?.targetProvince ?? "all_iraq");
       const packageDays = Number(b?.packageDays);
+      const idempotencyKey = String(b?.idempotencyKey ?? "");
       if (title.length < 3 || title.length > 100 || description.length > 1000 ||
           !["image","video"].includes(mediaType) || (!mediaUrl && !ownedMediaMatch) || rawMediaUrl.length > 1000 ||
           (String(b?.destinationUrl ?? "").trim() && !destinationUrl) ||
-          contactPhone.length > 24 || !iraqiProvinces.has(targetProvince) || ![7,15,30].includes(packageDays)) {
+          contactPhone.length > 24 || !iraqiProvinces.has(targetProvince) || ![7,15,30].includes(packageDays) ||
+          !/^[A-Za-z0-9_-]{12,80}$/.test(idempotencyKey)) {
         return reply({ error:"CAMPAIGN_DETAILS_INVALID" },400);
       }
       if (ownedMediaMatch) {
@@ -530,11 +532,36 @@ export default {
         if (!owned || owned.media_type !== mediaType) return reply({ error:"AD_MEDIA_NOT_OWNED" },403);
       }
       const campaignMediaUrl = ownedMediaMatch ? rawMediaUrl : mediaUrl;
+      const matchesCampaignRequest = (prior:any) => prior &&
+        prior.title === title && prior.description === description && prior.media_type === mediaType &&
+        prior.media_url === campaignMediaUrl && prior.destination_url === (destinationUrl ?? "") &&
+        prior.contact_phone === contactPhone && prior.target_province === targetProvince &&
+        Number(prior.package_days) === packageDays;
+      const prior = await env.AMIZOK_DB.prepare(
+        "SELECT id,title,description,media_type,media_url,destination_url,contact_phone,target_province,package_days,status FROM ad_campaigns WHERE advertiser_id=? AND idempotency_key=?"
+      ).bind(me,idempotencyKey).first<any>();
+      if (prior) {
+        if (!matchesCampaignRequest(prior)) {
+          return reply({ error:"IDEMPOTENCY_KEY_REUSED",message:"مفتاح الطلب مستخدم لحملة مختلفة." },409);
+        }
+        return reply({ ok:true,duplicate:true,campaignId:prior.id,status:prior.status },200);
+      }
       const campaignId = id();
-      await env.AMIZOK_DB.prepare(`
-        INSERT INTO ad_campaigns (id,advertiser_id,title,description,media_type,media_url,destination_url,contact_phone,target_province,package_days)
-        VALUES (?,?,?,?,?,?,?,?,?,?)
-      `).bind(campaignId,me,title,description,mediaType,campaignMediaUrl,destinationUrl,contactPhone,targetProvince,packageDays).run();
+      const inserted = await env.AMIZOK_DB.prepare(`
+        INSERT OR IGNORE INTO ad_campaigns
+          (id,advertiser_id,title,description,media_type,media_url,destination_url,contact_phone,target_province,package_days,idempotency_key)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)
+      `).bind(campaignId,me,title,description,mediaType,campaignMediaUrl,destinationUrl ?? "",contactPhone,targetProvince,packageDays,idempotencyKey).run();
+      if (!Number(inserted.meta?.changes ?? 0)) {
+        const concurrent = await env.AMIZOK_DB.prepare(
+          "SELECT id,title,description,media_type,media_url,destination_url,contact_phone,target_province,package_days,status FROM ad_campaigns WHERE advertiser_id=? AND idempotency_key=?"
+        ).bind(me,idempotencyKey).first<any>();
+        if (!concurrent) return reply({ error:"CAMPAIGN_CREATE_CONFLICT",message:"تعذر إنشاء الحملة. حدّث البيانات وحاول مجدداً." },409);
+        if (!matchesCampaignRequest(concurrent)) {
+          return reply({ error:"IDEMPOTENCY_KEY_REUSED",message:"مفتاح الطلب مستخدم لحملة مختلفة." },409);
+        }
+        return reply({ ok:true,duplicate:true,campaignId:concurrent.id,status:concurrent.status },200);
+      }
       return reply({ ok:true,campaignId,status:"pending_review" },201);
     }
 
