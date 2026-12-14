@@ -40,6 +40,7 @@ db.executescript(Path("migrations/0017_message_send_idempotency.sql").read_text(
 db.executescript(Path("migrations/0018_ad_campaign_idempotency.sql").read_text())
 db.executescript(Path("migrations/0019_report_deduplication.sql").read_text())
 db.executescript(Path("migrations/0020_direct_conversation_uniqueness.sql").read_text())
+db.executescript(Path("migrations/0021_platform_expense_idempotency.sql").read_text())
 # A direct pair can own only one active conversation key; clearing it allows a fresh chat.
 db.execute(
     "INSERT INTO conversations (id,direct_pair_key) VALUES ('direct_chat_1','owner_public:viewer')"
@@ -259,8 +260,19 @@ except sqlite3.IntegrityError:
     pass
 assert db.execute("SELECT COUNT(*) FROM advertiser_payments WHERE idempotency_key='payment-retry-key-0001'").fetchone()[0] == 1
 db.execute(
-    "INSERT INTO platform_expenses (id,amount_iqd,category,note,created_by) VALUES ('expense_1',10000,'Hosting','Monthly hosting','owner_public')"
+    "INSERT INTO platform_expenses (id,amount_iqd,category,note,created_by,idempotency_key) VALUES ('expense_1',10000,'Hosting','Monthly hosting','owner_public','expense-retry-key-0001')"
 )
+db.execute(
+    "INSERT OR IGNORE INTO platform_expenses (id,amount_iqd,category,note,created_by,idempotency_key) VALUES ('expense_duplicate',10000,'Hosting','Monthly hosting','owner_public','expense-retry-key-0001')"
+)
+assert db.execute("SELECT COUNT(*) FROM platform_expenses WHERE idempotency_key='expense-retry-key-0001'").fetchone()[0] == 1
+try:
+    db.execute(
+        "INSERT INTO platform_expenses (id,amount_iqd,category,note,created_by,idempotency_key) VALUES ('expense_key_reuse',20000,'Marketing','Different expense','owner_public','expense-retry-key-0001')"
+    )
+    raise AssertionError("Platform expense idempotency keys must be unique.")
+except sqlite3.IntegrityError:
+    pass
 finance = db.execute("""
     SELECT
       (SELECT COALESCE(SUM(amount_iqd),0) FROM advertiser_payments WHERE status='received'),
