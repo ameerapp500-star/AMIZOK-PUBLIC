@@ -2213,11 +2213,23 @@ export default {
         const target = await env.AMIZOK_DB.prepare("SELECT user_id FROM videos WHERE id=? AND status='published'").bind(targetId).first<any>();
         if (!target) return reply({ error:"VIDEO_NOT_FOUND" },404);
         if (target.user_id === me) return reply({ error:"CANNOT_REPORT_OWN_CONTENT" },400);
+        // A report must refer to content the reporter can actually access.
+        // This prevents guessed IDs from bypassing private/follower/block visibility.
+        if (!(await canViewVideo(env,me,targetId))) return reply({ error:"VIDEO_NOT_AVAILABLE" },404);
       }
       if (type === "comment") {
         const target = await env.AMIZOK_DB.prepare("SELECT user_id FROM comments WHERE id=?").bind(targetId).first<any>();
         if (!target) return reply({ error:"COMMENT_NOT_FOUND" },404);
         if (target.user_id === me) return reply({ error:"CANNOT_REPORT_OWN_CONTENT" },400);
+        const commentVideo = await env.AMIZOK_DB.prepare("SELECT video_id FROM comments WHERE id=?").bind(targetId).first<any>();
+        if (!commentVideo || !(await canViewVideo(env,me,String(commentVideo.video_id)))) {
+          return reply({ error:"COMMENT_NOT_AVAILABLE" },404);
+        }
+        // Match the comments feed: comments by users blocked in either direction are not reportable.
+        const commentBlocked = await env.AMIZOK_DB.prepare(
+          "SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)"
+        ).bind(me,target.user_id,target.user_id,me).first();
+        if (commentBlocked) return reply({ error:"COMMENT_NOT_AVAILABLE" },404);
       }
       if (type === "message") {
         const target = await env.AMIZOK_DB.prepare(
