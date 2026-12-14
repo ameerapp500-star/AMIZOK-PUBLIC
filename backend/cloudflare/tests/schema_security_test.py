@@ -970,3 +970,28 @@ assert 'nextCursor' in worker_source
 assert 'api.deleteConversation(conversation.optString("id"))' in android_source
 assert 'api.blockedUsers()' in android_source or 'api.block(' in android_source
 print("PASS: Android inbox, conversation deletion, block-list and wallet/notification paging contracts.")
+
+# AMIZOK release-readiness contract checks.
+# These assertions run in backend validation and do not assemble an Android APK.
+# Password changes must be validated by the Android client and enforced by the Worker.
+android_api_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
+assert 'suspend fun changePassword(currentPassword: String, newPassword: String)' in android_api_source
+assert 'execute("/auth/change-password", "POST"' in android_api_source
+assert 'path === "/auth/change-password"' in worker_source
+assert 'CURRENT_PASSWORD_INCORRECT' in worker_source
+assert 'NEW_PASSWORD_INVALID' in worker_source
+
+# Upload contracts: client MIME allow-lists and Worker storage validation must agree.
+assert 'path = "/videos/upload?caption=' in android_api_source
+assert '"video/mp4", "video/webm", "video/quicktime"' in android_api_source
+assert '"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/avif"' in android_api_source
+assert '"video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov"' in worker_source
+assert '"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"' in worker_source
+assert 'VIDEO_UPLOAD_SIZE_MISMATCH' in worker_source
+assert 'MEDIA_UPLOAD_INVALID' in worker_source
+
+# Paid features must fail closed until a real payment provider is configured.
+assert 'suspend fun startSubscriptionCheckout(creatorHandle: String)' in android_api_source
+assert 'PAYMENT_PROVIDER_NOT_CONFIGURED' in worker_source
+assert 'topUpsEnabled:false,payoutsEnabled:false' in worker_source
+print("PASS: password-change, media-upload and payment-provider client/backend contracts.")
