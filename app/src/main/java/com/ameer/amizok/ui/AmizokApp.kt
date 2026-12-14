@@ -5075,7 +5075,11 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                                 sendingGift = true
                                 walletError = null
                                 try {
-                                    api.sendGift(giftRecipient,selectedGift,java.util.UUID.randomUUID().toString())
+                                    // Keep the same request ID if the server accepted the gift
+                                    // but the response was lost or the app process was restarted.
+                                    val giftRequestId = api.giftIdempotencyKey(giftRecipient,selectedGift)
+                                    api.sendGift(giftRecipient,selectedGift,giftRequestId)
+                                    api.clearGiftIdempotencyKey(giftRecipient,selectedGift,giftRequestId)
                                     walletData = api.wallet()
                                     walletError = null
                                     giftRecipient = ""
