@@ -1289,6 +1289,13 @@ export default {
             WHERE cm.conversation_id=c.id AND cm.user_id<>? LIMIT 1) AS other_display_name
         FROM conversations c JOIN conversation_members mine ON mine.conversation_id=c.id
         WHERE mine.user_id=?
+          AND NOT EXISTS (
+            SELECT 1 FROM conversation_members other_member
+            JOIN blocks b ON
+              (b.blocker_id=mine.user_id AND b.blocked_id=other_member.user_id)
+              OR (b.blocker_id=other_member.user_id AND b.blocked_id=mine.user_id)
+            WHERE other_member.conversation_id=c.id AND other_member.user_id<>mine.user_id
+          )
         ORDER BY COALESCE(last_message_at,c.created_at) DESC LIMIT 100
       `).bind(me,me,me).all();
       return reply({ conversations: rows.results ?? [] });
