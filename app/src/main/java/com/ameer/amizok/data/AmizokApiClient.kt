@@ -553,23 +553,38 @@ class AmizokApiClient(context: Context) {
             }
             val call = client.newCall(builder.build())
             callTimeoutSeconds?.let { call.timeout().timeout(it, TimeUnit.SECONDS) }
-            call.execute().use { response ->
+            val response = try {
+                call.execute()
+            } catch (_: java.net.UnknownHostException) {
+                throw IOException("تعذر الوصول إلى خادم AMIZOK. تحقق من اتصال الإنترنت أو حاول لاحقاً.")
+            } catch (_: java.net.SocketTimeoutException) {
+                throw IOException("انتهت مهلة الاتصال بخادم AMIZOK. جرّب مرة ثانية عند استقرار الإنترنت.")
+            } catch (_: java.net.ConnectException) {
+                throw IOException("تعذر إنشاء اتصال بخادم AMIZOK. تحقق من الإنترنت وحالة الخادم.")
+            }
+            response.use {
                 val raw = response.body?.string().orEmpty()
                 val json = if (raw.isBlank()) JSONObject() else try { JSONObject(raw) } catch (_: Exception) { JSONObject() }
                 if (!response.isSuccessful) {
                     val code = json.optString("error")
                     val message = when (code) {
                         "ACCOUNT_SUSPENDED" -> "تم إيقاف هذا الحساب من الإدارة. تواصل مع الدعم للمراجعة."
-                        "CURRENT_PASSWORD_INCORRECT" -> "كلمة المرور الحالية غير صحيحة."
+                        "CURRENT_PASSWORD_INCORRECT", "PASSWORD_INCORRECT" -> "كلمة المرور غير صحيحة."
                         "NEW_PASSWORD_INVALID" -> "كلمة المرور الجديدة يجب أن تكون بين 8 و128 حرفاً."
                         "CANNOT_SUSPEND_SELF" -> "ما تكدر توقف حسابك الإداري."
-                        "FORBIDDEN" -> "ما عندك صلاحية لتنفيذ هذا الإجراء."
+                        "FORBIDDEN", "MESSAGING_UNAVAILABLE" -> "ما عندك صلاحية لتنفيذ هذا الإجراء."
                         "GIFT_REQUEST_INVALID" -> "بيانات الهدية غير مكتملة. تحقق من اسم الحساب والهدية."
-                        "RECIPIENT_NOT_FOUND" -> "ما لقينا هذا الحساب. تأكد من اسم المستخدم."
+                        "RECIPIENT_NOT_FOUND", "USER_UNAVAILABLE" -> "ما لقينا هذا الحساب أو ما متاح للتواصل."
                         "CANNOT_GIFT_SELF" -> "ما تكدر ترسل هدية لنفس حسابك."
-                        "USER_UNAVAILABLE" -> "ما تكدر ترسل هدية لهذا الحساب."
                         "INSUFFICIENT_COINS" -> "رصيد العملات ما يكفي لإرسال هذه الهدية."
                         "IDEMPOTENCY_KEY_REUSED" -> "تعذر تأكيد الهدية بسبب تكرار طلب سابق. حدّث المحفظة وحاول مرة ثانية."
+                        "ADVERTISER_NOT_APPROVED" -> "حساب المعلن بعده ما حاصل موافقة الإدارة."
+                        "AD_MEDIA_INVALID" -> "صيغة الملف غير مدعومة أو حجمه أكبر من الحد المسموح."
+                        "AD_MEDIA_UPLOAD_FAILED" -> "تعذر رفع وسائط الإعلان. تحقق من الإنترنت وحاول مرة ثانية."
+                        "AD_MEDIA_NOT_OWNED" -> "ملف الإعلان غير تابع لحسابك أو نوعه غير مطابق."
+                        "CAMPAIGN_DETAILS_INVALID" -> "راجع تفاصيل الحملة والمحافظة والمدة والروابط."
+                        "PAYMENT_PROVIDER_NOT_CONFIGURED" -> "الدفع والاشتراكات غير متاحة حالياً؛ لم يتم خصم أي مبلغ."
+                        "RATE_LIMITED" -> "طلبات كثيرة خلال وقت قصير. انتظر قليلاً ثم حاول مرة ثانية."
                         else -> json.optString("message", code.ifBlank { "تعذر الاتصال بالخادم" })
                     }
                     throw ApiHttpException(response.code, code, message)
