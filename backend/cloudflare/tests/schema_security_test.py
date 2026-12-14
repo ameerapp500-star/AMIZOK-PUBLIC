@@ -952,6 +952,19 @@ android_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt"
 api_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
 assert '"UNAUTHORIZED", "SIGN_IN_REQUIRED"' in api_source
 assert "انتهت جلسة الدخول أو لم تعد صالحة" in api_source
+# Unmapped API error codes must never leak as raw English identifiers to the user.
+assert 'else -> when (response.code)' in api_source
+for fallback in [
+    "البيانات المرسلة غير مكتملة أو غير صحيحة",
+    "ما عندك صلاحية لتنفيذ هذا الإجراء حالياً",
+    "المحتوى المطلوب غير موجود أو لم يعد متاحاً",
+    "صار تعارض بالطلب أو تغيّرت البيانات",
+    "حجم الملف أكبر من الحد المسموح",
+    "طلبات كثيرة خلال وقت قصير",
+    "صار خلل مؤقت بالخادم",
+    "تعذر إكمال الطلب حالياً",
+]:
+    assert fallback in api_source, fallback
 # Common media, social and account failures must be presented in Arabic rather than raw API codes.
 for error_code, arabic_message in [
     ("MEDIA_STORAGE_NOT_CONFIGURED", "خدمة حفظ الصور والفيديو غير مهيأة حالياً"),
