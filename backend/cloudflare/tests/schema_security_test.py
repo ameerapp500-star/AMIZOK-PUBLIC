@@ -1571,7 +1571,11 @@ print("PASS: video/comment reports are restricted to visible content and hidden 
 assert 'SELECT is_private FROM users WHERE id=?' in report_handler_source
 assert 'if (storyBlocked || (Number(storyOwner?.is_private ?? 0) === 1 && !storyFollow))' in report_handler_source
 assert 'return reply({ error:"STORY_NOT_FOUND" },404);' in report_handler_source
-print("PASS: story reports enforce the same private-account and block visibility rules as story viewing.");
+print("PASS: story reports enforce the same private-account and block visibility rules as story viewing.")
+assert 'SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>? LIMIT 1' in report_handler_source
+assert 'if (!messageRecipient) return reply({ error:"MESSAGE_NOT_AVAILABLE" },404);' in report_handler_source
+assert 'if (messageBlocked) return reply({ error:"MESSAGE_NOT_AVAILABLE" },404);' in report_handler_source
+print("PASS: message reports are hidden after a block in either direction, matching message-read authorization.");
 
 
 # Manual advertiser-payment retry safety must be consistent across Android and Worker.
