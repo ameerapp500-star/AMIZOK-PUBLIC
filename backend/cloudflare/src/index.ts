@@ -17,6 +17,13 @@ const headers = {
 function reply(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers });
 }
+function boundedQueryInteger(url: URL, key: string, fallback: number, minimum: number, maximum: number): number {
+  const raw = url.searchParams.get(key);
+  if (raw === null || raw.trim() === "") return fallback;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(maximum, Math.max(minimum, Math.trunc(parsed)));
+}
 function b64(bytes: ArrayBuffer | Uint8Array): string {
   const a = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   let s = "";
@@ -1104,7 +1111,7 @@ export default {
     }
 
     if (method === "GET" && path === "/feed") {
-      const limit = Math.min(30, Math.max(1, Number(url.searchParams.get("limit") || 15)));
+      const limit = boundedQueryInteger(url, "limit", 15, 1, 30);
       const feedMode = url.searchParams.get("tab") === "following" ? "following" : "for_you";
       if (feedMode === "following" && !me) return reply({ error:"UNAUTHORIZED" },401);
       const rows = await env.AMIZOK_DB.prepare(`
@@ -1411,7 +1418,7 @@ export default {
           "SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)"
         ).bind(me,recipient.user_id,recipient.user_id,me).first();
         if (blocked) return reply({ error:"MESSAGING_UNAVAILABLE" },403);
-        const limit = Math.min(100,Math.max(1,Number(url.searchParams.get("limit") || 50)));
+        const limit = boundedQueryInteger(url, "limit", 50, 1, 100);
         const rows = await env.AMIZOK_DB.prepare(
           "SELECT m.id,m.sender_id,m.body,m.created_at,u.handle,u.display_name FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.conversation_id=? ORDER BY m.created_at DESC LIMIT ?"
         ).bind(conversationId,limit).all();
@@ -1735,7 +1742,7 @@ export default {
 
     if (method === "GET" && path === "/notifications") {
       if (!me) return reply({ error: "UNAUTHORIZED" }, 401);
-      const limit = Math.min(50, Math.max(1, Number(url.searchParams.get("limit") || 30)));
+      const limit = boundedQueryInteger(url, "limit", 30, 1, 50);
       const beforeCreatedAt=String(url.searchParams.get("before") ?? "");
       const beforeId=String(url.searchParams.get("beforeId") ?? "");
       const hasCursor=beforeCreatedAt.length>0 && beforeCreatedAt.length<=40 && beforeId.length>0 && beforeId.length<=128;
