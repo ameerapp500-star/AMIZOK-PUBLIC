@@ -1175,7 +1175,7 @@ print("PASS: message send success is preserved across refresh failures and the c
 
 # Cross-layer creator, messaging, reporting and advertiser route contracts.
 api_methods_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
-worker_source = Path("../src/index.ts").read_text()
+worker_source = Path("src/index.ts").read_text()
 for route in [
     'execute("/creator/analytics")',
     'execute("/creator/visitors")',
