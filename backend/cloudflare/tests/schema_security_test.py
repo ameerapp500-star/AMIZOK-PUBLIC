@@ -1103,6 +1103,14 @@ assert 'api.recordAdPayment(' in advertiser_ui_source
 assert 'api.recordPlatformExpense(' in advertiser_ui_source
 print("PASS: creator camera recording, permissions, zoom, flash, advertiser applications, campaigns and admin finance UI contracts.")
 
+# Cross-layer validation trigger regression: Android API/UI edits must run
+# the contract and privacy suite, while the Android APK workflow stays manual.
+backend_workflow = Path("../../.github/workflows/backend.yml").read_text()
+assert "'app/src/main/java/com/ameer/amizok/data/**'" in backend_workflow
+assert "'app/src/main/java/com/ameer/amizok/ui/**'" in backend_workflow
+assert "'backend/cloudflare/**'" in backend_workflow
+print("PASS: Android API/UI changes trigger backend contract and privacy validation.")
+
 # API client resilience regression: network outages and common business/API errors
 # must produce actionable Arabic feedback instead of a generic host/HTTP failure.
 api_client_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
