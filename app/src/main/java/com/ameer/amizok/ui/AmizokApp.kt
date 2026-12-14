@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
@@ -3045,6 +3046,7 @@ private fun ConversationDialog(
     var draft by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
+    var refreshingMessages by remember { mutableStateOf(false) }
     var reportingMessageId by remember { mutableStateOf<String?>(null) }
     var reportFeedback by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -3088,6 +3090,28 @@ private fun ConversationDialog(
                             color=Color.White,fontWeight=FontWeight.Bold,fontSize=16.sp)
                     }
                     Text(messages.size.toString(), color = Color(0xFF9DB1BF), fontSize = 10.sp)
+                    IconButton(
+                        enabled = !refreshingMessages,
+                        onClick = {
+                            if (!refreshingMessages) scope.launch {
+                                refreshingMessages = true
+                                error = null
+                                try {
+                                    refreshMessages()
+                                } catch (failure: kotlinx.coroutines.CancellationException) {
+                                    throw failure
+                                } catch (failure: Exception) {
+                                    error = failure.message ?: "تعذر تحديث الرسائل. تحقق من الاتصال وحاول مجدداً."
+                                } finally {
+                                    refreshingMessages = false
+                                }
+                            }
+                        }
+                    ) {
+                        if (refreshingMessages) CircularProgressIndicator(
+                            modifier = Modifier.size(17.dp), color = Color(0xFF36E8E3), strokeWidth = 2.dp
+                        ) else Icon(Icons.Default.Refresh, "تحديث الرسائل", tint = Color(0xFF36E8E3))
+                    }
                 }
                 LazyColumn(Modifier.weight(1f,fill=false).padding(vertical=12.dp)) {
                     items(messages,key={it.optString("id")}) { message ->
@@ -3155,9 +3179,15 @@ private fun ConversationDialog(
                                     error = null
                                     try {
                                         api.sendMessage(conversationId, body)
-                                        refreshMessages()
                                         draft = ""
                                         onUpdated()
+                                        try {
+                                            refreshMessages()
+                                        } catch (refreshFailure: kotlinx.coroutines.CancellationException) {
+                                            throw refreshFailure
+                                        } catch (refreshFailure: Exception) {
+                                            error = "تم إرسال الرسالة، لكن تعذر تحديث المحادثة. اضغط تحديث لإظهار الرسائل الجديدة."
+                                        }
                                     } catch (failure: kotlinx.coroutines.CancellationException) {
                                         throw failure
                                     } catch (failure: Exception) {
