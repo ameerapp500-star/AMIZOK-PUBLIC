@@ -1567,7 +1567,7 @@ export default {
       const contentType = request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() ?? "";
       const extensions: Record<string,string> = {
         "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov",
-        "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"
+        "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif", "image/avif": "avif"
       };
       const extension = extensions[contentType];
       const isImage = contentType.startsWith("image/");
@@ -1586,20 +1586,18 @@ export default {
       }
       const videoId = id();
       const mediaKey = "videos/" + me + "/" + videoId + "." + extension;
+      let failureStage = "request_body";
+      let storageStatus = 0;
+      let storageError = "";
       try {
-        let receivedBytes = 0;
-        const boundedBody = request.body.pipeThrough(new TransformStream<Uint8Array,Uint8Array>({
-          transform(chunk,controller) {
-            receivedBytes += chunk.byteLength;
-            if (receivedBytes > maxSize || receivedBytes > size) {
-              throw new Error("VIDEO_UPLOAD_SIZE_MISMATCH");
-            }
-            controller.enqueue(chunk);
-          },
-          flush() {
-            if (receivedBytes !== size) throw new Error("VIDEO_UPLOAD_SIZE_MISMATCH");
-          }
-        }));
+        // Buffer the bounded upload before forwarding it. Passing a streaming
+        // body through another fetch can become chunked without Content-Length;
+        // Supabase Storage upload endpoints may reject that request.
+        const uploadBytes = await request.arrayBuffer();
+        if (uploadBytes.byteLength !== size || uploadBytes.byteLength > maxSize) {
+          throw new Error("VIDEO_UPLOAD_SIZE_MISMATCH");
+        }
+        failureStage = "storage_upload";
         const stored = await fetch(storageObjectUrl(env, mediaKey), {
           method: "POST",
           headers: (() => {
@@ -1608,15 +1606,38 @@ export default {
             h.set("cache-control", "3600");
             return h;
           })(),
-          body: boundedBody
+          body: uploadBytes
         });
-        if (!stored.ok) throw new Error("SUPABASE_MEDIA_UPLOAD_FAILED:" + stored.status);
+        storageStatus = stored.status;
+        if (!stored.ok) {
+          storageError = (await stored.text().catch(() => "")).slice(0, 500);
+          throw new Error("SUPABASE_MEDIA_UPLOAD_FAILED:" + stored.status);
+        }
+        failureStage = "database_insert";
         await env.AMIZOK_DB.prepare(
           "INSERT INTO videos (id,user_id,caption,media_key,media_type,duration_ms,visibility,status,size_bytes) VALUES (?,?,?,?,?,?,?,?,?)"
         ).bind(videoId,me,caption,mediaKey,isImage ? "image" : "video",durationMs,visibility,"published",size).run();
-      } catch {
-        await deleteMediaObjects(env, [mediaKey]).catch(()=>{});
-        return reply({ error: "VIDEO_UPLOAD_FAILED" }, 500);
+      } catch (error) {
+        console.error("VIDEO_UPLOAD_FAILED", {
+          stage: failureStage,
+          storageStatus,
+          error: error instanceof Error ? error.message : String(error),
+          storageError
+        });
+        await deleteMediaObjects(env, [mediaKey]).catch(deleteError =>
+          console.error("VIDEO_UPLOAD_CLEANUP_FAILED", deleteError)
+        );
+        return reply({
+          error: "VIDEO_UPLOAD_FAILED",
+          message: failureStage === "storage_upload"
+            ? "تعذر حفظ الملف في التخزين. تم الاحتفاظ بالنسخة الأصلية والمسودة؛ حاول لاحقاً."
+            : failureStage === "database_insert"
+              ? "تم استلام الملف لكن تعذر تسجيل المنشور. احتفظ بالمسودة وأعد المحاولة."
+              : "تعذر قراءة الملف كاملاً. احتفظ بالمسودة وأعد المحاولة.",
+          stage: failureStage,
+          storageStatus: storageStatus || undefined,
+          storageError: storageError || undefined
+        }, 500);
       }
       return reply({ ok:true, videoId, mediaUrl:"/videos/"+videoId+"/media", mediaType:isImage ? "image" : "video", sizeBytes:size }, 201);
     }
