@@ -322,9 +322,10 @@ class AmizokApiClient(context: Context) {
     suspend fun recordPlatformExpense(amountIqd: Int, category: String, note: String = ""): JSONObject =
         execute("/admin/expenses","POST",jsonBody(JSONObject().put("amountIqd",amountIqd).put("category",category).put("note",note)))
 
-    suspend fun recordAdPayment(campaignId: String, amountIqd: Int, method: String, reference: String = "", note: String = ""): JSONObject =
+    suspend fun recordAdPayment(campaignId: String, amountIqd: Int, method: String, idempotencyKey: String, reference: String = "", note: String = ""): JSONObject =
         execute("/admin/campaigns/${enc(campaignId)}/payment","POST",jsonBody(JSONObject()
-            .put("amountIqd",amountIqd).put("method",method).put("reference",reference).put("note",note)))
+            .put("amountIqd",amountIqd).put("method",method).put("idempotencyKey",idempotencyKey)
+            .put("reference",reference).put("note",note)))
 
     suspend fun activeAds(province: String): JSONArray =
         execute("/ads/active?province=${enc(province)}").optJSONArray("ads") ?: JSONArray()
