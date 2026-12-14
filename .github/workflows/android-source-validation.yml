@@ -1,0 +1,48 @@
+name: AMIZOK Android Source Validation
+
+on:
+  push:
+    branches: [ amizok-comprehensive-development ]
+    paths:
+      - 'app/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/android-source-validation.yml'
+  pull_request:
+    branches: [ amizok-six-screens-google-auth-audit ]
+    paths:
+      - 'app/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/android-source-validation.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: amizok-android-source-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile-android-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - name: Install Android 35 platform and build tools
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+      - name: Compile Kotlin source only (no APK)
+        run: gradle :app:compileDebugKotlin

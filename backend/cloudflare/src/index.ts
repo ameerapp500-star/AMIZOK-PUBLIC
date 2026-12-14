@@ -17,6 +17,13 @@ const headers = {
 function reply(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), { status, headers });
 }
+function boundedQueryInteger(url: URL, key: string, fallback: number, minimum: number, maximum: number): number {
+  const raw = url.searchParams.get(key);
+  if (raw === null || raw.trim() === "") return fallback;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(maximum, Math.max(minimum, Math.trunc(parsed)));
+}
 function b64(bytes: ArrayBuffer | Uint8Array): string {
   const a = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   let s = "";
@@ -58,8 +65,144 @@ async function currentUser(request: Request, env: Env): Promise<string | null> {
     return payload.sub && payload.exp > Math.floor(Date.now()/1000) ? String(payload.sub) : null;
   } catch { return null; }
 }
+async function consumeRateLimit(
+  env: Env,
+  bucket: string,
+  actorKey: string,
+  limit: number,
+  windowSeconds: number
+): Promise<{ allowed: boolean; retryAfter: number }> {
+  const now = Math.floor(Date.now() / 1000);
+  const windowStart = Math.floor(now / windowSeconds) * windowSeconds;
+  const result = await env.AMIZOK_DB.prepare(`
+    INSERT INTO api_rate_limits (bucket,actor_key,window_start,hit_count,expires_at)
+    VALUES (?,?,?,?,?)
+    ON CONFLICT(bucket,actor_key,window_start)
+    DO UPDATE SET hit_count=api_rate_limits.hit_count+1
+    RETURNING hit_count
+  `).bind(bucket, actorKey, windowStart, 1, windowStart + windowSeconds * 2).first<any>();
+  const hits = Number(result?.hit_count ?? limit + 1);
+  return {
+    allowed: hits <= limit,
+    retryAfter: Math.max(1, windowStart + windowSeconds - now)
+  };
+}
+
+async function rateLimitActor(request: Request, userId: string | null): Promise<string> {
+  if (userId) return "user:" + userId;
+  const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
+  return "ip:" + b64(new Uint8Array(digest)).slice(0, 32);
+}
+
+type RateLimitPolicy = { bucket: string; limit: number; windowSeconds: number; byUser: boolean };
+
+function rateLimitPolicyFor(path: string, method: string): RateLimitPolicy | null {
+  const policies: Record<string, RateLimitPolicy> = {
+    "/auth/login": { bucket: "login", limit: 8, windowSeconds: 900, byUser: false },
+    "/auth/register": { bucket: "register", limit: 5, windowSeconds: 3600, byUser: false },
+    "/auth/google/nonce": { bucket: "google_nonce", limit: 20, windowSeconds: 900, byUser: false },
+    "/auth/google": { bucket: "google_login", limit: 10, windowSeconds: 900, byUser: false },
+    "/auth/change-password": { bucket: "password_change", limit: 5, windowSeconds: 900, byUser: true },
+    "/account": { bucket: "account_delete", limit: 3, windowSeconds: 86400, byUser: true },
+    "/videos/upload": { bucket: "video_upload", limit: 15, windowSeconds: 3600, byUser: true },
+    "/stories/upload": { bucket: "story_upload", limit: 20, windowSeconds: 3600, byUser: true },
+    "/advertiser/media": { bucket: "advertiser_upload", limit: 20, windowSeconds: 3600, byUser: true },
+    "/profile/avatar": { bucket: "avatar_upload", limit: 10, windowSeconds: 3600, byUser: true },
+    "/reports": { bucket: "reports", limit: 10, windowSeconds: 3600, byUser: true },
+    "/advertiser/apply": { bucket: "advertiser_apply", limit: 3, windowSeconds: 86400, byUser: true },
+    "/advertiser/campaigns": { bucket: "advertiser_campaigns", limit: 10, windowSeconds: 86400, byUser: true },
+    "/profile": { bucket: "profile_update", limit: 20, windowSeconds: 3600, byUser: true },
+    "/follow": { bucket: "follow_change", limit: 50, windowSeconds: 3600, byUser: true },
+    "/follow/requests": { bucket: "follow_requests", limit: 30, windowSeconds: 3600, byUser: true },
+    "/conversations": { bucket: "conversation_create", limit: 20, windowSeconds: 3600, byUser: true },
+    "/wallet/gifts": { bucket: "wallet_gifts", limit: 30, windowSeconds: 3600, byUser: true },
+    "/creator/subscription-plan": { bucket: "creator_plan", limit: 10, windowSeconds: 3600, byUser: true },
+    "/notifications/read": { bucket: "notification_read", limit: 60, windowSeconds: 600, byUser: true },
+    "/notifications": { bucket: "notification_delete", limit: 10, windowSeconds: 600, byUser: true },
+    "/history": { bucket: "history_clear", limit: 20, windowSeconds: 600, byUser: true },
+    "/blocks": { bucket: "block_changes", limit: 30, windowSeconds: 3600, byUser: true }
+  };
+
+  if (method !== "POST" && method !== "DELETE") return null;
+  const exact = policies[path];
+  if (exact) return exact;
+
+  if (method === "DELETE" && /^\/conversations\/[^/]+$/.test(path)) {
+    return { bucket: "conversation_delete", limit: 30, windowSeconds: 3600, byUser: true };
+  }
+  if (method === "POST" && /^\/conversations\/[^/]+\/messages$/.test(path)) {
+    return { bucket: "messages", limit: 80, windowSeconds: 600, byUser: true };
+  }
+  if (method === "POST" && /^\/stories\/[^/]+\/view$/.test(path)) {
+    return { bucket: "story_views", limit: 240, windowSeconds: 3600, byUser: true };
+  }
+  if (method === "DELETE" && /^\/stories\/[^/]+$/.test(path)) {
+    return { bucket: "story_delete", limit: 20, windowSeconds: 3600, byUser: true };
+  }
+  if (method === "DELETE" && /^\/videos\/[^/]+$/.test(path)) {
+    return { bucket: "video_delete", limit: 20, windowSeconds: 3600, byUser: true };
+  }
+  if (method === "POST" && /^\/ads\/[^/]+\/(impression|click)$/.test(path)) {
+    return { bucket: "ad_events", limit: 120, windowSeconds: 3600, byUser: true };
+  }
+  if (method === "DELETE" && /^\/videos\/[^/]+\/comments\/[^/]+$/.test(path)) {
+    return { bucket: "comment_delete", limit: 30, windowSeconds: 3600, byUser: true };
+  }
+  const videoAction = path.match(/^\/videos\/[^/]+\/(like|comments|save|view|share|repost)$/);
+  if (videoAction) {
+    const action = videoAction[1];
+    if (action === "comments" && method === "POST") {
+      return { bucket: "comments", limit: 30, windowSeconds: 3600, byUser: true };
+    }
+    if (action === "share" && method === "POST") {
+      return { bucket: "video_shares", limit: 40, windowSeconds: 3600, byUser: true };
+    }
+    if (action === "view" && method === "POST") {
+      return { bucket: "video_views", limit: 240, windowSeconds: 3600, byUser: true };
+    }
+    if (["like", "save", "repost"].includes(action)) {
+      return { bucket: "video_engagement", limit: 180, windowSeconds: 3600, byUser: true };
+    }
+  }
+  return null;
+}
+
+const MAX_JSON_BODY_BYTES = 64 * 1024;
+
 async function bodyJson(request: Request): Promise<any | null> {
-  try { return await request.json(); } catch { return null; }
+  const declaredLength = request.headers.get("Content-Length");
+  if (declaredLength !== null) {
+    const parsedLength = Number(declaredLength);
+    if (!Number.isSafeInteger(parsedLength) || parsedLength < 0 || parsedLength > MAX_JSON_BODY_BYTES) return null;
+  }
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_JSON_BODY_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return null;
+  } finally {
+    reader.releaseLock();
+  }
 }
 async function isAdminAccount(env: Env, userId: string): Promise<boolean> {
   const allowed = String(env.ADMIN_HANDLES ?? "").split(",")
@@ -175,18 +318,51 @@ async function canViewVideo(env: Env, viewerId: string | null, videoId: string):
   return true;
 }
 
+async function purgeQueuedMedia(env: Env): Promise<void> {
+  const pending = await env.AMIZOK_DB.prepare(
+    "SELECT media_key FROM media_deletion_queue ORDER BY created_at ASC LIMIT 100"
+  ).all<any>();
+  const rows = pending.results ?? [];
+  if (!rows.length) return;
+  const keys = rows.map((row:any) => String(row.media_key)).filter(Boolean);
+  if (!keys.length) return;
+  // Keep queue rows until object storage confirms deletion; failed batches retry later.
+  await deleteMediaObjects(env,keys);
+  const placeholders = keys.map(() => "?").join(",");
+  await env.AMIZOK_DB.prepare(
+    `DELETE FROM media_deletion_queue WHERE media_key IN (${placeholders})`
+  ).bind(...keys).run();
+}
+
 async function purgeExpiredStories(env: Env): Promise<void> {
+  // Delete only the rows whose media objects were included in this bounded batch.
+  // Removing every expired row after deleting just 500 objects would orphan media
+  // whenever more than 500 stories expire before the scheduled cleanup runs.
   const expired = await env.AMIZOK_DB.prepare(
-    "SELECT media_key FROM stories WHERE expires_at<=CURRENT_TIMESTAMP LIMIT 500"
+    "SELECT id,media_key FROM stories WHERE expires_at<=CURRENT_TIMESTAMP ORDER BY expires_at ASC LIMIT 500"
   ).all();
-  const keys = (expired.results ?? []).map((row:any) => String(row.media_key)).filter(Boolean);
+  const rows = expired.results ?? [];
+  if (!rows.length) return;
+
+  const keys = rows.map((row:any) => String(row.media_key)).filter(Boolean);
   if (keys.length) await deleteMediaObjects(env,keys);
-  await env.AMIZOK_DB.prepare("DELETE FROM stories WHERE expires_at<=CURRENT_TIMESTAMP").run();
+
+  const ids = rows.map((row:any) => String(row.id)).filter(Boolean);
+  if (!ids.length) return;
+  const placeholders = ids.map(() => "?").join(",");
+  await env.AMIZOK_DB.prepare(`DELETE FROM stories WHERE id IN (${placeholders})`)
+    .bind(...ids).run();
 }
 
 export default {
   scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): void {
-    ctx.waitUntil(purgeExpiredStories(env).catch(error => console.error("STORY_EXPIRY_CLEANUP_FAILED",error)));
+    ctx.waitUntil(Promise.all([
+      purgeExpiredStories(env).catch(error => console.error("STORY_EXPIRY_CLEANUP_FAILED",error)),
+      purgeQueuedMedia(env).catch(error => console.error("MEDIA_DELETION_QUEUE_FAILED",error)),
+      env.AMIZOK_DB.prepare("DELETE FROM api_rate_limits WHERE expires_at<=?")
+        .bind(Math.floor(Date.now() / 1000)).run()
+        .catch(error => console.error("RATE_LIMIT_CLEANUP_FAILED", error))
+    ]));
   },
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
@@ -206,8 +382,24 @@ export default {
     const me = await currentUser(request, env);
     if (me) {
       const accountState = await env.AMIZOK_DB.prepare("SELECT is_suspended FROM users WHERE id=?").bind(me).first<any>();
-      if (accountState && Number(accountState.is_suspended ?? 0) === 1 && path !== "/auth/me" && path !== "/account") {
+      if (!accountState) return reply({ error: "UNAUTHORIZED" }, 401);
+      if (Number(accountState.is_suspended ?? 0) === 1 && path !== "/auth/me" && path !== "/account") {
         return reply({ error: "ACCOUNT_SUSPENDED" }, 403);
+      }
+    }
+
+    const policy = rateLimitPolicyFor(path, method);
+    if (policy) {
+      const actor = await rateLimitActor(request, policy.byUser ? me : null);
+      const status = await consumeRateLimit(env, policy.bucket, actor, policy.limit, policy.windowSeconds);
+      if (!status.allowed) {
+        return new Response(JSON.stringify({
+          error: "RATE_LIMITED",
+          message: "تم تجاوز عدد المحاولات المسموح. انتظر قليلاً ثم حاول مرة ثانية."
+        }), {
+          status: 429,
+          headers: { ...headers, "Retry-After": String(status.retryAfter) }
+        });
       }
     }
 
@@ -239,9 +431,25 @@ export default {
       await env.AMIZOK_DB.prepare(`
         INSERT INTO advertiser_profiles (user_id,business_name,category,phone,contact_url,province,status)
         VALUES (?,?,?,?,?,?,'pending')
-        ON CONFLICT(user_id) DO UPDATE SET business_name=excluded.business_name,category=excluded.category,
-          phone=excluded.phone,contact_url=excluded.contact_url,province=excluded.province,status='pending',
-          review_note='',reviewed_by=NULL,reviewed_at=NULL,updated_at=CURRENT_TIMESTAMP
+        ON CONFLICT(user_id) DO UPDATE SET
+          status=CASE WHEN advertiser_profiles.business_name=excluded.business_name
+            AND advertiser_profiles.category=excluded.category AND advertiser_profiles.phone=excluded.phone
+            AND advertiser_profiles.contact_url=excluded.contact_url AND advertiser_profiles.province=excluded.province
+            THEN advertiser_profiles.status ELSE 'pending' END,
+          review_note=CASE WHEN advertiser_profiles.business_name=excluded.business_name
+            AND advertiser_profiles.category=excluded.category AND advertiser_profiles.phone=excluded.phone
+            AND advertiser_profiles.contact_url=excluded.contact_url AND advertiser_profiles.province=excluded.province
+            THEN advertiser_profiles.review_note ELSE '' END,
+          reviewed_by=CASE WHEN advertiser_profiles.business_name=excluded.business_name
+            AND advertiser_profiles.category=excluded.category AND advertiser_profiles.phone=excluded.phone
+            AND advertiser_profiles.contact_url=excluded.contact_url AND advertiser_profiles.province=excluded.province
+            THEN advertiser_profiles.reviewed_by ELSE NULL END,
+          reviewed_at=CASE WHEN advertiser_profiles.business_name=excluded.business_name
+            AND advertiser_profiles.category=excluded.category AND advertiser_profiles.phone=excluded.phone
+            AND advertiser_profiles.contact_url=excluded.contact_url AND advertiser_profiles.province=excluded.province
+            THEN advertiser_profiles.reviewed_at ELSE NULL END,
+          business_name=excluded.business_name,category=excluded.category,phone=excluded.phone,
+          contact_url=excluded.contact_url,province=excluded.province,updated_at=CURRENT_TIMESTAMP
       `).bind(me,businessName,category,phone,contactUrl,province).run();
       return reply({ ok:true,status:"pending" },201);
     }
@@ -304,14 +512,21 @@ export default {
         WHERE m.id=? AND c.status='active' AND c.starts_at<=CURRENT_TIMESTAMP AND c.ends_at>CURRENT_TIMESTAMP
       `).bind(mediaId).first<any>();
       if (!media) return reply({ error:"AD_MEDIA_NOT_AVAILABLE" },404);
-      const stored = await fetch(storageObjectUrl(env,String(media.media_key)),{headers:storageHeaders(env)});
+      const upstreamHeaders = storageHeaders(env);
+      for (const name of ["Range","If-Range"]) {
+        const value = request.headers.get(name);
+        if (value) upstreamHeaders.set(name,value);
+      }
+      const stored = await fetch(storageObjectUrl(env,String(media.media_key)),{headers:upstreamHeaders});
+      if (stored.status === 404) return reply({ error:"AD_MEDIA_NOT_FOUND" },404);
       if (!stored.ok || !stored.body) return reply({ error:"AD_MEDIA_READ_FAILED" },502);
       const h = new Headers();
-      for (const name of ["Content-Type","Content-Length","ETag","Last-Modified"]) {
+      for (const name of ["Content-Type","Content-Length","Content-Range","ETag","Last-Modified"]) {
         const value=stored.headers.get(name); if(value) h.set(name,value);
       }
+      h.set("Accept-Ranges","bytes");
       h.set("Cache-Control","public, max-age=300"); h.set("Access-Control-Allow-Origin","*");
-      return new Response(stored.body,{status:200,headers:h});
+      return new Response(stored.body,{status:stored.status,headers:h});
     }
 
     if (method === "POST" && path === "/advertiser/campaigns") {
@@ -329,10 +544,12 @@ export default {
       const contactPhone = String(b?.contactPhone ?? "").trim();
       const targetProvince = String(b?.targetProvince ?? "all_iraq");
       const packageDays = Number(b?.packageDays);
+      const idempotencyKey = String(b?.idempotencyKey ?? "");
       if (title.length < 3 || title.length > 100 || description.length > 1000 ||
           !["image","video"].includes(mediaType) || (!mediaUrl && !ownedMediaMatch) || rawMediaUrl.length > 1000 ||
           (String(b?.destinationUrl ?? "").trim() && !destinationUrl) ||
-          contactPhone.length > 24 || !iraqiProvinces.has(targetProvince) || ![7,15,30].includes(packageDays)) {
+          contactPhone.length > 24 || !iraqiProvinces.has(targetProvince) || ![7,15,30].includes(packageDays) ||
+          !/^[A-Za-z0-9_-]{12,80}$/.test(idempotencyKey)) {
         return reply({ error:"CAMPAIGN_DETAILS_INVALID" },400);
       }
       if (ownedMediaMatch) {
@@ -341,11 +558,36 @@ export default {
         if (!owned || owned.media_type !== mediaType) return reply({ error:"AD_MEDIA_NOT_OWNED" },403);
       }
       const campaignMediaUrl = ownedMediaMatch ? rawMediaUrl : mediaUrl;
+      const matchesCampaignRequest = (prior:any) => prior &&
+        prior.title === title && prior.description === description && prior.media_type === mediaType &&
+        prior.media_url === campaignMediaUrl && prior.destination_url === (destinationUrl ?? "") &&
+        prior.contact_phone === contactPhone && prior.target_province === targetProvince &&
+        Number(prior.package_days) === packageDays;
+      const prior = await env.AMIZOK_DB.prepare(
+        "SELECT id,title,description,media_type,media_url,destination_url,contact_phone,target_province,package_days,status FROM ad_campaigns WHERE advertiser_id=? AND idempotency_key=?"
+      ).bind(me,idempotencyKey).first<any>();
+      if (prior) {
+        if (!matchesCampaignRequest(prior)) {
+          return reply({ error:"IDEMPOTENCY_KEY_REUSED",message:"مفتاح الطلب مستخدم لحملة مختلفة." },409);
+        }
+        return reply({ ok:true,duplicate:true,campaignId:prior.id,status:prior.status },200);
+      }
       const campaignId = id();
-      await env.AMIZOK_DB.prepare(`
-        INSERT INTO ad_campaigns (id,advertiser_id,title,description,media_type,media_url,destination_url,contact_phone,target_province,package_days)
-        VALUES (?,?,?,?,?,?,?,?,?,?)
-      `).bind(campaignId,me,title,description,mediaType,campaignMediaUrl,destinationUrl,contactPhone,targetProvince,packageDays).run();
+      const inserted = await env.AMIZOK_DB.prepare(`
+        INSERT OR IGNORE INTO ad_campaigns
+          (id,advertiser_id,title,description,media_type,media_url,destination_url,contact_phone,target_province,package_days,idempotency_key)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?)
+      `).bind(campaignId,me,title,description,mediaType,campaignMediaUrl,destinationUrl ?? "",contactPhone,targetProvince,packageDays,idempotencyKey).run();
+      if (!Number(inserted.meta?.changes ?? 0)) {
+        const concurrent = await env.AMIZOK_DB.prepare(
+          "SELECT id,title,description,media_type,media_url,destination_url,contact_phone,target_province,package_days,status FROM ad_campaigns WHERE advertiser_id=? AND idempotency_key=?"
+        ).bind(me,idempotencyKey).first<any>();
+        if (!concurrent) return reply({ error:"CAMPAIGN_CREATE_CONFLICT",message:"تعذر إنشاء الحملة. حدّث البيانات وحاول مجدداً." },409);
+        if (!matchesCampaignRequest(concurrent)) {
+          return reply({ error:"IDEMPOTENCY_KEY_REUSED",message:"مفتاح الطلب مستخدم لحملة مختلفة." },409);
+        }
+        return reply({ ok:true,duplicate:true,campaignId:concurrent.id,status:concurrent.status },200);
+      }
       return reply({ ok:true,campaignId,status:"pending_review" },201);
     }
 
@@ -364,14 +606,16 @@ export default {
 
     const adEventMatch = path.match(/^\/ads\/([^/]+)\/(impression|click)$/);
     if (adEventMatch && method === "POST") {
+      if (!me) return reply({ error:"SIGN_IN_REQUIRED" },401);
       const campaignId = decodeURIComponent(adEventMatch[1]);
       const eventType = adEventMatch[2];
       const campaign = await env.AMIZOK_DB.prepare(`
-        SELECT c.id FROM ad_campaigns c JOIN advertiser_profiles a ON a.user_id=c.advertiser_id AND a.status='approved'
+        SELECT c.id,c.advertiser_id FROM ad_campaigns c JOIN advertiser_profiles a ON a.user_id=c.advertiser_id AND a.status='approved'
         WHERE c.id=? AND c.status='active' AND c.starts_at<=CURRENT_TIMESTAMP AND c.ends_at>CURRENT_TIMESTAMP
       `).bind(campaignId).first<any>();
       if (!campaign) return reply({ error:"AD_NOT_AVAILABLE" },404);
-      if (!me) return reply({ error:"SIGN_IN_REQUIRED" },401);
+      // Advertisers must not inflate their own campaign performance metrics.
+      if (campaign.advertiser_id === me) return reply({ ok:true,ignored:true });
       await env.AMIZOK_DB.prepare(`
         INSERT OR IGNORE INTO ad_campaign_events (id,campaign_id,viewer_id,event_type)
         VALUES (?,?,?,?)
@@ -401,10 +645,34 @@ export default {
       const amount = Number(b?.amountIqd);
       const category = String(b?.category ?? "").trim();
       const note = String(b?.note ?? "").trim().slice(0,500);
-      if (!Number.isSafeInteger(amount) || amount <= 0 || category.length < 2 || category.length > 60) return reply({ error:"EXPENSE_DETAILS_INVALID" },400);
+      const idempotencyKey = String(b?.idempotencyKey ?? "");
+      if (!Number.isSafeInteger(amount) || amount <= 0 || category.length < 2 || category.length > 60 ||
+          !/^[A-Za-z0-9_-]{12,80}$/.test(idempotencyKey)) {
+        return reply({ error:"EXPENSE_DETAILS_INVALID" },400);
+      }
+      const prior = await env.AMIZOK_DB.prepare(
+        "SELECT id,amount_iqd,category,note,created_by FROM platform_expenses WHERE idempotency_key=?"
+      ).bind(idempotencyKey).first<any>();
+      if (prior) {
+        if (prior.created_by !== me || Number(prior.amount_iqd) !== amount ||
+            prior.category !== category || prior.note !== note) {
+          return reply({ error:"IDEMPOTENCY_KEY_REUSED",message:"مفتاح العملية مستخدم مسبقاً لمصروف مختلف." },409);
+        }
+        return reply({ ok:true,duplicate:true,expenseId:prior.id,amountIqd:amount },200);
+      }
       const expenseId = id();
-      await env.AMIZOK_DB.prepare("INSERT INTO platform_expenses (id,amount_iqd,category,note,created_by) VALUES (?,?,?,?,?)").bind(expenseId,amount,category,note,me).run();
-      return reply({ ok:true,expenseId,amountIqd:amount },201);
+      await env.AMIZOK_DB.prepare(
+        "INSERT OR IGNORE INTO platform_expenses (id,amount_iqd,category,note,created_by,idempotency_key) VALUES (?,?,?,?,?,?)"
+      ).bind(expenseId,amount,category,note,me,idempotencyKey).run();
+      const saved = await env.AMIZOK_DB.prepare(
+        "SELECT id,amount_iqd,category,note,created_by FROM platform_expenses WHERE idempotency_key=?"
+      ).bind(idempotencyKey).first<any>();
+      if (!saved) return reply({ error:"EXPENSE_SAVE_FAILED" },500);
+      if (saved.created_by !== me || Number(saved.amount_iqd) !== amount ||
+          saved.category !== category || saved.note !== note) {
+        return reply({ error:"IDEMPOTENCY_KEY_REUSED",message:"مفتاح العملية مستخدم مسبقاً لمصروف مختلف." },409);
+      }
+      return reply({ ok:true,duplicate:saved.id !== expenseId,expenseId:saved.id,amountIqd:amount },saved.id === expenseId ? 201 : 200);
     }
 
     const advertiserReviewMatch = path.match(/^\/admin\/advertisers\/([^/]+)\/review$/);
@@ -451,26 +719,76 @@ export default {
       const b = await bodyJson(request);
       const amount = Number(b?.amountIqd);
       const methodValue = String(b?.method ?? "");
+      const idempotencyKey = String(b?.idempotencyKey ?? "");
       const reference = String(b?.reference ?? "").trim().slice(0,160);
       const note = String(b?.note ?? "").trim().slice(0,500);
-      if (!Number.isSafeInteger(amount) || amount <= 0 || !["cash","zain_cash","superqi","bank_transfer","other"].includes(methodValue)) return reply({ error:"PAYMENT_DETAILS_INVALID" },400);
-      const campaign = await env.AMIZOK_DB.prepare("SELECT id,advertiser_id,package_days,status,price_iqd FROM ad_campaigns WHERE id=?").bind(campaignId).first<any>();
-      if (!campaign || !["pending_payment","active"].includes(String(campaign.status))) return reply({ error:"CAMPAIGN_NOT_AWAITING_PAYMENT" },409);
-      const paid = await env.AMIZOK_DB.prepare("SELECT COALESCE(SUM(amount_iqd),0) AS total FROM advertiser_payments WHERE campaign_id=? AND status='received'").bind(campaignId).first<any>();
-      const totalAfterPayment = Number(paid?.total ?? 0) + amount;
-      const price = Number(campaign.price_iqd ?? 0);
-      if (price <= 0 || totalAfterPayment > price) return reply({ error:"PAYMENT_EXCEEDS_CAMPAIGN_PRICE" },400);
-      const activate = campaign.status === "pending_payment" && totalAfterPayment >= price;
-      const paymentId = id();
-      if (activate) {
-        await env.AMIZOK_DB.batch([
-          env.AMIZOK_DB.prepare("INSERT INTO advertiser_payments (id,campaign_id,advertiser_id,amount_iqd,method,reference,note,received_by) VALUES (?,?,?,?,?,?,?,?)").bind(paymentId,campaignId,campaign.advertiser_id,amount,methodValue,reference,note,me),
-          env.AMIZOK_DB.prepare("UPDATE ad_campaigns SET status='active',starts_at=CURRENT_TIMESTAMP,ends_at=datetime(CURRENT_TIMESTAMP,'+' || ? || ' days'),updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending_payment'").bind(Number(campaign.package_days),campaignId)
-        ]);
-      } else {
-        await env.AMIZOK_DB.prepare("INSERT INTO advertiser_payments (id,campaign_id,advertiser_id,amount_iqd,method,reference,note,received_by) VALUES (?,?,?,?,?,?,?,?)").bind(paymentId,campaignId,campaign.advertiser_id,amount,methodValue,reference,note,me).run();
+      if (!Number.isSafeInteger(amount) || amount <= 0 ||
+          !["cash","zain_cash","superqi","bank_transfer","other"].includes(methodValue) ||
+          !/^[A-Za-z0-9_-]{12,80}$/.test(idempotencyKey)) {
+        return reply({ error:"PAYMENT_DETAILS_INVALID" },400);
       }
-      return reply({ ok:true,paymentId,campaignId,status:activate ? "active" : String(campaign.status),amountIqd:amount,totalPaidIqd:totalAfterPayment,remainingIqd:Math.max(0,price-totalAfterPayment) },201);
+
+      const prior = await env.AMIZOK_DB.prepare(
+        "SELECT id,campaign_id,amount_iqd,method,reference,note,received_by FROM advertiser_payments WHERE idempotency_key=?"
+      ).bind(idempotencyKey).first<any>();
+      if (prior) {
+        if (prior.campaign_id !== campaignId || Number(prior.amount_iqd) !== amount ||
+            prior.method !== methodValue || prior.reference !== reference ||
+            prior.note !== note || prior.received_by !== me) {
+          return reply({ error:"IDEMPOTENCY_KEY_REUSED",message:"مفتاح العملية مستخدم مسبقاً لدفعة مختلفة." },409);
+        }
+        const [paid, current] = await Promise.all([
+          env.AMIZOK_DB.prepare("SELECT COALESCE(SUM(amount_iqd),0) AS total FROM advertiser_payments WHERE campaign_id=? AND status='received'").bind(campaignId).first<any>(),
+          env.AMIZOK_DB.prepare("SELECT status,price_iqd FROM ad_campaigns WHERE id=?").bind(campaignId).first<any>()
+        ]);
+        const totalPaid = Number(paid?.total ?? 0);
+        return reply({
+          ok:true,duplicate:true,paymentId:prior.id,campaignId,
+          status:String(current?.status ?? "unknown"),
+          amountIqd:amount,totalPaidIqd:totalPaid,
+          remainingIqd:Math.max(0,Number(current?.price_iqd ?? 0)-totalPaid)
+        },200);
+      }
+
+      const batchResults = await env.AMIZOK_DB.batch([
+        env.AMIZOK_DB.prepare(`
+          INSERT INTO advertiser_payments
+            (id,campaign_id,advertiser_id,amount_iqd,method,reference,note,received_by,idempotency_key)
+          SELECT ?,c.id,c.advertiser_id,?,?,?,?,?,?
+          FROM ad_campaigns c
+          WHERE c.id=? AND c.status IN ('pending_payment','active') AND c.price_iqd>0
+            AND c.price_iqd >= (
+              SELECT COALESCE(SUM(p.amount_iqd),0) FROM advertiser_payments p
+              WHERE p.campaign_id=c.id AND p.status='received'
+            ) + ?
+        `).bind(id(),amount,methodValue,reference,note,me,idempotencyKey,campaignId,amount),
+        env.AMIZOK_DB.prepare(`
+          UPDATE ad_campaigns
+          SET status='active',starts_at=CURRENT_TIMESTAMP,
+              ends_at=datetime(CURRENT_TIMESTAMP,'+' || package_days || ' days'),
+              updated_at=CURRENT_TIMESTAMP
+          WHERE id=? AND status='pending_payment' AND price_iqd <= (
+            SELECT COALESCE(SUM(p.amount_iqd),0) FROM advertiser_payments p
+            WHERE p.campaign_id=ad_campaigns.id AND p.status='received'
+          )
+        `).bind(campaignId)
+      ]);
+      if (!Number(batchResults[0]?.meta?.changes ?? 0)) {
+        return reply({ error:"CAMPAIGN_PAYMENT_CONFLICT",message:"تغيرت حالة الحملة أو تجاوزت الدفعة المبلغ المتبقي. حدّث البيانات وحاول مجدداً." },409);
+      }
+      const [paid, current, payment] = await Promise.all([
+        env.AMIZOK_DB.prepare("SELECT COALESCE(SUM(amount_iqd),0) AS total FROM advertiser_payments WHERE campaign_id=? AND status='received'").bind(campaignId).first<any>(),
+        env.AMIZOK_DB.prepare("SELECT status,price_iqd FROM ad_campaigns WHERE id=?").bind(campaignId).first<any>(),
+        env.AMIZOK_DB.prepare("SELECT id FROM advertiser_payments WHERE idempotency_key=?").bind(idempotencyKey).first<any>()
+      ]);
+      const totalPaid = Number(paid?.total ?? 0);
+      const price = Number(current?.price_iqd ?? 0);
+      return reply({
+        ok:true,paymentId:payment?.id ?? null,campaignId,
+        status:String(current?.status ?? "unknown"),
+        amountIqd:amount,totalPaidIqd:totalPaid,
+        remainingIqd:Math.max(0,price-totalPaid)
+      },201);
     }
 
     if (method === "GET" && path === "/admin/overview") {
@@ -689,14 +1007,51 @@ export default {
       const b = await bodyJson(request);
       const password = String(b?.password ?? "");
       const user = await env.AMIZOK_DB.prepare("SELECT password_hash FROM users WHERE id=?").bind(me).first<any>();
-      if (!user?.password_hash || !(await checkPassword(password,user.password_hash))) {
-        return reply({ error:"PASSWORD_INCORRECT" },401);
+      let reauthenticated = !!user?.password_hash && !!password && await checkPassword(password,user.password_hash);
+      // Google-only accounts have no local password. Require a fresh Google ID token
+      // bound to a one-time server nonce and the exact Google identity linked to this user.
+      const idToken = String(b?.idToken ?? "");
+      const nonce = String(b?.nonce ?? "");
+      if (!reauthenticated && idToken && nonce && nonce.length <= 200 && env.GOOGLE_WEB_CLIENT_ID) {
+        let google: { sub: string; email: string; name: string };
+        try {
+          google = await verifyGoogleIdToken(idToken,env.GOOGLE_WEB_CLIENT_ID,nonce);
+        } catch {
+          return reply({ error:"GOOGLE_REAUTH_FAILED",message:"تعذر التحقق من حساب Google. حاول مرة ثانية." },401);
+        }
+        const now = Math.floor(Date.now()/1000);
+        const consumed = await env.AMIZOK_DB.prepare(
+          "DELETE FROM google_auth_nonces WHERE nonce=? AND expires_at>=?"
+        ).bind(nonce,now).run();
+        if (!consumed.meta.changes) return reply({ error:"GOOGLE_NONCE_EXPIRED" },401);
+        const identity = await env.AMIZOK_DB.prepare(
+          "SELECT user_id FROM auth_identities WHERE provider='google' AND provider_subject=?"
+        ).bind(google.sub).first<any>();
+        reauthenticated = identity?.user_id === me;
       }
-      const videos = await env.AMIZOK_DB.prepare("SELECT media_key FROM videos WHERE user_id=?").bind(me).all();
-      const keys = (videos.results ?? []).map((row:any) => String(row.media_key)).filter(Boolean);
-      await deleteMediaObjects(env, keys);
-      await env.AMIZOK_DB.prepare("DELETE FROM users WHERE id=?").bind(me).run();
-      await env.AMIZOK_DB.prepare("DELETE FROM conversations WHERE NOT EXISTS (SELECT 1 FROM conversation_members WHERE conversation_id=conversations.id)").run();
+      if (!reauthenticated) return reply({ error:"ACCOUNT_REAUTH_REQUIRED",message:"أكد هويتك بكلمة المرور أو بحساب Google المرتبط بهذا الحساب." },401);
+      // Queue all owned objects and delete the account in one D1 batch. Storage
+      // outages must never strand an account deletion halfway through; queued keys
+      // remain durable and the scheduled worker retries them until storage confirms.
+      await env.AMIZOK_DB.batch([
+        env.AMIZOK_DB.prepare(`
+          INSERT OR IGNORE INTO media_deletion_queue (media_key)
+          SELECT media_key FROM videos WHERE user_id=? AND media_key IS NOT NULL
+          UNION ALL
+          SELECT thumbnail_key AS media_key FROM videos WHERE user_id=? AND thumbnail_key IS NOT NULL
+          UNION ALL
+          SELECT media_key FROM stories WHERE user_id=? AND media_key IS NOT NULL
+          UNION ALL
+          SELECT avatar_key AS media_key FROM users WHERE id=? AND avatar_key IS NOT NULL
+          UNION ALL
+          SELECT media_key FROM advertiser_media WHERE advertiser_id=? AND media_key IS NOT NULL
+          UNION ALL
+          SELECT media_key FROM sounds WHERE creator_id=? AND media_key IS NOT NULL
+        `).bind(me,me,me,me,me,me),
+        env.AMIZOK_DB.prepare("DELETE FROM users WHERE id=?").bind(me),
+        env.AMIZOK_DB.prepare("DELETE FROM conversations WHERE NOT EXISTS (SELECT 1 FROM conversation_members WHERE conversation_id=conversations.id)")
+      ]);
+      await purgeQueuedMedia(env).catch(error => console.error("ACCOUNT_MEDIA_DELETE_QUEUED", error));
       return reply({ ok:true, accountDeleted:true });
     }
 
@@ -711,10 +1066,12 @@ export default {
     if (method === "GET" && path === "/search") {
       const query = (url.searchParams.get("q") ?? "").trim().slice(0,80);
       if (query.length < 2) return reply({ users:[], videos:[] });
-      const pattern = "%" + query.replace(/[\\%_]/g, (ch) => "\\" + ch) + "%";
+      const escapedQuery = query.replace(/[\\%_]/g, (ch) => "\\" + ch);
+      const pattern = "%" + escapedQuery + "%";
+      const prefixPattern = escapedQuery + "%";
       const users = await env.AMIZOK_DB.prepare(
-        "SELECT id,handle,display_name,bio,is_private FROM users WHERE (lower(handle) LIKE lower(?) ESCAPE '\\' OR lower(display_name) LIKE lower(?) ESCAPE '\\') AND (? IS NULL OR id<>?) ORDER BY handle LIMIT 20"
-      ).bind(pattern,pattern,me,me).all();
+        "SELECT id,handle,display_name,CASE WHEN is_private=1 AND (? IS NULL OR id<>?) AND NOT EXISTS(SELECT 1 FROM follows f WHERE f.follower_id=? AND f.followed_id=users.id AND f.status='accepted') THEN '' ELSE bio END AS bio,is_private FROM users WHERE (lower(handle) LIKE lower(?) ESCAPE '\\' OR lower(display_name) LIKE lower(?) ESCAPE '\\') AND (? IS NULL OR id<>?) ORDER BY CASE WHEN lower(handle)=lower(?) THEN 0 WHEN lower(handle) LIKE lower(?) ESCAPE '\\' THEN 1 WHEN lower(display_name)=lower(?) THEN 2 WHEN lower(display_name) LIKE lower(?) ESCAPE '\\' THEN 3 ELSE 4 END, lower(handle) LIMIT 20"
+      ).bind(me,me,me,pattern,pattern,me,me,query,prefixPattern,query,prefixPattern).all();
       const videos = await env.AMIZOK_DB.prepare(`
         SELECT v.id,v.caption,'/videos/' || v.id || '/media' AS media_url,v.media_type,v.duration_ms,v.created_at,
           u.handle,u.display_name,
@@ -754,7 +1111,7 @@ export default {
     }
 
     if (method === "GET" && path === "/feed") {
-      const limit = Math.min(30, Math.max(1, Number(url.searchParams.get("limit") || 15)));
+      const limit = boundedQueryInteger(url, "limit", 15, 1, 30);
       const feedMode = url.searchParams.get("tab") === "following" ? "following" : "for_you";
       if (feedMode === "following" && !me) return reply({ error:"UNAUTHORIZED" },401);
       const rows = await env.AMIZOK_DB.prepare(`
@@ -790,13 +1147,40 @@ export default {
       }
       const avatarKey = "avatars/" + me + "/" + id() + "." + extension;
       const previous = await env.AMIZOK_DB.prepare("SELECT avatar_key FROM users WHERE id=?").bind(me).first<any>();
-      const stored = await fetch(storageObjectUrl(env,avatarKey), {
-        method:"POST",
-        headers:(() => { const h=storageHeaders(env,contentType); h.set("x-upsert","false"); h.set("cache-control","3600"); return h; })(),
-        body:request.body
-      });
-      if (!stored.ok) return reply({ error:"AVATAR_UPLOAD_FAILED" },500);
-      await env.AMIZOK_DB.prepare("UPDATE users SET avatar_key=? WHERE id=?").bind(avatarKey,me).run();
+      try {
+        // Enforce the actual avatar stream length, not only the client-supplied
+        // Content-Length, and keep memory bounded to the 5 MiB avatar limit.
+        const avatarReader = request.body!.getReader();
+        const avatarBytes = new Uint8Array(size);
+        let receivedBytes = 0;
+        try {
+          while (true) {
+            const chunk = await avatarReader.read();
+            if (chunk.done) break;
+            if (receivedBytes + chunk.value.byteLength > size || receivedBytes + chunk.value.byteLength > 5 * 1024 * 1024) {
+              await avatarReader.cancel().catch(() => {});
+              throw new Error("AVATAR_UPLOAD_SIZE_MISMATCH");
+            }
+            avatarBytes.set(chunk.value, receivedBytes);
+            receivedBytes += chunk.value.byteLength;
+          }
+        } finally {
+          avatarReader.releaseLock();
+        }
+        if (receivedBytes !== size) throw new Error("AVATAR_UPLOAD_SIZE_MISMATCH");
+        const stored = await fetch(storageObjectUrl(env,avatarKey), {
+          method:"POST",
+          headers:(() => { const h=storageHeaders(env,contentType); h.set("x-upsert","false"); h.set("cache-control","3600"); return h; })(),
+          body:avatarBytes
+        });
+        if (!stored.ok) throw new Error("AVATAR_STORAGE_UPLOAD_FAILED");
+        await env.AMIZOK_DB.prepare("UPDATE users SET avatar_key=? WHERE id=?").bind(avatarKey,me).run();
+      } catch {
+        // If storage accepted the object but the profile update failed, remove
+        // the unreferenced object so failed avatar changes do not leak storage.
+        await deleteMediaObjects(env,[avatarKey]).catch(()=>{});
+        return reply({ error:"AVATAR_UPLOAD_FAILED" },500);
+      }
       if (previous?.avatar_key) await deleteMediaObjects(env,[String(previous.avatar_key)]).catch(()=>{});
       return reply({ ok:true, avatar_url:"/profile/avatar" });
     }
@@ -848,7 +1232,7 @@ export default {
       const allowed = !user.is_private || me === user.id || follows?.status === "accepted";
       const canSeeFollowersVideos = me === user.id || follows?.status === "accepted" ? 1 : 0;
       const canSeePrivateVideos = me === user.id ? 1 : 0;
-      const counts = await env.AMIZOK_DB.prepare("SELECT (SELECT COUNT(*) FROM videos WHERE user_id=? AND status='published' AND (visibility='public' OR (visibility='followers' AND ?) OR (visibility='private' AND ?))) videos,(SELECT COUNT(*) FROM follows WHERE followed_id=? AND status='accepted') followers,(SELECT COUNT(*) FROM follows WHERE follower_id=? AND status='accepted') following,(SELECT COUNT(DISTINCT visitor_id) FROM profile_visits WHERE profile_id=?) profile_views").bind(user.id,canSeeFollowersVideos,canSeePrivateVideos,user.id,user.id,user.id).first();
+      const counts = await env.AMIZOK_DB.prepare("SELECT (SELECT COUNT(*) FROM videos WHERE user_id=? AND status='published' AND (visibility='public' OR (visibility='followers' AND ?) OR (visibility='private' AND ?))) videos,(SELECT COUNT(*) FROM follows WHERE followed_id=? AND status='accepted') followers,(SELECT COUNT(*) FROM follows WHERE follower_id=? AND status='accepted') following,(SELECT COUNT(*) FROM profile_visits WHERE profile_id=?) profile_views").bind(user.id,canSeeFollowersVideos,canSeePrivateVideos,user.id,user.id,user.id).first();
       const videos = allowed ? await env.AMIZOK_DB.prepare("SELECT id,caption,'/videos/' || id || '/media' AS media_url,media_type,duration_ms,created_at FROM videos WHERE user_id=? AND status='published' AND (visibility='public' OR (visibility='followers' AND ?) OR visibility='private' AND ?) ORDER BY created_at DESC LIMIT 30").bind(user.id, me === user.id || follows?.status === "accepted" ? 1 : 0, me === user.id ? 1 : 0).all() : { results: [] };
       const { avatar_key, ...publicUser } = user;
       return reply({ user: { ...publicUser, avatar_url: avatar_key ? "/users/" + user.handle + "/avatar" : null }, counts, followStatus: follows?.status ?? null, videos: videos.results ?? [], restricted: !allowed });
@@ -874,8 +1258,9 @@ export default {
       if (target.id === me) return reply({ error: "CANNOT_FOLLOW_SELF" }, 400);
       const blocked = await env.AMIZOK_DB.prepare("SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)").bind(me,target.id,target.id,me).first();
       if (blocked) return reply({ error: "FOLLOW_UNAVAILABLE" }, 403);
-      const status = target.is_private ? "pending" : "accepted";
       const previousFollow = await env.AMIZOK_DB.prepare("SELECT status FROM follows WHERE follower_id=? AND followed_id=?").bind(me,target.id).first<any>();
+      // Re-tapping Follow on a private account must not downgrade an already accepted relationship.
+      const status = target.is_private && previousFollow?.status !== "accepted" ? "pending" : "accepted";
       await env.AMIZOK_DB.prepare("INSERT INTO follows (follower_id,followed_id,status) VALUES (?,?,?) ON CONFLICT(follower_id,followed_id) DO UPDATE SET status=excluded.status").bind(me,target.id,status).run();
       if (previousFollow?.status !== status) {
         await env.AMIZOK_DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) VALUES (?,?,?,?,?)")
@@ -931,9 +1316,40 @@ export default {
             WHERE cm.conversation_id=c.id AND cm.user_id<>? LIMIT 1) AS other_display_name
         FROM conversations c JOIN conversation_members mine ON mine.conversation_id=c.id
         WHERE mine.user_id=?
+          AND NOT EXISTS (
+            SELECT 1 FROM conversation_members other_member
+            JOIN blocks b ON
+              (b.blocker_id=mine.user_id AND b.blocked_id=other_member.user_id)
+              OR (b.blocker_id=other_member.user_id AND b.blocked_id=mine.user_id)
+            WHERE other_member.conversation_id=c.id AND other_member.user_id<>mine.user_id
+          )
         ORDER BY COALESCE(last_message_at,c.created_at) DESC LIMIT 100
       `).bind(me,me,me).all();
       return reply({ conversations: rows.results ?? [] });
+    }
+
+    const conversationDeleteMatch = path.match(/^\/conversations\/([^/]+)$/);
+    if (conversationDeleteMatch && method === "DELETE") {
+      if (!me) return reply({ error: "UNAUTHORIZED" }, 401);
+      const conversationId = decodeURIComponent(conversationDeleteMatch[1]);
+      const member = await env.AMIZOK_DB.prepare(
+        "SELECT 1 FROM conversation_members WHERE conversation_id=? AND user_id=?"
+      ).bind(conversationId, me).first();
+      // DELETE is retry-safe: a previous request may have removed this member
+      // before the client lost the success response.
+      if (!member) return reply({ ok:true,alreadyDeleted:true });
+      await env.AMIZOK_DB.batch([
+        env.AMIZOK_DB.prepare(
+          "UPDATE conversations SET direct_pair_key=NULL WHERE id=?"
+        ).bind(conversationId),
+        env.AMIZOK_DB.prepare(
+          "DELETE FROM conversation_members WHERE conversation_id=? AND user_id=?"
+        ).bind(conversationId, me),
+        env.AMIZOK_DB.prepare(
+          "DELETE FROM conversations WHERE id=? AND NOT EXISTS (SELECT 1 FROM conversation_members WHERE conversation_id=?)"
+        ).bind(conversationId, conversationId)
+      ]);
+      return reply({ ok: true });
     }
 
     if (method === "POST" && path === "/conversations") {
@@ -947,19 +1363,40 @@ export default {
         "SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)"
       ).bind(me,other.id,other.id,me).first();
       if (blocked) return reply({ error: "MESSAGING_UNAVAILABLE" }, 403);
-      let conversation = await env.AMIZOK_DB.prepare(`
-        SELECT c.id FROM conversations c
-        WHERE EXISTS(SELECT 1 FROM conversation_members a WHERE a.conversation_id=c.id AND a.user_id=?)
-          AND EXISTS(SELECT 1 FROM conversation_members b WHERE b.conversation_id=c.id AND b.user_id=?)
-          AND (SELECT COUNT(*) FROM conversation_members x WHERE x.conversation_id=c.id)=2
-        LIMIT 1
-      `).bind(me,other.id).first<any>();
+      const directPairKey = [me,other.id].sort().join(":");
+      let conversation = await env.AMIZOK_DB.prepare(
+        "SELECT id FROM conversations WHERE direct_pair_key=?"
+      ).bind(directPairKey).first<any>();
       if (!conversation) {
+        // Reuse a legacy direct conversation if one exists, then claim its unique pair key.
+        conversation = await env.AMIZOK_DB.prepare(`
+          SELECT c.id FROM conversations c
+          WHERE EXISTS(SELECT 1 FROM conversation_members a WHERE a.conversation_id=c.id AND a.user_id=?)
+            AND EXISTS(SELECT 1 FROM conversation_members b WHERE b.conversation_id=c.id AND b.user_id=?)
+            AND (SELECT COUNT(*) FROM conversation_members x WHERE x.conversation_id=c.id)=2
+          ORDER BY c.created_at ASC,c.id ASC LIMIT 1
+        `).bind(me,other.id).first<any>();
+      }
+      if (conversation) {
+        await env.AMIZOK_DB.prepare(
+          "UPDATE conversations SET direct_pair_key=? WHERE id=? AND direct_pair_key IS NULL"
+        ).bind(directPairKey,conversation.id).run();
+        conversation = await env.AMIZOK_DB.prepare(
+          "SELECT id FROM conversations WHERE direct_pair_key=?"
+        ).bind(directPairKey).first<any>() ?? conversation;
+      } else {
         const conversationId = id();
-        await env.AMIZOK_DB.prepare("INSERT INTO conversations (id) VALUES (?)").bind(conversationId).run();
-        await env.AMIZOK_DB.prepare("INSERT INTO conversation_members (conversation_id,user_id) VALUES (?,?),(?,?)")
-          .bind(conversationId,me,conversationId,other.id).run();
-        conversation = { id: conversationId };
+        await env.AMIZOK_DB.prepare(
+          "INSERT OR IGNORE INTO conversations (id,direct_pair_key) VALUES (?,?)"
+        ).bind(conversationId,directPairKey).run();
+        conversation = await env.AMIZOK_DB.prepare(
+          "SELECT id FROM conversations WHERE direct_pair_key=?"
+        ).bind(directPairKey).first<any>();
+        if (!conversation) return reply({ error:"CONVERSATION_CREATE_FAILED" },409);
+        if (conversation.id === conversationId) {
+          await env.AMIZOK_DB.prepare("INSERT INTO conversation_members (conversation_id,user_id) VALUES (?,?),(?,?)")
+            .bind(conversationId,me,conversationId,other.id).run();
+        }
       }
       return reply({ conversationId: conversation.id, otherHandle: other.handle }, 201);
     }
@@ -981,7 +1418,7 @@ export default {
           "SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)"
         ).bind(me,recipient.user_id,recipient.user_id,me).first();
         if (blocked) return reply({ error:"MESSAGING_UNAVAILABLE" },403);
-        const limit = Math.min(100,Math.max(1,Number(url.searchParams.get("limit") || 50)));
+        const limit = boundedQueryInteger(url, "limit", 50, 1, 100);
         const rows = await env.AMIZOK_DB.prepare(
           "SELECT m.id,m.sender_id,m.body,m.created_at,u.handle,u.display_name FROM messages m JOIN users u ON u.id=m.sender_id WHERE m.conversation_id=? ORDER BY m.created_at DESC LIMIT ?"
         ).bind(conversationId,limit).all();
@@ -989,7 +1426,18 @@ export default {
       }
       const b = await bodyJson(request);
       const messageBody = String(b?.body ?? "").trim();
+      const clientMessageId = String(b?.clientMessageId ?? "");
       if (!messageBody || messageBody.length > 4000) return reply({ error: "MESSAGE_INVALID" }, 400);
+      if (!/^[A-Za-z0-9_-]{12,80}$/.test(clientMessageId)) return reply({ error:"MESSAGE_IDEMPOTENCY_KEY_INVALID" },400);
+      const prior = await env.AMIZOK_DB.prepare(
+        "SELECT id,conversation_id,body FROM messages WHERE sender_id=? AND client_message_id=?"
+      ).bind(me,clientMessageId).first<any>();
+      if (prior) {
+        if (prior.conversation_id !== conversationId || prior.body !== messageBody) {
+          return reply({ error:"MESSAGE_IDEMPOTENCY_KEY_REUSED" },409);
+        }
+        return reply({ ok:true,duplicate:true,id:prior.id },200);
+      }
       const recipient = await env.AMIZOK_DB.prepare(
         "SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>? LIMIT 1"
       ).bind(conversationId,me).first<any>();
@@ -999,10 +1447,12 @@ export default {
       ).bind(me,recipient.user_id,recipient.user_id,me).first();
       if (blocked) return reply({ error: "MESSAGING_UNAVAILABLE" }, 403);
       const messageId = id();
-      await env.AMIZOK_DB.prepare("INSERT INTO messages (id,conversation_id,sender_id,body) VALUES (?,?,?,?)")
-        .bind(messageId,conversationId,me,messageBody).run();
-      await env.AMIZOK_DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) VALUES (?,?,?,?,?)")
-        .bind(id(),recipient.user_id,me,"message",conversationId).run();
+      await env.AMIZOK_DB.batch([
+        env.AMIZOK_DB.prepare("INSERT INTO messages (id,conversation_id,sender_id,body,client_message_id) VALUES (?,?,?,?,?)")
+          .bind(messageId,conversationId,me,messageBody,clientMessageId),
+        env.AMIZOK_DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) VALUES (?,?,?,?,?)")
+          .bind(id(),recipient.user_id,me,"message",conversationId)
+      ]);
       return reply({ ok: true, id: messageId }, 201);
     }
 
@@ -1039,16 +1489,30 @@ export default {
       };
       const media = mediaTypes[contentType];
       const size = Number(request.headers.get("Content-Length") ?? 0);
-      if (!media || !Number.isSafeInteger(size) || size < 1 || size > 30*1024*1024 || !request.body) {
+      const maxStoryBytes = 30*1024*1024;
+      if (!media || !Number.isSafeInteger(size) || size < 1 || size > maxStoryBytes || !request.body) {
         return reply({ error:"STORY_UPLOAD_INVALID",message:"القصة يجب أن تكون صورة أو فيديو مدعوماً وبحجم لا يتجاوز 30 ميغابايت" },400);
       }
       const storyId = id();
       const mediaKey = "stories/" + me + "/" + storyId + "." + media.ext;
       try {
+        let receivedBytes = 0;
+        const boundedBody = request.body.pipeThrough(new TransformStream<Uint8Array,Uint8Array>({
+          transform(chunk,controller) {
+            receivedBytes += chunk.byteLength;
+            if (receivedBytes > maxStoryBytes || receivedBytes > size) {
+              throw new Error("STORY_UPLOAD_SIZE_MISMATCH");
+            }
+            controller.enqueue(chunk);
+          },
+          flush() {
+            if (receivedBytes !== size) throw new Error("STORY_UPLOAD_SIZE_MISMATCH");
+          }
+        }));
         const stored = await fetch(storageObjectUrl(env,mediaKey),{
           method:"POST",
           headers:(()=>{ const h=storageHeaders(env,contentType); h.set("x-upsert","false"); h.set("cache-control","3600"); return h; })(),
-          body:request.body
+          body:boundedBody
         });
         if (!stored.ok) throw new Error("STORY_STORAGE_UPLOAD_FAILED");
         await env.AMIZOK_DB.prepare(
@@ -1078,12 +1542,21 @@ export default {
       const allowed = me === story.user_id || (!blocked && (!story.is_private || !!follows));
       if (!allowed) return reply({ error:"STORY_UNAVAILABLE" },404);
       if (action === "media" && method === "GET") {
-        const stored = await fetch(storageObjectUrl(env,String(story.media_key)),{headers:storageHeaders(env)});
+        // Forward byte-range requests so story videos can buffer and seek without
+        // downloading the entire object before playback.
+        const upstreamHeaders = storageHeaders(env);
+        for (const name of ["Range","If-Range"]) {
+          const value = request.headers.get(name);
+          if (value) upstreamHeaders.set(name,value);
+        }
+        const stored = await fetch(storageObjectUrl(env,String(story.media_key)),{headers:upstreamHeaders});
+        if (stored.status === 404) return reply({ error:"MEDIA_NOT_FOUND" },404);
         if (!stored.ok) return reply({ error:"MEDIA_READ_FAILED" },502);
         const h = new Headers();
-        for (const name of ["Content-Type","Content-Length","ETag","Last-Modified"]) {
+        for (const name of ["Content-Type","Content-Length","Content-Range","ETag","Last-Modified"]) {
           const value=stored.headers.get(name); if(value) h.set(name,value);
         }
+        h.set("Accept-Ranges","bytes");
         h.set("Cache-Control","private, max-age=300"); h.set("Access-Control-Allow-Origin","*");
         return new Response(stored.body,{status:stored.status,headers:h});
       }
@@ -1104,8 +1577,15 @@ export default {
       }
       if (!action && method === "DELETE") {
         if (!me || me !== story.user_id) return reply({error:"FORBIDDEN"},403);
-        await deleteMediaObjects(env,[String(story.media_key)]);
-        await env.AMIZOK_DB.prepare("DELETE FROM stories WHERE id=? AND user_id=?").bind(storyId,me).run();
+        // Atomically remove the story row and enqueue its object key. Storage
+        // failures can no longer leave a visible story pointing at missing media.
+        await env.AMIZOK_DB.batch([
+          env.AMIZOK_DB.prepare(
+            "INSERT OR IGNORE INTO media_deletion_queue (media_key) SELECT media_key FROM stories WHERE id=? AND user_id=?"
+          ).bind(storyId,me),
+          env.AMIZOK_DB.prepare("DELETE FROM stories WHERE id=? AND user_id=?").bind(storyId,me)
+        ]);
+        await purgeQueuedMedia(env).catch(error => console.error("STORY_MEDIA_DELETE_QUEUED",error));
         return reply({ok:true});
       }
     }
@@ -1177,10 +1657,21 @@ export default {
       const account=await env.AMIZOK_DB.prepare(
         "SELECT coins_balance,creator_earnings_coins,updated_at FROM wallet_accounts WHERE user_id=?"
       ).bind(me).first<any>();
-      const rows=await env.AMIZOK_DB.prepare(
-        "SELECT t.id,t.gift_code,t.coins,t.created_at,s.handle AS sender_handle,r.handle AS recipient_handle,CASE WHEN t.sender_id=? THEN 'sent' ELSE 'received' END AS direction FROM wallet_transactions t JOIN users s ON s.id=t.sender_id JOIN users r ON r.id=t.recipient_id WHERE t.sender_id=? OR t.recipient_id=? ORDER BY t.created_at DESC LIMIT 50"
-      ).bind(me,me,me).all();
-      return reply({wallet:account,transactions:rows.results ?? [],gifts:[
+      const beforeCreatedAt=String(url.searchParams.get("before") ?? "");
+      const beforeId=String(url.searchParams.get("beforeId") ?? "");
+      const hasCursor=beforeCreatedAt.length>0 && beforeCreatedAt.length<=40 && beforeId.length>0 && beforeId.length<=128;
+      const transactionSql="SELECT t.id,t.gift_code,t.coins,t.created_at,s.handle AS sender_handle,r.handle AS recipient_handle,CASE WHEN t.sender_id=? THEN 'sent' ELSE 'received' END AS direction FROM wallet_transactions t JOIN users s ON s.id=t.sender_id JOIN users r ON r.id=t.recipient_id WHERE (t.sender_id=? OR t.recipient_id=?)";
+      const rows=hasCursor
+        ? await env.AMIZOK_DB.prepare(transactionSql+" AND (t.created_at<? OR (t.created_at=? AND t.id<?)) ORDER BY t.created_at DESC,t.id DESC LIMIT 51")
+            .bind(me,me,me,beforeCreatedAt,beforeCreatedAt,beforeId).all()
+        : await env.AMIZOK_DB.prepare(transactionSql+" ORDER BY t.created_at DESC,t.id DESC LIMIT 51")
+            .bind(me,me,me).all();
+      const fetchedTransactions=rows.results ?? [];
+      const transactions=fetchedTransactions.slice(0,50);
+      const hasMore=fetchedTransactions.length>50;
+      const lastTransaction=transactions[transactions.length-1] as any;
+      return reply({wallet:account,transactions,hasMore,nextCursor:hasMore && lastTransaction
+        ? {createdAt:lastTransaction.created_at,id:lastTransaction.id} : null,gifts:[
         {code:"rose",coins:10,label:"وردة"},{code:"heart",coins:50,label:"قلب"},
         {code:"star",coins:100,label:"نجمة"},{code:"crown",coins:500,label:"تاج"}
       ],topUpsEnabled:false,payoutsEnabled:false});
@@ -1205,9 +1696,16 @@ export default {
       ).bind(me,recipient.id,recipient.id,me).first();
       if (blocked) return reply({error:"USER_UNAVAILABLE"},404);
       const prior=await env.AMIZOK_DB.prepare(
-        "SELECT id,coins FROM wallet_transactions WHERE sender_id=? AND idempotency_key=?"
+        "SELECT id,coins,recipient_id,gift_code FROM wallet_transactions WHERE sender_id=? AND idempotency_key=?"
       ).bind(me,idempotencyKey).first<any>();
-      if (prior) return reply({ok:true,duplicate:true,transactionId:prior.id,coins:prior.coins});
+      if (prior) {
+        // An idempotency key is bound to the original gift request. Reusing it
+        // for another recipient or gift must never look like a successful send.
+        if (prior.recipient_id !== recipient.id || prior.gift_code !== giftCode) {
+          return reply({error:"IDEMPOTENCY_KEY_REUSED",message:"مفتاح العملية مستخدم مسبقاً لهدية مختلفة."},409);
+        }
+        return reply({ok:true,duplicate:true,transactionId:prior.id,coins:prior.coins});
+      }
       await env.AMIZOK_DB.prepare("INSERT OR IGNORE INTO wallet_accounts (user_id) VALUES (?)").bind(me).run();
       await env.AMIZOK_DB.prepare("INSERT OR IGNORE INTO wallet_accounts (user_id) VALUES (?)").bind(recipient.id).run();
       const transactionId=id();
@@ -1217,27 +1715,49 @@ export default {
         ).bind(coins,me,coins,me,idempotencyKey),
         env.AMIZOK_DB.prepare(
           "INSERT INTO wallet_transactions (id,sender_id,recipient_id,gift_code,coins,idempotency_key) SELECT ?,?,?,?,?,? WHERE changes()=1"
-        ).bind(transactionId,me,recipient.id,giftCode,coins,idempotencyKey)
+        ).bind(transactionId,me,recipient.id,giftCode,coins,idempotencyKey),
+        env.AMIZOK_DB.prepare(
+          "INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) SELECT ?,?,?,?,? WHERE changes()=1"
+        ).bind(id(),recipient.id,me,"gift",transactionId)
       ]);
       const created=await env.AMIZOK_DB.prepare("SELECT id FROM wallet_transactions WHERE id=?").bind(transactionId).first();
       if (!created) {
+        // A concurrent retry may have completed the same idempotent request
+        // while this request was waiting for the wallet transaction.
+        const concurrent=await env.AMIZOK_DB.prepare(
+          "SELECT id,coins,recipient_id,gift_code FROM wallet_transactions WHERE sender_id=? AND idempotency_key=?"
+        ).bind(me,idempotencyKey).first<any>();
+        if (concurrent) {
+          if (concurrent.recipient_id !== recipient.id || concurrent.gift_code !== giftCode) {
+            return reply({error:"IDEMPOTENCY_KEY_REUSED",message:"مفتاح العملية مستخدم مسبقاً لهدية مختلفة."},409);
+          }
+          return reply({ok:true,duplicate:true,transactionId:concurrent.id,coins:concurrent.coins});
+        }
         const balance=await env.AMIZOK_DB.prepare("SELECT coins_balance FROM wallet_accounts WHERE user_id=?").bind(me).first<any>();
         return reply({error:"INSUFFICIENT_COINS",balance:Number(balance?.coins_balance ?? 0)},409);
       }
-      await env.AMIZOK_DB.prepare(
-        "INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) VALUES (?,?,?,?,?)"
-      ).bind(id(),recipient.id,me,"gift",transactionId).run();
       const balance=await env.AMIZOK_DB.prepare("SELECT coins_balance FROM wallet_accounts WHERE user_id=?").bind(me).first<any>();
       return reply({ok:true,transactionId,coins,balance:Number(balance?.coins_balance ?? 0)},201);
     }
 
     if (method === "GET" && path === "/notifications") {
       if (!me) return reply({ error: "UNAUTHORIZED" }, 401);
-      const limit = Math.min(50, Math.max(1, Number(url.searchParams.get("limit") || 30)));
-      const rows = await env.AMIZOK_DB.prepare(
-        "SELECT n.id,n.kind,n.entity_id,n.is_read,n.created_at,u.handle,u.display_name FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.recipient_id=? ORDER BY n.created_at DESC LIMIT ?"
-      ).bind(me,limit).all();
-      return reply({ notifications: rows.results ?? [] });
+      const limit = boundedQueryInteger(url, "limit", 30, 1, 50);
+      const beforeCreatedAt=String(url.searchParams.get("before") ?? "");
+      const beforeId=String(url.searchParams.get("beforeId") ?? "");
+      const hasCursor=beforeCreatedAt.length>0 && beforeCreatedAt.length<=40 && beforeId.length>0 && beforeId.length<=128;
+      const notificationSql="SELECT n.id,n.kind,n.entity_id,n.is_read,n.created_at,u.handle,u.display_name FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.recipient_id=? AND (n.actor_id IS NULL OR NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=n.recipient_id AND b.blocked_id=n.actor_id) OR (b.blocker_id=n.actor_id AND b.blocked_id=n.recipient_id)))";
+      const rows=hasCursor
+        ? await env.AMIZOK_DB.prepare(notificationSql+" AND (n.created_at<? OR (n.created_at=? AND n.id<?)) ORDER BY n.created_at DESC,n.id DESC LIMIT ?")
+            .bind(me,beforeCreatedAt,beforeCreatedAt,beforeId,limit+1).all()
+        : await env.AMIZOK_DB.prepare(notificationSql+" ORDER BY n.created_at DESC,n.id DESC LIMIT ?")
+            .bind(me,limit+1).all();
+      const fetchedNotifications=rows.results ?? [];
+      const notifications=fetchedNotifications.slice(0,limit);
+      const hasMore=fetchedNotifications.length>limit;
+      const lastNotification=notifications[notifications.length-1] as any;
+      return reply({notifications,hasMore,nextCursor:hasMore && lastNotification
+        ? {createdAt:lastNotification.created_at,id:lastNotification.id} : null});
     }
 
     if (method === "POST" && path === "/notifications/read") {
@@ -1251,13 +1771,21 @@ export default {
       return reply({ ok: true });
     }
 
+    if (method === "DELETE" && path === "/notifications") {
+      if (!me) return reply({ error: "UNAUTHORIZED" }, 401);
+      const deleted = await env.AMIZOK_DB.prepare(
+        "DELETE FROM notifications WHERE recipient_id=?"
+      ).bind(me).run();
+      return reply({ ok:true, deleted:Number(deleted.meta.changes ?? 0) });
+    }
+
     if (method === "POST" && path === "/videos/upload") {
       if (!me) return reply({ error: "UNAUTHORIZED" }, 401);
       if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY) return reply({ error: "MEDIA_STORAGE_NOT_CONFIGURED" }, 503);
       const contentType = request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() ?? "";
       const extensions: Record<string,string> = {
         "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov",
-        "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"
+        "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif", "image/avif": "avif"
       };
       const extension = extensions[contentType];
       const isImage = contentType.startsWith("image/");
@@ -1276,7 +1804,32 @@ export default {
       }
       const videoId = id();
       const mediaKey = "videos/" + me + "/" + videoId + "." + extension;
+      let failureStage = "request_body";
+      let storageStatus = 0;
+      let storageError = "";
       try {
+        // Buffer only after enforcing the declared and absolute byte limits
+        // while reading. Content-Length is client-controlled; arrayBuffer()
+        // alone could allocate far beyond the accepted upload size.
+        // Allocate exactly the already-validated declared size, then copy
+        // each chunk directly into it. This avoids retaining a second full
+        // copy of the upload in an array of chunks.
+        const uploadReader = request.body!.getReader();
+        const uploadBytes = new Uint8Array(size);
+        let receivedBytes = 0;
+        while (true) {
+          const chunk = await uploadReader.read();
+          if (chunk.done) break;
+          if (receivedBytes + chunk.value.byteLength > size ||
+              receivedBytes + chunk.value.byteLength > maxSize) {
+            await uploadReader.cancel().catch(() => {});
+            throw new Error("VIDEO_UPLOAD_SIZE_MISMATCH");
+          }
+          uploadBytes.set(chunk.value, receivedBytes);
+          receivedBytes += chunk.value.byteLength;
+        }
+        if (receivedBytes !== size) throw new Error("VIDEO_UPLOAD_SIZE_MISMATCH");
+        failureStage = "storage_upload";
         const stored = await fetch(storageObjectUrl(env, mediaKey), {
           method: "POST",
           headers: (() => {
@@ -1285,15 +1838,38 @@ export default {
             h.set("cache-control", "3600");
             return h;
           })(),
-          body: request.body
+          body: uploadBytes
         });
-        if (!stored.ok) throw new Error("SUPABASE_MEDIA_UPLOAD_FAILED:" + stored.status);
+        storageStatus = stored.status;
+        if (!stored.ok) {
+          storageError = (await stored.text().catch(() => "")).slice(0, 500);
+          throw new Error("SUPABASE_MEDIA_UPLOAD_FAILED:" + stored.status);
+        }
+        failureStage = "database_insert";
         await env.AMIZOK_DB.prepare(
           "INSERT INTO videos (id,user_id,caption,media_key,media_type,duration_ms,visibility,status,size_bytes) VALUES (?,?,?,?,?,?,?,?,?)"
         ).bind(videoId,me,caption,mediaKey,isImage ? "image" : "video",durationMs,visibility,"published",size).run();
-      } catch {
-        await deleteMediaObjects(env, [mediaKey]).catch(()=>{});
-        return reply({ error: "VIDEO_UPLOAD_FAILED" }, 500);
+      } catch (error) {
+        console.error("VIDEO_UPLOAD_FAILED", {
+          stage: failureStage,
+          storageStatus,
+          error: error instanceof Error ? error.message : String(error),
+          storageError
+        });
+        await deleteMediaObjects(env, [mediaKey]).catch(deleteError =>
+          console.error("VIDEO_UPLOAD_CLEANUP_FAILED", deleteError)
+        );
+        return reply({
+          error: "VIDEO_UPLOAD_FAILED",
+          message: failureStage === "storage_upload"
+            ? "تعذر حفظ الملف في التخزين. تم الاحتفاظ بالنسخة الأصلية والمسودة؛ حاول لاحقاً."
+            : failureStage === "database_insert"
+              ? "تم استلام الملف لكن تعذر تسجيل المنشور. احتفظ بالمسودة وأعد المحاولة."
+              : "تعذر قراءة الملف كاملاً. احتفظ بالمسودة وأعد المحاولة.",
+          stage: failureStage,
+          storageStatus: storageStatus || undefined,
+          storageError: storageError || undefined
+        }, 500);
       }
       return reply({ ok:true, videoId, mediaUrl:"/videos/"+videoId+"/media", mediaType:isImage ? "image" : "video", sizeBytes:size }, 201);
     }
@@ -1307,8 +1883,11 @@ export default {
       if (!video?.media_key) return reply({ error:"MEDIA_NOT_FOUND" },404);
       try {
         const upstreamHeaders = storageHeaders(env);
-        if (request.headers.has("Range") && !request.headers.has("If-Range")) {
-          upstreamHeaders.set("Range", request.headers.get("Range")!);
+        // Preserve conditional byte-range requests so seeking still works
+        // when the player supplies an If-Range validator.
+        for (const name of ["Range","If-Range"]) {
+          const value = request.headers.get(name);
+          if (value) upstreamHeaders.set(name,value);
         }
         const stored = await fetch(storageObjectUrl(env, String(video.media_key)), {
           method: "GET",
@@ -1336,8 +1915,15 @@ export default {
       const videoId = decodeURIComponent(deleteVideoMatch[1]);
       const video = await env.AMIZOK_DB.prepare("SELECT user_id,media_key FROM videos WHERE id=?").bind(videoId).first<any>();
       if (!video || video.user_id !== me) return reply({ error:"VIDEO_NOT_FOUND" },404);
-      if (video.media_key) await deleteMediaObjects(env, [String(video.media_key)]);
-      await env.AMIZOK_DB.prepare("UPDATE videos SET status='removed' WHERE id=? AND user_id=?").bind(videoId,me).run();
+      // Hide the video and durably queue its media in one D1 batch. Storage outages
+      // must not leave a deleted video visible or lose the key needed for cleanup.
+      await env.AMIZOK_DB.batch([
+        env.AMIZOK_DB.prepare(
+          "INSERT OR IGNORE INTO media_deletion_queue (media_key) SELECT media_key FROM videos WHERE id=? AND user_id=? AND media_key IS NOT NULL UNION SELECT thumbnail_key FROM videos WHERE id=? AND user_id=? AND thumbnail_key IS NOT NULL"
+        ).bind(videoId,me,videoId,me),
+        env.AMIZOK_DB.prepare("UPDATE videos SET status='removed' WHERE id=? AND user_id=?").bind(videoId,me)
+      ]);
+      await purgeQueuedMedia(env).catch(error => console.error("VIDEO_MEDIA_DELETE_QUEUED",error));
       return reply({ ok:true });
     }
 
@@ -1384,9 +1970,22 @@ export default {
           (SELECT COUNT(*) FROM video_reposts r JOIN videos v ON v.id=r.video_id WHERE v.user_id=?) AS reposts,
           (SELECT COUNT(*) FROM follows WHERE followed_id=? AND status='accepted') AS followers,
           (SELECT COUNT(*) FROM follows WHERE follower_id=? AND status='accepted') AS following,
-          (SELECT COUNT(DISTINCT visitor_id) FROM profile_visits WHERE profile_id=?) AS profile_views,
+          (SELECT COUNT(*) FROM profile_visits WHERE profile_id=?) AS profile_views,
           COALESCE((SELECT creator_earnings_coins FROM wallet_accounts WHERE user_id=?),0) AS gift_earnings_coins
       `).bind(me,me,me,me,me,me,me,me,me,me,me).first();
+      const viewsTrend = await env.AMIZOK_DB.prepare(`
+        WITH RECURSIVE days(day,n) AS (
+          SELECT date('now','-6 days'),0
+          UNION ALL SELECT date(day,'+1 day'),n+1 FROM days WHERE n<6
+        ), daily AS (
+          SELECT vv.view_day AS day,COUNT(*) AS views
+          FROM video_views vv JOIN videos v ON v.id=vv.video_id
+          WHERE v.user_id=? AND vv.view_day>=date('now','-6 days')
+          GROUP BY vv.view_day
+        )
+        SELECT days.day,COALESCE(daily.views,0) AS views
+        FROM days LEFT JOIN daily ON daily.day=days.day ORDER BY days.day ASC
+      `).bind(me).all();
       const topVideos = await env.AMIZOK_DB.prepare(`
         SELECT v.id,v.caption,
           (SELECT COUNT(*) FROM video_views vv WHERE vv.video_id=v.id) AS views,
@@ -1397,7 +1996,7 @@ export default {
         FROM videos v WHERE v.user_id=? AND v.status='published'
         ORDER BY views DESC,v.created_at DESC LIMIT 10
       `).bind(me).all();
-      return reply({ totals, topVideos:topVideos.results ?? [] });
+      return reply({ totals, viewsTrend:viewsTrend.results ?? [], topVideos:topVideos.results ?? [] });
     }
 
     if (method === "GET" && path === "/creator/visitors") {
@@ -1455,6 +2054,8 @@ export default {
       if (!me) return reply({ error:"UNAUTHORIZED" },401);
       const videoId = decodeURIComponent(videoMatch[1]);
       if (!(await canViewVideo(env,me,videoId))) return reply({ error:"VIDEO_UNAVAILABLE" },404);
+      const videoOwner = await env.AMIZOK_DB.prepare("SELECT user_id FROM videos WHERE id=?").bind(videoId).first<any>();
+      if (videoOwner?.user_id === me) return reply({ ok:true,ignored:true });
       const b = await bodyJson(request);
       const watchedMs = Math.max(0,Math.min(600000,Number(b?.watchedMs ?? 0) || 0));
       if (watchedMs < 1000) return reply({ error:"VIEW_TOO_SHORT" },400);
@@ -1549,7 +2150,17 @@ export default {
     if (videoMatch && videoMatch[2] === "comments" && method === "GET") {
       const videoId = decodeURIComponent(videoMatch[1]);
       if (!(await canViewVideo(env, me, videoId))) return reply({ error: "VIDEO_UNAVAILABLE" }, 404);
-      const rows = await env.AMIZOK_DB.prepare("SELECT c.id,c.parent_id,c.body,c.created_at,u.handle,u.display_name FROM comments c JOIN users u ON u.id=c.user_id WHERE c.video_id=? ORDER BY c.created_at ASC LIMIT 100").bind(videoId).all();
+      const rows = await env.AMIZOK_DB.prepare(`
+        SELECT c.id,c.parent_id,c.body,c.created_at,u.handle,u.display_name
+        FROM comments c JOIN users u ON u.id=c.user_id
+        WHERE c.video_id=?
+          AND (? IS NULL OR NOT EXISTS (
+            SELECT 1 FROM blocks b
+            WHERE (b.blocker_id=? AND b.blocked_id=c.user_id)
+               OR (b.blocker_id=c.user_id AND b.blocked_id=?)
+          ))
+        ORDER BY c.created_at ASC LIMIT 100
+      `).bind(videoId,me,me,me).all();
       return reply({ comments: rows.results ?? [] });
     }
     const commentDeleteMatch = path.match(/^\/videos\/([^/]+)\/comments\/([^/]+)$/);
@@ -1578,6 +2189,13 @@ export default {
       if (parentId) {
         const parent = await env.AMIZOK_DB.prepare("SELECT id,user_id FROM comments WHERE id=? AND video_id=?").bind(parentId,videoId).first<any>();
         if (!parent) return reply({ error:"PARENT_COMMENT_NOT_FOUND" },404);
+        // Do not allow replies to comments hidden by a block. The comments
+        // feed omits these authors, so the write endpoint must enforce the
+        // same visibility rule even when a client guesses a comment ID.
+        const parentBlocked = await env.AMIZOK_DB.prepare(
+          "SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)"
+        ).bind(me,parent.user_id,parent.user_id,me).first();
+        if (parentBlocked) return reply({ error:"PARENT_COMMENT_NOT_FOUND" },404);
         parentOwnerId = String(parent.user_id);
       }
       const commentId = id();
@@ -1599,9 +2217,92 @@ export default {
       const type = String(b?.targetType ?? "");
       const targetId = String(b?.targetId ?? "");
       const reason = String(b?.reason ?? "").trim().slice(0,500);
-      if (!["user","video","comment","message"].includes(type) || !targetId || !reason) return reply({ error: "REPORT_INVALID" }, 400);
-      await env.AMIZOK_DB.prepare("INSERT INTO reports (id,reporter_id,target_type,target_id,reason) VALUES (?,?,?,?,?)").bind(id(),me,type,targetId,reason).run();
-      return reply({ ok: true }, 201);
+      if (!["user","video","comment","message","story"].includes(type) || !targetId || !reason) return reply({ error: "REPORT_INVALID" }, 400);
+      if (type === "user") {
+        const target = await env.AMIZOK_DB.prepare("SELECT id FROM users WHERE id=?").bind(targetId).first<any>();
+        if (!target) return reply({ error:"USER_NOT_FOUND" },404);
+        if (target.id === me) return reply({ error:"CANNOT_REPORT_OWN_CONTENT" },400);
+      }
+      if (type === "video") {
+        const target = await env.AMIZOK_DB.prepare("SELECT user_id FROM videos WHERE id=? AND status='published'").bind(targetId).first<any>();
+        if (!target) return reply({ error:"VIDEO_NOT_FOUND" },404);
+        if (target.user_id === me) return reply({ error:"CANNOT_REPORT_OWN_CONTENT" },400);
+        // A report must refer to content the reporter can actually access.
+        // This prevents guessed IDs from bypassing private/follower/block visibility.
+        if (!(await canViewVideo(env,me,targetId))) return reply({ error:"VIDEO_NOT_FOUND" },404);
+      }
+      if (type === "comment") {
+        const target = await env.AMIZOK_DB.prepare("SELECT user_id FROM comments WHERE id=?").bind(targetId).first<any>();
+        if (!target) return reply({ error:"COMMENT_NOT_FOUND" },404);
+        if (target.user_id === me) return reply({ error:"CANNOT_REPORT_OWN_CONTENT" },400);
+        const commentVideo = await env.AMIZOK_DB.prepare("SELECT video_id FROM comments WHERE id=?").bind(targetId).first<any>();
+        if (!commentVideo || !(await canViewVideo(env,me,String(commentVideo.video_id)))) {
+          return reply({ error:"COMMENT_NOT_FOUND" },404);
+        }
+        // Match the comments feed: comments by users blocked in either direction are not reportable.
+        const commentBlocked = await env.AMIZOK_DB.prepare(
+          "SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)"
+        ).bind(me,target.user_id,target.user_id,me).first();
+        if (commentBlocked) return reply({ error:"COMMENT_NOT_FOUND" },404);
+      }
+      if (type === "message") {
+        const target = await env.AMIZOK_DB.prepare(
+          "SELECT sender_id,conversation_id FROM messages WHERE id=?"
+        ).bind(targetId).first<any>();
+        if (!target) return reply({ error:"MESSAGE_NOT_FOUND" },404);
+        if (target.sender_id === me) return reply({ error:"CANNOT_REPORT_OWN_CONTENT" },400);
+        const participant = await env.AMIZOK_DB.prepare(
+          "SELECT 1 FROM conversation_members WHERE conversation_id=? AND user_id=?"
+        ).bind(target.conversation_id,me).first();
+        if (!participant) return reply({ error:"MESSAGE_NOT_AVAILABLE" },404);
+        // Match message reads: a conversation hidden by a block in either
+        // direction is no longer an available reporting target.
+        const messageRecipient = await env.AMIZOK_DB.prepare(
+          "SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>? LIMIT 1"
+        ).bind(target.conversation_id,me).first<any>();
+        if (!messageRecipient) return reply({ error:"MESSAGE_NOT_AVAILABLE" },404);
+        const messageBlocked = await env.AMIZOK_DB.prepare(
+          "SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)"
+        ).bind(me,messageRecipient.user_id,messageRecipient.user_id,me).first();
+        if (messageBlocked) return reply({ error:"MESSAGE_NOT_AVAILABLE" },404);
+      }
+      if (type === "story") {
+        const story = await env.AMIZOK_DB.prepare(
+          "SELECT user_id FROM stories WHERE id=? AND expires_at>CURRENT_TIMESTAMP"
+        ).bind(targetId).first<any>();
+        if (!story) return reply({ error:"STORY_NOT_FOUND" },404);
+        if (story.user_id === me) return reply({ error:"CANNOT_REPORT_OWN_CONTENT" },400);
+        const storyOwner = await env.AMIZOK_DB.prepare("SELECT is_private FROM users WHERE id=?").bind(story.user_id).first<any>();
+        const storyBlocked = await env.AMIZOK_DB.prepare(
+          "SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)"
+        ).bind(me,story.user_id,story.user_id,me).first();
+        const storyFollow = await env.AMIZOK_DB.prepare(
+          "SELECT 1 FROM follows WHERE follower_id=? AND followed_id=? AND status='accepted'"
+        ).bind(me,story.user_id).first();
+        if (storyBlocked || (Number(storyOwner?.is_private ?? 0) === 1 && !storyFollow)) {
+          return reply({ error:"STORY_NOT_FOUND" },404);
+        }
+      }
+      // A repeated tap or network retry must not create duplicate moderation reports.
+      const insertedReport = await env.AMIZOK_DB.prepare(
+        "INSERT OR IGNORE INTO reports (id,reporter_id,target_type,target_id,reason) VALUES (?,?,?,?,?)"
+      ).bind(id(),me,type,targetId,reason).run();
+      if (!Number(insertedReport.meta?.changes ?? 0)) {
+        return reply({ ok:true,duplicate:true,message:"تم استلام بلاغك مسبقاً." },200);
+      }
+      return reply({ ok:true }, 201);
+    }
+
+    if (method === "GET" && path === "/blocks") {
+      if (!me) return reply({ error: "UNAUTHORIZED" }, 401);
+      const rows = await env.AMIZOK_DB.prepare(
+        "SELECT u.id, u.handle, u.display_name, u.avatar_key, b.created_at FROM blocks b JOIN users u ON u.id=b.blocked_id WHERE b.blocker_id=? ORDER BY b.created_at DESC LIMIT 200"
+      ).bind(me).all<any>();
+      const users = (rows.results ?? []).map((user:any) => {
+        const { avatar_key, ...publicUser } = user;
+        return { ...publicUser, avatar_url: avatar_key ? "/users/" + user.handle + "/avatar" : null };
+      });
+      return reply({ users });
     }
 
     if (method === "POST" && path === "/blocks") {

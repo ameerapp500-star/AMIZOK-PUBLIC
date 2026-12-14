@@ -2,14 +2,18 @@ name: AMIZOK Backend Validation
 
 on:
   push:
-    branches: [ main, final-release-bundle ]
+    branches: [ main, final-release-bundle, amizok-comprehensive-development ]
     paths:
       - 'backend/cloudflare/**'
+      - 'app/src/main/java/com/ameer/amizok/data/**'
+      - 'app/src/main/java/com/ameer/amizok/ui/**'
       - '.github/workflows/backend.yml'
   pull_request:
-    branches: [ main ]
+    branches: [ main, amizok-six-screens-google-auth-audit ]
     paths:
       - 'backend/cloudflare/**'
+      - 'app/src/main/java/com/ameer/amizok/data/**'
+      - 'app/src/main/java/com/ameer/amizok/ui/**'
       - '.github/workflows/backend.yml'
   workflow_dispatch:
 
@@ -41,3 +45,5 @@ jobs:
           ruby -e 'require "yaml"; YAML.load_file("../../.github/workflows/deploy-cloudflare.yml"); YAML.load_file("../../.github/workflows/android.yml")'
       - name: D1 schema and privacy regression tests
         run: python tests/schema_security_test.py
+      - name: Android-to-Worker API contract regression tests
+        run: python tests/android_api_contract_test.py

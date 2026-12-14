@@ -13,6 +13,7 @@ import androidx.camera.video.FileOutputOptions
 import androidx.camera.view.video.AudioConfig
 import androidx.camera.video.VideoRecordEvent
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,7 +34,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,6 +74,7 @@ internal fun CreatorCameraScreen(
     var filterEnabled by remember { mutableStateOf(false) }
     var selectedZoom by remember { mutableFloatStateOf(1f) }
     var selectedDurationSeconds by remember { mutableIntStateOf(60) }
+    var recordingElapsedSeconds by remember { mutableIntStateOf(0) }
     var recordingHandle by remember { mutableStateOf<androidx.camera.video.Recording?>(null) }
     val controller = remember {
         LifecycleCameraController(context).apply {
@@ -93,6 +98,18 @@ internal fun CreatorCameraScreen(
                 stopping = true
                 recordingHandle?.stop()
             }
+        }
+    }
+
+    LaunchedEffect(recording) {
+        if (recording) {
+            recordingElapsedSeconds = 0
+            while (true) {
+                delay(1000)
+                recordingElapsedSeconds += 1
+            }
+        } else {
+            recordingElapsedSeconds = 0
         }
     }
 
@@ -144,7 +161,9 @@ internal fun CreatorCameraScreen(
         }
 
         Row(
-            Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 12.dp),
+            Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = 12.dp)
+                .clip(CircleShape).background(Color(0xAA101923))
+                .border(1.dp, Color(0x7736E8E3), CircleShape),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onClose, enabled = !recording) {
@@ -152,7 +171,9 @@ internal fun CreatorCameraScreen(
             }
         }
         Row(
-            Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = 12.dp),
+            Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = 12.dp)
+                .clip(CircleShape).background(Color(0xAA101923))
+                .border(1.dp, Color(0x7736E8E3), CircleShape),
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = {
@@ -162,6 +183,14 @@ internal fun CreatorCameraScreen(
                 Icon(Icons.Default.FlipCameraAndroid, null, tint = Color.White, modifier = Modifier.size(28.dp))
             }
         }
+        Image(
+            painter = painterResource(com.ameer.amizok.R.drawable.amizok_logo),
+            contentDescription = "شعار AMIZOK",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 16.dp)
+                .size(42.dp).clip(RoundedCornerShape(12.dp))
+                .border(1.dp, Color(0xFF25F4EE).copy(alpha = 0.7f), RoundedCornerShape(12.dp))
+        )
 
         Column(
             Modifier.align(Alignment.CenterEnd).padding(end = 10.dp, top = 44.dp),
@@ -169,7 +198,11 @@ internal fun CreatorCameraScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(
-                Modifier.background(Color(0x66000000), RoundedCornerShape(22.dp)).padding(horizontal = 5.dp, vertical = 6.dp),
+                Modifier.background(
+                    Brush.verticalGradient(listOf(Color(0xDD14212C), Color(0xAA080B10))),
+                    RoundedCornerShape(22.dp)
+                ).border(1.dp, Color(0x6636E8E3), RoundedCornerShape(22.dp))
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
@@ -181,7 +214,7 @@ internal fun CreatorCameraScreen(
                         fontSize = 11.sp,
                         fontWeight = if (selectedZoom == zoom) FontWeight.Bold else FontWeight.Normal,
                         modifier = Modifier.clip(CircleShape)
-                            .background(if (selectedZoom == zoom) Color(0x66555555) else Color.Transparent)
+                            .background(if (selectedZoom == zoom) Color(0x5536E8E3) else Color.Transparent)
                             .clickable(enabled = hasPermission && !recording) {
                                 selectedZoom = zoom
                                 runCatching { controller.setZoomRatio(zoom) }
@@ -189,17 +222,20 @@ internal fun CreatorCameraScreen(
                     )
                 }
             }
-            CameraTool(Icons.Default.FlashOn, "فلاش", flashEnabled) {
+            CameraTool(Icons.Default.FlashOn, "فلاش", flashEnabled, enabled = hasPermission && !recording) {
                 flashEnabled = !flashEnabled
                 controller.enableTorch(flashEnabled)
             }
-            CameraTool(Icons.Default.GridOn, "شبكة", gridEnabled) { gridEnabled = !gridEnabled }
-            CameraTool(Icons.Default.FilterVintage, "فلتر", filterEnabled) { filterEnabled = !filterEnabled }
+            CameraTool(Icons.Default.GridOn, "شبكة", gridEnabled, enabled = hasPermission && !recording) { gridEnabled = !gridEnabled }
+            CameraTool(Icons.Default.FilterVintage, "فلتر", filterEnabled, enabled = hasPermission && !recording) { filterEnabled = !filterEnabled }
         }
 
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .background(Color(0x44000000)).padding(horizontal = 22.dp, vertical = 20.dp),
+                .background(
+                    Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC080B10), Color(0xF20A1118)))
+                )
+                .padding(horizontal = 22.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -207,12 +243,20 @@ internal fun CreatorCameraScreen(
                     Surface(
                         onClick = { selectedDurationSeconds = seconds },
                         enabled = !recording,
-                        color = if (selectedDurationSeconds == seconds) Color(0xAAFFFFFF) else Color(0x55333333),
-                        shape = RoundedCornerShape(18.dp)
+                        color = if (selectedDurationSeconds == seconds) Color(0xFF36E8E3) else Color(0xAA101923),
+                        shape = RoundedCornerShape(18.dp),
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (selectedDurationSeconds == seconds) Color(0xFF9AFFFF) else Color(0x664B6574)
+                        )
                     ) {
-                        Text(label, color = if (selectedDurationSeconds == seconds) Color.Black else Color.White,
-                            fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 7.dp))
+                        Text(
+                            label,
+                            color = if (selectedDurationSeconds == seconds) Color(0xFF052326) else Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = if (selectedDurationSeconds == seconds) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 17.dp, vertical = 8.dp)
+                        )
                     }
                 }
             }
@@ -226,8 +270,16 @@ internal fun CreatorCameraScreen(
                     Icon(Icons.Default.PhotoLibrary, "المعرض", tint = Color.White, modifier = Modifier.size(30.dp))
                 }
                 Box(
-                    Modifier.size(78.dp).border(4.dp, Color.White, CircleShape)
-                        .padding(7.dp).background(if (recording) Color(0xFFFF3040) else Color(0xFFFF1744), CircleShape)
+                    Modifier.size(82.dp)
+                        .border(2.dp, if (recording) Color(0xFFFF5477) else Color(0xFF8EFFFF), CircleShape)
+                        .padding(7.dp)
+                        .background(
+                            Brush.radialGradient(
+                                if (recording) listOf(Color(0xFFFF8296), Color(0xFFE92750))
+                                else listOf(Color(0xFF65FFF7), Color(0xFF0AB9C5))
+                            ),
+                            CircleShape
+                        )
                         .clickable(enabled = hasPermission) {
                             if (recording) {
                                 if (!stopping) {
@@ -235,7 +287,7 @@ internal fun CreatorCameraScreen(
                                     recordingHandle?.stop()
                                 }
                             } else {
-                                val output = File(context.cacheDir, "amizok-video-${System.currentTimeMillis()}.mp4")
+                                val output = File(context.filesDir, "amizok-video-${System.currentTimeMillis()}.mp4")
                                 val options = FileOutputOptions.Builder(output).build()
                                 recording = true
                                 error = null
@@ -266,8 +318,27 @@ internal fun CreatorCameraScreen(
                 }
             }
             Spacer(Modifier.height(9.dp))
-            Text(if (stopping) "جارٍ حفظ الفيديو..." else if (recording) "اضغط لإيقاف التسجيل" else "اضغط للتسجيل", color = Color.White, fontSize = 12.sp)
+            if (recording || stopping) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    modifier = Modifier.clip(RoundedCornerShape(20.dp))
+                        .background(Color(0xAA101923))
+                        .border(1.dp, Color(0x66FF5477), RoundedCornerShape(20.dp))
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    Box(Modifier.size(7.dp).background(Color(0xFFFF5477), CircleShape))
+                    val elapsedLabel = "%02d:%02d".format(recordingElapsedSeconds / 60, recordingElapsedSeconds % 60)
+                    Text(
+                        if (stopping) "جارٍ حفظ الفيديو..." else "$elapsedLabel  •  اضغط لإيقاف التسجيل",
+                        color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                    )
+                }
+            } else {
+                Text("اضغط للتسجيل", color = Color.White, fontSize = 12.sp)
+            }
             error?.let { Text(it, color = Color(0xFFFF8995), fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp)) }
+            Text("© 2026 AMIZOK • جميع الحقوق محفوظة", color = Color.White.copy(alpha = 0.62f), fontSize = 9.sp, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }
@@ -277,12 +348,25 @@ private fun CameraTool(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     active: Boolean,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onClick() }) {
-        Surface(color = if (active) Color(0xCCFFFFFF) else Color(0x88000000), shape = CircleShape) {
-            Icon(icon, null, tint = if (active) Color.Black else Color.White, modifier = Modifier.padding(10.dp).size(22.dp))
+    val contentAlpha = if (enabled) 1f else 0.38f
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.clickable(enabled = enabled, onClick = onClick)
+    ) {
+        Surface(
+            color = if (active) Color(0xCCFFFFFF) else Color(0x88000000),
+            shape = CircleShape
+        ) {
+            Icon(
+                icon,
+                null,
+                tint = (if (active) Color.Black else Color.White).copy(alpha = contentAlpha),
+                modifier = Modifier.padding(10.dp).size(22.dp)
+            )
         }
-        Text(label, color = Color.White, fontSize = 10.sp)
+        Text(label, color = Color.White.copy(alpha = contentAlpha), fontSize = 10.sp)
     }
 }

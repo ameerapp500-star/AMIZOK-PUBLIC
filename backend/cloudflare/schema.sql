@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS blocks (
 CREATE TABLE IF NOT EXISTS reports (
   id TEXT PRIMARY KEY,
   reporter_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  target_type TEXT NOT NULL CHECK (target_type IN ('user','video','comment','message')),
+  target_type TEXT NOT NULL CHECK (target_type IN ('user','video','comment','message','story')),
   target_id TEXT NOT NULL,
   reason TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open','reviewing','resolved','dismissed')),
@@ -145,3 +145,21 @@ CREATE TABLE IF NOT EXISTS google_auth_nonces (
 
 CREATE INDEX IF NOT EXISTS google_auth_nonces_expiry_idx
 ON google_auth_nonces(expires_at);
+
+CREATE TABLE IF NOT EXISTS api_rate_limits (
+  bucket TEXT NOT NULL,
+  actor_key TEXT NOT NULL,
+  window_start INTEGER NOT NULL,
+  hit_count INTEGER NOT NULL DEFAULT 0 CHECK (hit_count >= 0),
+  expires_at INTEGER NOT NULL,
+  PRIMARY KEY (bucket, actor_key, window_start)
+);
+CREATE INDEX IF NOT EXISTS api_rate_limits_expiry_idx ON api_rate_limits(expires_at);
+
+CREATE TABLE IF NOT EXISTS media_deletion_queue (
+  media_key TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS media_deletion_queue_created_idx
+  ON media_deletion_queue(created_at);
+
