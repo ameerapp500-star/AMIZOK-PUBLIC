@@ -429,7 +429,7 @@ class AmizokApiClient(context: Context) {
         val length = descriptor.use { it.length }
         if (length <= 0L || length > 10L * 1024L * 1024L) throw IOException("حجم الصورة يجب ألا يتجاوز 10 ميغابايت")
         val mime = appContext.contentResolver.getType(uri) ?: "image/jpeg"
-        if (mime !in setOf("image/jpeg", "image/png", "image/webp")) throw IOException("صيغة الصورة غير مدعومة؛ استخدم JPG أو PNG أو WebP")
+        if (mime !in setOf("image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "image/avif")) throw IOException("صيغة الصورة غير مدعومة؛ استخدم JPG أو PNG أو WebP أو HEIC")
         val body = object : RequestBody() {
             override fun contentType() = mime.toMediaType()
             override fun contentLength() = length
