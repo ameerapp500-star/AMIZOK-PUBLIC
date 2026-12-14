@@ -37,6 +37,7 @@ assert db.execute("SELECT target_type,target_id FROM reports WHERE id='legacy_re
 db.executescript(Path("migrations/0015_media_deletion_queue.sql").read_text())
 db.executescript(Path("migrations/0016_advertiser_payment_idempotency.sql").read_text())
 db.executescript(Path("migrations/0017_message_send_idempotency.sql").read_text())
+db.executescript(Path("migrations/0018_ad_campaign_idempotency.sql").read_text())
 db.execute(
     "INSERT INTO reports (id,reporter_id,target_type,target_id,reason) VALUES ('story_report','viewer','story','story_public','inappropriate_story')"
 )
@@ -1357,4 +1358,11 @@ assert 'paymentAttempts' not in advertiser_ui_source
 assert 'api.giftIdempotencyKey(giftRecipient,selectedGift)' in message_ui_source
 assert 'api.clearGiftIdempotencyKey(giftRecipient,selectedGift,giftRequestId)' in message_ui_source
 assert 'java.util.UUID.randomUUID().toString()' not in message_ui_source[message_ui_source.find('api.sendGift(')-250:message_ui_source.find('api.sendGift(')+250]
-print("PASS: Android message, advertiser-payment and wallet-gift idempotency keys persist across app restarts without persisting private request details.")
+assert 'fun adCampaignIdempotencyKey(' in api_client_source
+assert 'fun clearAdCampaignIdempotencyKey(' in api_client_source
+assert 'api.adCampaignIdempotencyKey(' in advertiser_ui_source
+assert 'api.clearAdCampaignIdempotencyKey(' in advertiser_ui_source
+assert 'idempotency_key' in worker_source[worker_source.index('if (method === "POST" && path === "/advertiser/campaigns")'):worker_source.index('if (method === "GET" && path === "/ads/active")')]
+assert 'matchesCampaignRequest' in worker_source
+assert 'CREATE UNIQUE INDEX IF NOT EXISTS ad_campaigns_idempotency_unique' in Path("migrations/0018_ad_campaign_idempotency.sql").read_text()
+print("PASS: Android message, gift, advertiser-payment and campaign retries use persistent idempotency keys; campaign retries are checked by the Worker and protected by a unique database index.")
