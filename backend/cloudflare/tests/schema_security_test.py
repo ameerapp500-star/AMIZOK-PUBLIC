@@ -1572,7 +1572,15 @@ print("PASS: video/comment reports are restricted to visible content and hidden 
 comment_write_source = Path("src/index.ts").read_text().split('if (videoMatch && videoMatch[2] === "comments" && method === "POST")', 1)[1].split('if (method === "POST" && path === "/reports")', 1)[0]
 assert 'SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)' in comment_write_source
 assert 'if (parentBlocked) return reply({ error:"PARENT_COMMENT_NOT_FOUND" },404);' in comment_write_source
-print("PASS: replies cannot target comments hidden by a block in either direction.");
+print("PASS: replies cannot target comments hidden by a block in either direction.")
+# Invalid or non-finite pagination values must fall back safely instead of reaching D1 as NaN.
+pagination_helper = Path("src/index.ts").read_text()
+assert "function boundedQueryInteger(url: URL, key: string, fallback: number, minimum: number, maximum: number): number" in pagination_helper
+assert "if (!Number.isFinite(parsed)) return fallback;" in pagination_helper
+assert 'boundedQueryInteger(url, "limit", 15, 1, 30)' in pagination_helper
+assert 'boundedQueryInteger(url, "limit", 50, 1, 100)' in pagination_helper
+assert 'boundedQueryInteger(url, "limit", 30, 1, 50)' in pagination_helper
+print("PASS: feed, inbox and notification pagination safely handle malformed limit parameters.");
 assert 'SELECT is_private FROM users WHERE id=?' in report_handler_source
 assert 'if (storyBlocked || (Number(storyOwner?.is_private ?? 0) === 1 && !storyFollow))' in report_handler_source
 assert 'return reply({ error:"STORY_NOT_FOUND" },404);' in report_handler_source
