@@ -670,7 +670,7 @@ export default {
       }
 
       const batchResults = await env.AMIZOK_DB.batch([
-        env.AMIZOK_DB.prepare(\`
+        env.AMIZOK_DB.prepare(`
           INSERT INTO advertiser_payments
             (id,campaign_id,advertiser_id,amount_iqd,method,reference,note,received_by,idempotency_key)
           SELECT ?,c.id,c.advertiser_id,?,?,?,?,?,?
@@ -680,8 +680,8 @@ export default {
               SELECT COALESCE(SUM(p.amount_iqd),0) FROM advertiser_payments p
               WHERE p.campaign_id=c.id AND p.status='received'
             ) + ?
-        \`).bind(id(),amount,methodValue,reference,note,me,idempotencyKey,campaignId,amount),
-        env.AMIZOK_DB.prepare(\`
+        `).bind(id(),amount,methodValue,reference,note,me,idempotencyKey,campaignId,amount),
+        env.AMIZOK_DB.prepare(`
           UPDATE ad_campaigns
           SET status='active',starts_at=CURRENT_TIMESTAMP,
               ends_at=datetime(CURRENT_TIMESTAMP,'+' || package_days || ' days'),
@@ -690,7 +690,7 @@ export default {
             SELECT COALESCE(SUM(p.amount_iqd),0) FROM advertiser_payments p
             WHERE p.campaign_id=ad_campaigns.id AND p.status='received'
           )
-        \`).bind(campaignId)
+        `).bind(campaignId)
       ]);
       if (!Number(batchResults[0]?.meta?.changes ?? 0)) {
         return reply({ error:"CAMPAIGN_PAYMENT_CONFLICT",message:"تغيرت حالة الحملة أو تجاوزت الدفعة المبلغ المتبقي. حدّث البيانات وحاول مجدداً." },409);
