@@ -1148,6 +1148,7 @@ assert '"PAYMENT_DETAILS_INVALID"' in api_client_source
 assert '"CAMPAIGN_PAYMENT_CONFLICT"' in api_client_source
 assert '"CAMPAIGN_NOT_AWAITING_PAYMENT"' in api_client_source
 assert '"MESSAGE_NOT_FOUND"' in api_client_source
+assert '"MESSAGE_IDEMPOTENCY_KEY_REUSED"' in api_client_source
 assert '"CANNOT_REPORT_OWN_CONTENT"' in api_client_source
 assert "مفتاح العملية مستخدم مسبقاً لطلب مختلف" in api_client_source
 print("PASS: API client gives actionable offline, timeout, advertiser, messaging and payment-provider errors.")
