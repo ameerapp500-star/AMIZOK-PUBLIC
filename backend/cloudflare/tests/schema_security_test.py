@@ -1102,3 +1102,17 @@ assert 'api.reviewAdCampaign(' in advertiser_ui_source
 assert 'api.recordAdPayment(' in advertiser_ui_source
 assert 'api.recordPlatformExpense(' in advertiser_ui_source
 print("PASS: creator camera recording, permissions, zoom, flash, advertiser applications, campaigns and admin finance UI contracts.")
+
+# APK build isolation regression:
+# Deploying the Cloudflare Worker must never dispatch an Android build.
+deploy_workflow = Path("../../.github/workflows/deploy-cloudflare.yml").read_text()
+android_workflow = Path("../../.github/workflows/android.yml").read_text()
+assert "workflow_dispatch:" in deploy_workflow
+assert "workflow_dispatch:" in android_workflow
+assert "actions/workflows/android.yml/dispatches" not in deploy_workflow
+assert "Build Android APK with the deployed API URL" not in deploy_workflow
+assert "run: gradle assembleDebug" in android_workflow
+assert "push:" not in android_workflow
+assert "pull_request:" not in android_workflow
+print("PASS: Cloudflare deployment cannot trigger an APK build; Android build remains manual-only.")
+
