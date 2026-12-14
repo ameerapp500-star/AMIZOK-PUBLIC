@@ -232,7 +232,15 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
                 Button(enabled=!busy && title.length>=3 && mediaUrl.isNotBlank(),onClick={
                     scope.launch { busy=true; try {
                         advertiserResult {
-                            api.createAdCampaign(title,description,mediaType,mediaUrl,destinationUrl,contactPhone,targetProvince,packageDays)
+                            val campaignRequestId = api.adCampaignIdempotencyKey(
+                                title,description,mediaType,mediaUrl,destinationUrl,contactPhone,targetProvince,packageDays
+                            )
+                            api.createAdCampaign(
+                                title,description,mediaType,mediaUrl,destinationUrl,contactPhone,targetProvince,packageDays,campaignRequestId
+                            )
+                            api.clearAdCampaignIdempotencyKey(
+                                title,description,mediaType,mediaUrl,destinationUrl,contactPhone,targetProvince,packageDays,campaignRequestId
+                            )
                             title=""; description=""; mediaUrl=""
                             message="أرسلت الحملة للمراجعة. لن تظهر قبل الموافقة وتأكيد الدفع."
                             refresh()
