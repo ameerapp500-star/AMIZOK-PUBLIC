@@ -6,7 +6,7 @@ The `AMIZOK Backend Validation` GitHub Actions workflow runs on pushes to the de
 2. Run the TypeScript type check (`npm run typecheck`).
 3. Bundle the Worker with Wrangler in dry-run mode; this does not deploy it.
 4. Parse the deployment and Android workflow YAML files.
-5. Run `tests/schema_security_test.py`, which creates an in-memory SQLite database, applies migrations `0001` through `0020`, and executes SQL, privacy, idempotency, deletion, and source-contract regression assertions.
+5. Run `tests/schema_security_test.py`, which creates an in-memory SQLite database, applies migrations `0001` through `0021`, and executes SQL, privacy, idempotency, deletion, and source-contract regression assertions.
 6. Run `tests/android_api_contract_test.py`, which checks 50 Android API route markers against their corresponding Worker route handlers to catch accidental client/server contract drift.
 
 The separate `AMIZOK Android Source Validation` workflow compiles Kotlin source with `gradle :app:compileDebugKotlin`; it does not run `assembleDebug` and does not create an APK.
