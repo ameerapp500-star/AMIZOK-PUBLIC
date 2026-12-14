@@ -1040,6 +1040,12 @@ assert 'profileRequest { api.deleteAccount(deleteAccountPassword) }' in android_
 assert 'حذف الحساب نهائياً' in android_ui_source
 assert 'لا يمكن التراجع عنه' in android_ui_source
 assert 'enabled = !deletingAccount && deleteAccountPassword.isNotBlank()' in android_ui_source
+assert 'Intent(Intent.ACTION_SEND)' in android_ui_source
+assert 'إرسال بلاغ عن مشكلة' in android_ui_source
+assert 'android.widget.Toast.makeText(context, "تعذر فتح خيارات المشاركة."' in android_ui_source
+assert 'showHelpCenter = true' in android_ui_source
+assert 'showLegalInfo = true' in android_ui_source
+assert 'ليس بديلاً عن وثيقة الشروط وسياسة الخصوصية الكاملة' in android_ui_source
 assert 'profileRequest { api.blockedUsers() }' in android_ui_source
 assert 'api.block(blocked.optString("handle"), false)' in android_ui_source
 assert 'api.historyVideos()' in android_ui_source
