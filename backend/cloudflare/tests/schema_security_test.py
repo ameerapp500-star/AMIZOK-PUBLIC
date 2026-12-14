@@ -1233,6 +1233,15 @@ assert "انتهت مهلة الاتصال بخادم AMIZOK" in api_client_sour
 assert '"ADVERTISER_NOT_APPROVED"' in api_client_source
 assert '"AD_MEDIA_UPLOAD_FAILED"' in api_client_source
 assert '"MESSAGING_UNAVAILABLE"' in api_client_source
+assert '"SERVER_NOT_CONFIGURED"' in api_client_source
+assert '"ADVERTISER_DETAILS_INVALID"' in api_client_source
+assert '"CAMPAIGN_CREATE_CONFLICT"' in api_client_source
+assert '"ADMIN_NOT_CONFIGURED"' in api_client_source
+assert '"GOOGLE_TOKEN_INVALID"' in api_client_source
+assert '"GOOGLE_NONCE_EXPIRED"' in api_client_source
+assert '"REGISTRATION_DATABASE_FAILED"' in api_client_source
+assert '"MEDIA_READ_FAILED"' in api_client_source
+assert '"PARENT_COMMENT_NOT_FOUND"' in api_client_source
 assert '"PAYMENT_PROVIDER_NOT_CONFIGURED"' in api_client_source
 assert '"PAYMENT_DETAILS_INVALID"' in api_client_source
 assert '"CAMPAIGN_PAYMENT_CONFLICT"' in api_client_source
