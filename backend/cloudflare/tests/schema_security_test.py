@@ -80,6 +80,13 @@ assert "(SELECT COUNT(*) FROM profile_visits WHERE profile_id=?) AS profile_view
 assert "(SELECT COUNT(*) FROM profile_visits WHERE profile_id=?) profile_views" in Path("src/index.ts").read_text()
 print("PASS: profile visit totals count repeat visits on separate days.")
 
+# Repeated advertiser applications preserve approval only when all submitted details are unchanged.
+advertiser_worker = Path("src/index.ts").read_text()
+assert "THEN advertiser_profiles.status ELSE 'pending' END" in advertiser_worker
+assert "THEN advertiser_profiles.reviewed_by ELSE NULL END" in advertiser_worker
+print("PASS: advertiser re-submission does not revoke approval unless details change.")
+
+
 # Profile visits are unique per visitor per day and exclude self-visits at the API layer.
 db.execute("INSERT OR IGNORE INTO profile_visits (profile_id,visitor_id,visit_day) VALUES ('owner_public','viewer','2026-12-12')")
 db.execute("INSERT OR IGNORE INTO profile_visits (profile_id,visitor_id,visit_day) VALUES ('owner_public','viewer','2026-12-12')")
@@ -177,6 +184,38 @@ required_tables = {
 tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
 assert required_tables <= tables, required_tables - tables
 assert not list(db.execute("PRAGMA foreign_key_check"))
+
+# Re-submitting unchanged advertiser details must not revoke an existing approval.
+advertiser_upsert_sql = """
+INSERT INTO advertiser_profiles (user_id,business_name,category,phone,contact_url,province,status)
+VALUES (?,?,?,?,?,?,'pending')
+ON CONFLICT(user_id) DO UPDATE SET
+  status=CASE WHEN advertiser_profiles.business_name=excluded.business_name
+    AND advertiser_profiles.category=excluded.category AND advertiser_profiles.phone=excluded.phone
+    AND advertiser_profiles.contact_url=excluded.contact_url AND advertiser_profiles.province=excluded.province
+    THEN advertiser_profiles.status ELSE 'pending' END,
+  review_note=CASE WHEN advertiser_profiles.business_name=excluded.business_name
+    AND advertiser_profiles.category=excluded.category AND advertiser_profiles.phone=excluded.phone
+    AND advertiser_profiles.contact_url=excluded.contact_url AND advertiser_profiles.province=excluded.province
+    THEN advertiser_profiles.review_note ELSE '' END,
+  reviewed_by=CASE WHEN advertiser_profiles.business_name=excluded.business_name
+    AND advertiser_profiles.category=excluded.category AND advertiser_profiles.phone=excluded.phone
+    AND advertiser_profiles.contact_url=excluded.contact_url AND advertiser_profiles.province=excluded.province
+    THEN advertiser_profiles.reviewed_by ELSE NULL END,
+  reviewed_at=CASE WHEN advertiser_profiles.business_name=excluded.business_name
+    AND advertiser_profiles.category=excluded.category AND advertiser_profiles.phone=excluded.phone
+    AND advertiser_profiles.contact_url=excluded.contact_url AND advertiser_profiles.province=excluded.province
+    THEN advertiser_profiles.reviewed_at ELSE NULL END,
+  business_name=excluded.business_name,category=excluded.category,phone=excluded.phone,
+  contact_url=excluded.contact_url,province=excluded.province,updated_at=CURRENT_TIMESTAMP
+"""
+db.execute("INSERT INTO advertiser_profiles (user_id,business_name,category,phone,contact_url,province,status,reviewed_by,reviewed_at,review_note) VALUES ('viewer','Demo Shop','retail','12345678','','all_iraq','approved','owner_private','2026-12-14 10:00:00','verified')")
+db.execute(advertiser_upsert_sql,("viewer","Demo Shop","retail","12345678","","all_iraq"))
+same_profile = db.execute("SELECT status,reviewed_by,reviewed_at,review_note FROM advertiser_profiles WHERE user_id='viewer'").fetchone()
+assert same_profile == ("approved","owner_private","2026-12-14 10:00:00","verified"), same_profile
+db.execute(advertiser_upsert_sql,("viewer","Demo Shop Updated","retail","12345678","","all_iraq"))
+changed_profile = db.execute("SELECT status,reviewed_by,reviewed_at,review_note FROM advertiser_profiles WHERE user_id='viewer'").fetchone()
+assert changed_profile == ("pending",None,None,""), changed_profile
 
 # Rate-limit counters are isolated by endpoint, actor and fixed time window.
 db.execute(
