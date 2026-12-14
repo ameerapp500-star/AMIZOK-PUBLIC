@@ -1480,6 +1480,28 @@ private fun VideoFeed(
                         .border(1.dp, Color(0x5536E8E3), RoundedCornerShape(22.dp)),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Box {
+                        TextButton(
+                            onClick = { showProvinceMenu = true },
+                            contentPadding = PaddingValues(horizontal = 7.dp, vertical = 4.dp)
+                        ) {
+                            Text("📍 " + adProvinceLabel(adProvince), color = Color.White, fontSize = 10.sp, maxLines = 1)
+                        }
+                        DropdownMenu(
+                            expanded = showProvinceMenu,
+                            onDismissRequest = { showProvinceMenu = false }
+                        ) {
+                            iraqiAdProvinces.forEach { (code, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        showProvinceMenu = false
+                                        if (code != adProvince) onAdProvinceChange(code)
+                                    }
+                                )
+                            }
+                        }
+                    }
                     IconButton(onClick = onDiscover, modifier = Modifier.size(38.dp)) {
                         Icon(Icons.Default.Search, contentDescription = "بحث", tint = Color.White,
                             modifier = Modifier.size(22.dp))
