@@ -36,6 +36,7 @@ db.executescript(Path("migrations/0014_story_reports.sql").read_text())
 assert db.execute("SELECT target_type,target_id FROM reports WHERE id='legacy_report'").fetchone() == ("video","v_public")
 db.executescript(Path("migrations/0015_media_deletion_queue.sql").read_text())
 db.executescript(Path("migrations/0016_advertiser_payment_idempotency.sql").read_text())
+db.executescript(Path("migrations/0017_message_send_idempotency.sql").read_text())
 db.execute(
     "INSERT INTO reports (id,reporter_id,target_type,target_id,reason) VALUES ('story_report','viewer','story','story_public','inappropriate_story')"
 )
@@ -273,6 +274,17 @@ message_rows = db.execute(
     ("conversation_1",50),
 ).fetchall()
 assert len(message_rows) == 1 and message_rows[0][2] == "hello", message_rows
+try:
+    db.execute(
+        "INSERT INTO messages (id,conversation_id,sender_id,body,client_message_id) VALUES ('message_retry','conversation_1','viewer','retry-safe body','client-message-key-001')"
+    )
+    db.execute(
+        "INSERT INTO messages (id,conversation_id,sender_id,body,client_message_id) VALUES ('message_retry_duplicate','conversation_1','viewer','retry-safe body','client-message-key-001')"
+    )
+    raise AssertionError("A client message idempotency key must not create duplicate messages.")
+except sqlite3.IntegrityError:
+    pass
+assert db.execute("SELECT COUNT(*) FROM messages WHERE sender_id='viewer' AND client_message_id='client-message-key-001'").fetchone()[0] == 1
 notice_rows = db.execute(
     "SELECT n.id,n.kind,n.entity_id,n.is_read,n.created_at,u.handle,u.display_name FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.recipient_id=? ORDER BY n.created_at DESC LIMIT ?",
     ("viewer",30),
@@ -1285,3 +1297,21 @@ for marker in admin_route_markers:
     assert "isAdminAccount(env" in route_guard, f"Missing server-side admin authorization for {marker}"
     assert "FORBIDDEN" in route_guard, f"Missing forbidden response for {marker}"
 print("PASS: all administrative dashboards, moderation and advertiser finance routes enforce server-side admin authorization.")
+
+
+# Direct-message retries must reuse the same client key and the Worker must
+# return the original message rather than inserting a second row/notification.
+message_api_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
+message_ui_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt").read_text().split("private fun ConversationDialog(", 1)[1]
+assert "clientMessageId: String" in message_api_source
+assert '.put("clientMessageId", clientMessageId)' in message_api_source
+assert "pendingMessageAttempt" in message_ui_source
+assert "java.util.UUID.randomUUID().toString()" in message_ui_source
+assert "pendingMessageAttempt = null" in message_ui_source
+message_worker_source = Path("src/index.ts").read_text().split("const conversationMatch", 1)[1].split('if (method === "GET" && path === "/stories")', 1)[0]
+assert "clientMessageId" in message_worker_source
+assert "MESSAGE_IDEMPOTENCY_KEY_REUSED" in message_worker_source
+assert "SELECT id,conversation_id,body FROM messages WHERE sender_id=? AND client_message_id=?" in message_worker_source
+assert "client_message_id) VALUES" in message_worker_source
+assert "client_message_id TEXT" in Path("migrations/0017_message_send_idempotency.sql").read_text()
+print("PASS: direct-message sends are idempotent across Android retries, Worker handling and the database.")
