@@ -158,3 +158,13 @@ gift_flow = gift_ui[gift_start:gift_end]
 assert gift_flow.index("api.sendGift(") < gift_flow.index("walletData = api.wallet()")
 assert gift_flow.index("walletData = api.wallet()") < gift_flow.index("api.clearGiftIdempotencyKey(")
 print("PASS: wallet gift idempotency key is retained until wallet refresh succeeds.")
+
+# Direct-message writes must enforce blocks in both directions before either
+# the message row or its notification can be created. Reads alone are not enough.
+message_route = WORKER.split('const conversationMatch = path.match', 1)[1].split('if (method === "GET" && path === "/stories")', 1)[0]
+message_post = message_route.split('const b = await bodyJson(request);', 1)[1]
+assert 'SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)' in message_post
+assert 'if (blocked) return reply({ error: "MESSAGING_UNAVAILABLE" }, 403);' in message_post
+assert message_post.index('if (blocked) return reply({ error: "MESSAGING_UNAVAILABLE" }, 403);') < message_post.index('INSERT INTO messages')
+assert message_post.index('if (blocked) return reply({ error: "MESSAGING_UNAVAILABLE" }, 403);') < message_post.index('INSERT INTO notifications')
+print("PASS: direct-message writes reject either-direction blocks before creating messages or notifications.")
