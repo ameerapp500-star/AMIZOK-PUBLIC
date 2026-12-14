@@ -37,7 +37,7 @@ Open **Actions → AMIZOK Cloudflare Deploy → Run workflow**. The workflow:
 4. Applies the D1 migration.
 5. Sets the Worker session, Supabase Storage, and admin allowlist values as encrypted secrets.
 6. Deploys the Worker and applies all versioned D1 migrations, including advertising and finance tables.
-7. Passes the deployed Worker URL directly as the Android workflow input and triggers an APK build from the same branch that was deployed; the URL is embedded at build time, not committed to the repository.
+7. Reports the deployed Worker URL. It does **not** trigger an Android build. APK creation remains a separate, explicitly manual `workflow_dispatch` action in **AMIZOK Android Build**, where the deployed API URL can be supplied as an input; the URL is embedded at build time, not committed to the repository.
 
 The workflow no longer provisions or binds Cloudflare R2. Do not enable paid Cloudflare products or add a payment method. If Cloudflare requests billing or a paid upgrade, stop.
 
