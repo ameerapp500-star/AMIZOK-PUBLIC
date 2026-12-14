@@ -2078,8 +2078,14 @@ export default {
         if (!story) return reply({ error:"STORY_NOT_FOUND" },404);
         if (story.user_id === me) return reply({ error:"CANNOT_REPORT_OWN_CONTENT" },400);
       }
-      await env.AMIZOK_DB.prepare("INSERT INTO reports (id,reporter_id,target_type,target_id,reason) VALUES (?,?,?,?,?)").bind(id(),me,type,targetId,reason).run();
-      return reply({ ok: true }, 201);
+      // A repeated tap or network retry must not create duplicate moderation reports.
+      const insertedReport = await env.AMIZOK_DB.prepare(
+        "INSERT OR IGNORE INTO reports (id,reporter_id,target_type,target_id,reason) VALUES (?,?,?,?,?)"
+      ).bind(id(),me,type,targetId,reason).run();
+      if (!Number(insertedReport.meta?.changes ?? 0)) {
+        return reply({ ok:true,duplicate:true,message:"تم استلام بلاغك مسبقاً." },200);
+      }
+      return reply({ ok:true }, 201);
     }
 
     if (method === "GET" && path === "/blocks") {
