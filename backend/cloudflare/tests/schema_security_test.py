@@ -1318,3 +1318,13 @@ assert "SELECT id,conversation_id,body FROM messages WHERE sender_id=? AND clien
 assert "client_message_id) VALUES" in message_worker_source
 assert "client_message_id TEXT" in Path("migrations/0017_message_send_idempotency.sql").read_text()
 print("PASS: direct-message sends are idempotent across Android retries, Worker handling and the database.")
+
+
+# Conversation deletion is an idempotent per-account action: a retry after a
+# lost success response must not leave a stale conversation in the inbox.
+conversation_delete_source = Path("src/index.ts").read_text()
+conversation_delete_source = conversation_delete_source.split("const conversationDeleteMatch", 1)[1].split('if (method === "POST" && path === "/conversations")', 1)[0]
+assert "if (!member) return reply({ ok:true,alreadyDeleted:true });" in conversation_delete_source
+assert "DELETE FROM conversation_members WHERE conversation_id=? AND user_id=?" in conversation_delete_source
+assert "DELETE FROM conversations WHERE id=? AND NOT EXISTS" in conversation_delete_source
+print("PASS: conversation deletion is safe to retry and only removes the current user's membership.")
