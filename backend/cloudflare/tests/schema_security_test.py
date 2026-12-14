@@ -979,6 +979,11 @@ assert 'suspend fun changePassword(currentPassword: String, newPassword: String)
 assert 'execute("/auth/change-password", "POST"' in android_api_source
 assert 'path === "/auth/change-password"' in worker_source
 assert 'CURRENT_PASSWORD_INCORRECT' in worker_source
+assert 'method === "DELETE" && path === "/account"' in worker_source
+assert 'checkPassword(password,user.password_hash)' in worker_source
+assert 'DELETE FROM users WHERE id=?' in worker_source
+assert 'SELECT media_key FROM advertiser_media' in worker_source
+assert 'SELECT media_key FROM sounds' in worker_source
 assert 'NEW_PASSWORD_INVALID' in worker_source
 
 # Upload contracts: client MIME allow-lists and Worker storage validation must agree.
@@ -1031,6 +1036,10 @@ print("PASS: main navigation, create entry, optimistic action rollback, privacy 
 assert 'private fun ProfilePage(' in android_ui_source
 assert 'api.uploadAvatar(uri)' in android_ui_source
 assert 'api.changePassword(currentPasswordDraft, newPasswordDraft)' in android_ui_source
+assert 'profileRequest { api.deleteAccount(deleteAccountPassword) }' in android_ui_source
+assert 'حذف الحساب نهائياً' in android_ui_source
+assert 'لا يمكن التراجع عنه' in android_ui_source
+assert 'enabled = !deletingAccount && deleteAccountPassword.isNotBlank()' in android_ui_source
 assert 'profileRequest { api.blockedUsers() }' in android_ui_source
 assert 'api.block(blocked.optString("handle"), false)' in android_ui_source
 assert 'api.historyVideos()' in android_ui_source
