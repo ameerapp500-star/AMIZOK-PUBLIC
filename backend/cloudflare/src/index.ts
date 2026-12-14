@@ -976,7 +976,7 @@ export default {
         SELECT media_key FROM advertiser_media WHERE advertiser_id=? AND media_key IS NOT NULL
         UNION ALL
         SELECT media_key FROM sounds WHERE creator_id=? AND media_key IS NOT NULL
-      `).bind(me,me,me,me,me).all<any>();
+      `).bind(me,me,me,me,me,me).all<any>();
       const keys = [...new Set((ownedMedia.results ?? []).map((row:any) => String(row.media_key)).filter(Boolean))];
       await deleteMediaObjects(env, keys);
       await env.AMIZOK_DB.prepare("DELETE FROM users WHERE id=?").bind(me).run();
@@ -1805,7 +1805,7 @@ export default {
       await env.AMIZOK_DB.batch([
         env.AMIZOK_DB.prepare(
           "INSERT OR IGNORE INTO media_deletion_queue (media_key) SELECT media_key FROM videos WHERE id=? AND user_id=? AND media_key IS NOT NULL UNION SELECT thumbnail_key FROM videos WHERE id=? AND user_id=? AND thumbnail_key IS NOT NULL"
-        ).bind(videoId,me),
+        ).bind(videoId,me,videoId,me),
         env.AMIZOK_DB.prepare("UPDATE videos SET status='removed' WHERE id=? AND user_id=?").bind(videoId,me)
       ]);
       await purgeQueuedMedia(env).catch(error => console.error("VIDEO_MEDIA_DELETE_QUEUED",error));
