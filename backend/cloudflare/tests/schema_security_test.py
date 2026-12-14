@@ -209,12 +209,12 @@ ON CONFLICT(user_id) DO UPDATE SET
   business_name=excluded.business_name,category=excluded.category,phone=excluded.phone,
   contact_url=excluded.contact_url,province=excluded.province,updated_at=CURRENT_TIMESTAMP
 """
-db.execute("INSERT INTO advertiser_profiles (user_id,business_name,category,phone,contact_url,province,status,reviewed_by,reviewed_at,review_note) VALUES ('viewer','Demo Shop','retail','12345678','','all_iraq','approved','owner_private','2026-12-14 10:00:00','verified')")
-db.execute(advertiser_upsert_sql,("viewer","Demo Shop","retail","12345678","","all_iraq"))
-same_profile = db.execute("SELECT status,reviewed_by,reviewed_at,review_note FROM advertiser_profiles WHERE user_id='viewer'").fetchone()
+db.execute("INSERT INTO advertiser_profiles (user_id,business_name,category,phone,contact_url,province,status,reviewed_by,reviewed_at,review_note) VALUES ('blocked_owner','Demo Shop','retail','12345678','','all_iraq','approved','owner_private','2026-12-14 10:00:00','verified')")
+db.execute(advertiser_upsert_sql,("blocked_owner","Demo Shop","retail","12345678","","all_iraq"))
+same_profile = db.execute("SELECT status,reviewed_by,reviewed_at,review_note FROM advertiser_profiles WHERE user_id='blocked_owner'").fetchone()
 assert same_profile == ("approved","owner_private","2026-12-14 10:00:00","verified"), same_profile
-db.execute(advertiser_upsert_sql,("viewer","Demo Shop Updated","retail","12345678","","all_iraq"))
-changed_profile = db.execute("SELECT status,reviewed_by,reviewed_at,review_note FROM advertiser_profiles WHERE user_id='viewer'").fetchone()
+db.execute(advertiser_upsert_sql,("blocked_owner","Demo Shop Updated","retail","12345678","","all_iraq"))
+changed_profile = db.execute("SELECT status,reviewed_by,reviewed_at,review_note FROM advertiser_profiles WHERE user_id='blocked_owner'").fetchone()
 assert changed_profile == ("pending",None,None,""), changed_profile
 
 # Rate-limit counters are isolated by endpoint, actor and fixed time window.
