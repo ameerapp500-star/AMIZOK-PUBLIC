@@ -961,26 +961,28 @@ export default {
       if (!user?.password_hash || !(await checkPassword(password,user.password_hash))) {
         return reply({ error:"PASSWORD_INCORRECT" },401);
       }
-      // Collect every object owned by this account before cascading database deletion.
-      // Omitting avatars, stories, advertiser uploads or creator sounds would leave
-      // private/user-owned files orphaned in the media bucket after account deletion.
-      const ownedMedia = await env.AMIZOK_DB.prepare(`
-        SELECT media_key FROM videos WHERE user_id=? AND media_key IS NOT NULL
-        UNION ALL
-        SELECT thumbnail_key AS media_key FROM videos WHERE user_id=? AND thumbnail_key IS NOT NULL
-        UNION ALL
-        SELECT media_key FROM stories WHERE user_id=? AND media_key IS NOT NULL
-        UNION ALL
-        SELECT avatar_key AS media_key FROM users WHERE id=? AND avatar_key IS NOT NULL
-        UNION ALL
-        SELECT media_key FROM advertiser_media WHERE advertiser_id=? AND media_key IS NOT NULL
-        UNION ALL
-        SELECT media_key FROM sounds WHERE creator_id=? AND media_key IS NOT NULL
-      `).bind(me,me,me,me,me,me).all<any>();
-      const keys = [...new Set((ownedMedia.results ?? []).map((row:any) => String(row.media_key)).filter(Boolean))];
-      await deleteMediaObjects(env, keys);
-      await env.AMIZOK_DB.prepare("DELETE FROM users WHERE id=?").bind(me).run();
-      await env.AMIZOK_DB.prepare("DELETE FROM conversations WHERE NOT EXISTS (SELECT 1 FROM conversation_members WHERE conversation_id=conversations.id)").run();
+      // Queue all owned objects and delete the account in one D1 batch. Storage
+      // outages must never strand an account deletion halfway through; queued keys
+      // remain durable and the scheduled worker retries them until storage confirms.
+      await env.AMIZOK_DB.batch([
+        env.AMIZOK_DB.prepare(`
+          INSERT OR IGNORE INTO media_deletion_queue (media_key)
+          SELECT media_key FROM videos WHERE user_id=? AND media_key IS NOT NULL
+          UNION ALL
+          SELECT thumbnail_key AS media_key FROM videos WHERE user_id=? AND thumbnail_key IS NOT NULL
+          UNION ALL
+          SELECT media_key FROM stories WHERE user_id=? AND media_key IS NOT NULL
+          UNION ALL
+          SELECT avatar_key AS media_key FROM users WHERE id=? AND avatar_key IS NOT NULL
+          UNION ALL
+          SELECT media_key FROM advertiser_media WHERE advertiser_id=? AND media_key IS NOT NULL
+          UNION ALL
+          SELECT media_key FROM sounds WHERE creator_id=? AND media_key IS NOT NULL
+        `).bind(me,me,me,me,me,me),
+        env.AMIZOK_DB.prepare("DELETE FROM users WHERE id=?").bind(me),
+        env.AMIZOK_DB.prepare("DELETE FROM conversations WHERE NOT EXISTS (SELECT 1 FROM conversation_members WHERE conversation_id=conversations.id)")
+      ]);
+      await purgeQueuedMedia(env).catch(error => console.error("ACCOUNT_MEDIA_DELETE_QUEUED", error));
       return reply({ ok:true, accountDeleted:true });
     }
 
