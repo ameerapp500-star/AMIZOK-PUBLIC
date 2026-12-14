@@ -2182,6 +2182,13 @@ export default {
       if (parentId) {
         const parent = await env.AMIZOK_DB.prepare("SELECT id,user_id FROM comments WHERE id=? AND video_id=?").bind(parentId,videoId).first<any>();
         if (!parent) return reply({ error:"PARENT_COMMENT_NOT_FOUND" },404);
+        // Do not allow replies to comments hidden by a block. The comments
+        // feed omits these authors, so the write endpoint must enforce the
+        // same visibility rule even when a client guesses a comment ID.
+        const parentBlocked = await env.AMIZOK_DB.prepare(
+          "SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)"
+        ).bind(me,parent.user_id,parent.user_id,me).first();
+        if (parentBlocked) return reply({ error:"PARENT_COMMENT_NOT_FOUND" },404);
         parentOwnerId = String(parent.user_id);
       }
       const commentId = id();
