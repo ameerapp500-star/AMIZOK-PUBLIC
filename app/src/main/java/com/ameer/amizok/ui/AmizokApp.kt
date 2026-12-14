@@ -4504,10 +4504,14 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                                     Row(
                                         Modifier.fillMaxWidth().clickable {
                                             storageError = null
-                                            storageCacheBytes = runCatching {
-                                                context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-                                            }.getOrDefault(0L)
                                             showStorageManager = true
+                                            profileScope.launch {
+                                                storageCacheBytes = withContext(Dispatchers.IO) {
+                                                    runCatching {
+                                                        context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                                                    }.getOrDefault(0L)
+                                                }
+                                            }
                                         }.padding(vertical = 13.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
