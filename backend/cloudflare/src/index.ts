@@ -2241,6 +2241,16 @@ export default {
           "SELECT 1 FROM conversation_members WHERE conversation_id=? AND user_id=?"
         ).bind(target.conversation_id,me).first();
         if (!participant) return reply({ error:"MESSAGE_NOT_AVAILABLE" },404);
+        // Match message reads: a conversation hidden by a block in either
+        // direction is no longer an available reporting target.
+        const messageRecipient = await env.AMIZOK_DB.prepare(
+          "SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>? LIMIT 1"
+        ).bind(target.conversation_id,me).first<any>();
+        if (!messageRecipient) return reply({ error:"MESSAGE_NOT_AVAILABLE" },404);
+        const messageBlocked = await env.AMIZOK_DB.prepare(
+          "SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)"
+        ).bind(me,messageRecipient.user_id,messageRecipient.user_id,me).first();
+        if (messageBlocked) return reply({ error:"MESSAGE_NOT_AVAILABLE" },404);
       }
       if (type === "story") {
         const story = await env.AMIZOK_DB.prepare(
