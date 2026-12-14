@@ -2248,6 +2248,16 @@ export default {
         ).bind(targetId).first<any>();
         if (!story) return reply({ error:"STORY_NOT_FOUND" },404);
         if (story.user_id === me) return reply({ error:"CANNOT_REPORT_OWN_CONTENT" },400);
+        const storyOwner = await env.AMIZOK_DB.prepare("SELECT is_private FROM users WHERE id=?").bind(story.user_id).first<any>();
+        const storyBlocked = await env.AMIZOK_DB.prepare(
+          "SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)"
+        ).bind(me,story.user_id,story.user_id,me).first();
+        const storyFollow = await env.AMIZOK_DB.prepare(
+          "SELECT 1 FROM follows WHERE follower_id=? AND followed_id=? AND status='accepted'"
+        ).bind(me,story.user_id).first();
+        if (storyBlocked || (Number(storyOwner?.is_private ?? 0) === 1 && !storyFollow)) {
+          return reply({ error:"STORY_NOT_AVAILABLE" },404);
+        }
       }
       // A repeated tap or network retry must not create duplicate moderation reports.
       const insertedReport = await env.AMIZOK_DB.prepare(
