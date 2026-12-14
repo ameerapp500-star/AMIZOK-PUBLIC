@@ -1077,11 +1077,14 @@ assert "const maxStoryBytes = 30*1024*1024;" in worker_source
 assert "request.body.pipeThrough(new TransformStream<Uint8Array,Uint8Array>" in worker_source
 assert "receivedBytes > maxStoryBytes || receivedBytes > size" in worker_source
 assert "if (receivedBytes !== size)" in worker_source
-# Video and image uploads must verify the complete declared size before
-# forwarding a buffered body so the storage service receives a known length.
+# Video and image uploads must enforce declared and absolute size limits
+# during stream reads before buffering for the storage service.
 assert "const maxSize = isImage ? 10 * 1024 * 1024 : 50 * 1024 * 1024;" in worker_source
-assert "const uploadBytes = await request.arrayBuffer();" in worker_source
-assert "uploadBytes.byteLength !== size || uploadBytes.byteLength > maxSize" in worker_source
+assert "const uploadReader = request.body!.getReader();" in worker_source
+assert "receivedBytes > size || receivedBytes > maxSize" in worker_source
+assert "await uploadReader.cancel()" in worker_source
+assert "if (receivedBytes !== size)" in worker_source
+assert "const uploadBytes = new Uint8Array(receivedBytes);" in worker_source
 assert 'throw new Error("VIDEO_UPLOAD_SIZE_MISMATCH")' in worker_source
 assert "body: uploadBytes" in worker_source
 assert 'stage: failureStage' in worker_source
