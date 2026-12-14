@@ -640,26 +640,74 @@ export default {
       const b = await bodyJson(request);
       const amount = Number(b?.amountIqd);
       const methodValue = String(b?.method ?? "");
+      const idempotencyKey = String(b?.idempotencyKey ?? "");
       const reference = String(b?.reference ?? "").trim().slice(0,160);
       const note = String(b?.note ?? "").trim().slice(0,500);
-      if (!Number.isSafeInteger(amount) || amount <= 0 || !["cash","zain_cash","superqi","bank_transfer","other"].includes(methodValue)) return reply({ error:"PAYMENT_DETAILS_INVALID" },400);
-      const campaign = await env.AMIZOK_DB.prepare("SELECT id,advertiser_id,package_days,status,price_iqd FROM ad_campaigns WHERE id=?").bind(campaignId).first<any>();
-      if (!campaign || !["pending_payment","active"].includes(String(campaign.status))) return reply({ error:"CAMPAIGN_NOT_AWAITING_PAYMENT" },409);
-      const paid = await env.AMIZOK_DB.prepare("SELECT COALESCE(SUM(amount_iqd),0) AS total FROM advertiser_payments WHERE campaign_id=? AND status='received'").bind(campaignId).first<any>();
-      const totalAfterPayment = Number(paid?.total ?? 0) + amount;
-      const price = Number(campaign.price_iqd ?? 0);
-      if (price <= 0 || totalAfterPayment > price) return reply({ error:"PAYMENT_EXCEEDS_CAMPAIGN_PRICE" },400);
-      const activate = campaign.status === "pending_payment" && totalAfterPayment >= price;
-      const paymentId = id();
-      if (activate) {
-        await env.AMIZOK_DB.batch([
-          env.AMIZOK_DB.prepare("INSERT INTO advertiser_payments (id,campaign_id,advertiser_id,amount_iqd,method,reference,note,received_by) VALUES (?,?,?,?,?,?,?,?)").bind(paymentId,campaignId,campaign.advertiser_id,amount,methodValue,reference,note,me),
-          env.AMIZOK_DB.prepare("UPDATE ad_campaigns SET status='active',starts_at=CURRENT_TIMESTAMP,ends_at=datetime(CURRENT_TIMESTAMP,'+' || ? || ' days'),updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='pending_payment'").bind(Number(campaign.package_days),campaignId)
-        ]);
-      } else {
-        await env.AMIZOK_DB.prepare("INSERT INTO advertiser_payments (id,campaign_id,advertiser_id,amount_iqd,method,reference,note,received_by) VALUES (?,?,?,?,?,?,?,?)").bind(paymentId,campaignId,campaign.advertiser_id,amount,methodValue,reference,note,me).run();
+      if (!Number.isSafeInteger(amount) || amount <= 0 ||
+          !["cash","zain_cash","superqi","bank_transfer","other"].includes(methodValue) ||
+          !/^[A-Za-z0-9_-]{12,80}$/.test(idempotencyKey)) {
+        return reply({ error:"PAYMENT_DETAILS_INVALID" },400);
       }
-      return reply({ ok:true,paymentId,campaignId,status:activate ? "active" : String(campaign.status),amountIqd:amount,totalPaidIqd:totalAfterPayment,remainingIqd:Math.max(0,price-totalAfterPayment) },201);
+
+      const prior = await env.AMIZOK_DB.prepare(
+        "SELECT id,campaign_id,amount_iqd,method FROM advertiser_payments WHERE idempotency_key=?"
+      ).bind(idempotencyKey).first<any>();
+      if (prior) {
+        if (prior.campaign_id !== campaignId || Number(prior.amount_iqd) !== amount || prior.method !== methodValue) {
+          return reply({ error:"IDEMPOTENCY_KEY_REUSED",message:"مفتاح العملية مستخدم مسبقاً لدفعة مختلفة." },409);
+        }
+        const [paid, current] = await Promise.all([
+          env.AMIZOK_DB.prepare("SELECT COALESCE(SUM(amount_iqd),0) AS total FROM advertiser_payments WHERE campaign_id=? AND status='received'").bind(campaignId).first<any>(),
+          env.AMIZOK_DB.prepare("SELECT status,price_iqd FROM ad_campaigns WHERE id=?").bind(campaignId).first<any>()
+        ]);
+        const totalPaid = Number(paid?.total ?? 0);
+        return reply({
+          ok:true,duplicate:true,paymentId:prior.id,campaignId,
+          status:String(current?.status ?? "unknown"),
+          amountIqd:amount,totalPaidIqd:totalPaid,
+          remainingIqd:Math.max(0,Number(current?.price_iqd ?? 0)-totalPaid)
+        },200);
+      }
+
+      const batchResults = await env.AMIZOK_DB.batch([
+        env.AMIZOK_DB.prepare(\`
+          INSERT INTO advertiser_payments
+            (id,campaign_id,advertiser_id,amount_iqd,method,reference,note,received_by,idempotency_key)
+          SELECT ?,c.id,c.advertiser_id,?,?,?,?,?,?
+          FROM ad_campaigns c
+          WHERE c.id=? AND c.status IN ('pending_payment','active') AND c.price_iqd>0
+            AND c.price_iqd >= (
+              SELECT COALESCE(SUM(p.amount_iqd),0) FROM advertiser_payments p
+              WHERE p.campaign_id=c.id AND p.status='received'
+            ) + ?
+        \`).bind(id(),amount,methodValue,reference,note,me,idempotencyKey,campaignId,amount),
+        env.AMIZOK_DB.prepare(\`
+          UPDATE ad_campaigns
+          SET status='active',starts_at=CURRENT_TIMESTAMP,
+              ends_at=datetime(CURRENT_TIMESTAMP,'+' || package_days || ' days'),
+              updated_at=CURRENT_TIMESTAMP
+          WHERE id=? AND status='pending_payment' AND price_iqd <= (
+            SELECT COALESCE(SUM(p.amount_iqd),0) FROM advertiser_payments p
+            WHERE p.campaign_id=ad_campaigns.id AND p.status='received'
+          )
+        \`).bind(campaignId)
+      ]);
+      if (!Number(batchResults[0]?.meta?.changes ?? 0)) {
+        return reply({ error:"CAMPAIGN_PAYMENT_CONFLICT",message:"تغيرت حالة الحملة أو تجاوزت الدفعة المبلغ المتبقي. حدّث البيانات وحاول مجدداً." },409);
+      }
+      const [paid, current, payment] = await Promise.all([
+        env.AMIZOK_DB.prepare("SELECT COALESCE(SUM(amount_iqd),0) AS total FROM advertiser_payments WHERE campaign_id=? AND status='received'").bind(campaignId).first<any>(),
+        env.AMIZOK_DB.prepare("SELECT status,price_iqd FROM ad_campaigns WHERE id=?").bind(campaignId).first<any>(),
+        env.AMIZOK_DB.prepare("SELECT id FROM advertiser_payments WHERE idempotency_key=?").bind(idempotencyKey).first<any>()
+      ]);
+      const totalPaid = Number(paid?.total ?? 0);
+      const price = Number(current?.price_iqd ?? 0);
+      return reply({
+        ok:true,paymentId:payment?.id ?? null,campaignId,
+        status:String(current?.status ?? "unknown"),
+        amountIqd:amount,totalPaidIqd:totalPaid,
+        remainingIqd:Math.max(0,price-totalPaid)
+      },201);
     }
 
     if (method === "GET" && path === "/admin/overview") {
