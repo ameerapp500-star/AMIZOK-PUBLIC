@@ -868,11 +868,14 @@ assert "const maxStoryBytes = 30*1024*1024;" in worker_source
 assert "request.body.pipeThrough(new TransformStream<Uint8Array,Uint8Array>" in worker_source
 assert "receivedBytes > maxStoryBytes || receivedBytes > size" in worker_source
 assert "if (receivedBytes !== size)" in worker_source
-# Video and image uploads must enforce the declared size against streamed bytes too.
+# Video and image uploads must verify the complete declared size before
+# forwarding a buffered body so the storage service receives a known length.
 assert "const maxSize = isImage ? 10 * 1024 * 1024 : 50 * 1024 * 1024;" in worker_source
-assert "receivedBytes > maxSize || receivedBytes > size" in worker_source
+assert "const uploadBytes = await request.arrayBuffer();" in worker_source
+assert "uploadBytes.byteLength !== size || uploadBytes.byteLength > maxSize" in worker_source
 assert 'throw new Error("VIDEO_UPLOAD_SIZE_MISMATCH")' in worker_source
-assert "body: boundedBody" in worker_source
+assert "body: uploadBytes" in worker_source
+assert 'stage: failureStage' in worker_source
 assert 'if (method === "DELETE" && path === "/notifications")' in worker_source
 assert 'DELETE FROM notifications WHERE recipient_id=?' in worker_source
 android_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt").read_text()
@@ -882,6 +885,9 @@ assert '"/notifications?before=${enc(beforeCreatedAt)}&beforeId=${enc(beforeId)}
 assert "val notificationPage = api.notificationsPage()" in android_source
 assert "val page = api.notificationsPage(beforeCreatedAt, beforeId)" in android_source
 assert "var loadingMoreNotifications by remember" in android_source
+assert "ActivityResultContracts.PickVisualMedia()" in android_source
+assert "PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)" in android_source
+assert "PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)" in android_source
 assert 'else "تحميل إشعارات أقدم"' in android_source
 
 assert "var loadingMoreWalletTransactions by remember" in android_source
