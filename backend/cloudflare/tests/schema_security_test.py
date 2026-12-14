@@ -1021,3 +1021,34 @@ assert 'val picker = rememberLauncherForActivityResult' in android_ui_source
 import re
 assert not re.search(r'onClick\\s*=\\s*\\{\\s*\\}', android_ui_source)
 print("PASS: main navigation, create entry, optimistic action rollback, privacy and media picker UI contracts.")
+
+# Regression contracts for the internal profile, inbox, discovery and moderation screens.
+assert 'private fun ProfilePage(' in android_ui_source
+assert 'api.uploadAvatar(uri)' in android_ui_source
+assert 'api.changePassword(currentPasswordDraft, newPasswordDraft)' in android_ui_source
+assert 'profileRequest { api.blockedUsers() }' in android_ui_source
+assert 'api.block(blocked.optString("handle"), false)' in android_ui_source
+assert 'api.historyVideos()' in android_ui_source
+assert 'api.removeHistoryVideo(item.id)' in android_ui_source
+assert 'api.clearHistory()' in android_ui_source
+assert 'api.profileContent(profileTab, profileSort)' in android_ui_source
+assert 'api.creatorAnalytics()' in android_ui_source
+assert 'api.creatorVisitors()' in android_ui_source
+
+assert 'private fun InboxPage(' in android_ui_source
+assert 'api.notificationsPage()' in android_ui_source
+assert 'api.markNotificationsRead()' in android_ui_source
+assert 'api.sendMessage(conversationId, body)' in android_ui_source
+assert 'api.deleteConversation(conversation.optString("id"))' in android_ui_source
+assert 'if (!api.isConfigured)' in android_ui_source
+assert 'سجّل الدخول حتى تشوف إشعاراتك ومحادثاتك.' in android_ui_source
+
+assert 'private fun DiscoverPage(' in android_ui_source
+assert 'api.uploadStory(uri)' in android_ui_source
+assert 'api.storyViews(storyId)' in android_ui_source
+assert 'api.deleteStory(pendingStoryId)' in android_ui_source
+assert 'api.report("story", storyId, "inappropriate_story")' in android_ui_source
+assert 'private fun CommentsDialog(' in android_ui_source
+assert 'api.comments(video.id)' in android_ui_source
+assert 'api.deleteComment(video.id, commentId)' in android_ui_source
+print("PASS: profile tools, blocked-account recovery, history, creator stats, inbox, messaging, stories and comments UI contracts.")
