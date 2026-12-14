@@ -622,10 +622,34 @@ export default {
       const amount = Number(b?.amountIqd);
       const category = String(b?.category ?? "").trim();
       const note = String(b?.note ?? "").trim().slice(0,500);
-      if (!Number.isSafeInteger(amount) || amount <= 0 || category.length < 2 || category.length > 60) return reply({ error:"EXPENSE_DETAILS_INVALID" },400);
+      const idempotencyKey = String(b?.idempotencyKey ?? "");
+      if (!Number.isSafeInteger(amount) || amount <= 0 || category.length < 2 || category.length > 60 ||
+          !/^[A-Za-z0-9_-]{12,80}$/.test(idempotencyKey)) {
+        return reply({ error:"EXPENSE_DETAILS_INVALID" },400);
+      }
+      const prior = await env.AMIZOK_DB.prepare(
+        "SELECT id,amount_iqd,category,note,created_by FROM platform_expenses WHERE idempotency_key=?"
+      ).bind(idempotencyKey).first<any>();
+      if (prior) {
+        if (prior.created_by !== me || Number(prior.amount_iqd) !== amount ||
+            prior.category !== category || prior.note !== note) {
+          return reply({ error:"IDEMPOTENCY_KEY_REUSED",message:"مفتاح العملية مستخدم مسبقاً لمصروف مختلف." },409);
+        }
+        return reply({ ok:true,duplicate:true,expenseId:prior.id,amountIqd:amount },200);
+      }
       const expenseId = id();
-      await env.AMIZOK_DB.prepare("INSERT INTO platform_expenses (id,amount_iqd,category,note,created_by) VALUES (?,?,?,?,?)").bind(expenseId,amount,category,note,me).run();
-      return reply({ ok:true,expenseId,amountIqd:amount },201);
+      await env.AMIZOK_DB.prepare(
+        "INSERT OR IGNORE INTO platform_expenses (id,amount_iqd,category,note,created_by,idempotency_key) VALUES (?,?,?,?,?,?)"
+      ).bind(expenseId,amount,category,note,me,idempotencyKey).run();
+      const saved = await env.AMIZOK_DB.prepare(
+        "SELECT id,amount_iqd,category,note,created_by FROM platform_expenses WHERE idempotency_key=?"
+      ).bind(idempotencyKey).first<any>();
+      if (!saved) return reply({ error:"EXPENSE_SAVE_FAILED" },500);
+      if (saved.created_by !== me || Number(saved.amount_iqd) !== amount ||
+          saved.category !== category || saved.note !== note) {
+        return reply({ error:"IDEMPOTENCY_KEY_REUSED",message:"مفتاح العملية مستخدم مسبقاً لمصروف مختلف." },409);
+      }
+      return reply({ ok:true,duplicate:saved.id !== expenseId,expenseId:saved.id,amountIqd:amount },saved.id === expenseId ? 201 : 200);
     }
 
     const advertiserReviewMatch = path.match(/^\/admin\/advertisers\/([^/]+)\/review$/);
