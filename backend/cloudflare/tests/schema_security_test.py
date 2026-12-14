@@ -1156,3 +1156,50 @@ assert 'legacyPrefs.edit().remove(LEGACY_TOKEN).apply()' in secure_session_sourc
 assert 'require(token.isNotBlank())' in secure_session_source
 assert 'fun clear()' in secure_session_source
 print("PASS: Android session tokens use Keystore AES-256-GCM and migrate legacy plaintext only after encrypted persistence.")
+
+
+# Messaging recovery regression: a successful send must not be presented as failed
+# merely because the follow-up inbox refresh is offline. Keep the draft-clearing
+# boundary after the server confirms the send, and expose a manual refresh action.
+conversation_ui_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt").read_text()
+conversation_dialog_source = conversation_ui_source.split("private fun ConversationDialog(", 1)[1]
+send_success = conversation_dialog_source.index("api.sendMessage(conversationId, body)")
+draft_clear = conversation_dialog_source.index("draft = \"\"", send_success)
+refresh_after_send = conversation_dialog_source.index("refreshMessages()", send_success)
+assert send_success < draft_clear < refresh_after_send
+assert "تم إرسال الرسالة، لكن تعذر تحديث المحادثة" in conversation_dialog_source
+assert "اضغط تحديث لإظهار الرسائل الجديدة" in conversation_dialog_source
+assert 'Icon(Icons.Default.Refresh, "تحديث الرسائل"' in conversation_dialog_source
+assert "var refreshingMessages by remember" in conversation_dialog_source
+print("PASS: message send success is preserved across refresh failures and the conversation exposes manual retry.")
+
+# Cross-layer creator, messaging, reporting and advertiser route contracts.
+api_methods_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
+worker_source = Path("../src/index.ts").read_text()
+for route in [
+    'execute("/creator/analytics")',
+    'execute("/creator/visitors")',
+    'execute("/conversations")',
+    'execute("/reports"',
+    'execute("/advertiser/me")',
+    'execute("/advertiser/apply"',
+    'execute("/advertiser/campaigns"',
+    'execute("/admin/advertising")',
+    'execute("/creator/subscription-plan"',
+    'execute("/subscriptions/checkout"',
+]:
+    assert route in api_methods_source, f"Android API route missing: {route}"
+for route in [
+    'path === "/creator/analytics"',
+    'path === "/creator/visitors"',
+    'path === "/conversations"',
+    'path === "/reports"',
+    'path === "/advertiser/me"',
+    'path === "/advertiser/apply"',
+    'path === "/advertiser/campaigns"',
+    'path === "/admin/advertising"',
+    'path === "/creator/subscription-plan"',
+    'path === "/subscriptions/checkout"',
+]:
+    assert route in worker_source, f"Backend route handler missing: {route}"
+print("PASS: creator, messaging, reporting, advertiser and subscription API routes have matching Worker handlers.")
