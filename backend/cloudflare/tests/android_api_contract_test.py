@@ -213,3 +213,11 @@ assert 'if (receivedBytes !== size)' in avatar_upload
 assert 'body:avatarBytes' in avatar_upload
 assert 'body:request.body' not in avatar_upload
 print("PASS: avatar uploads enforce the actual streamed byte count and the 5 MiB cap.")
+
+
+# Video media must forward both Range and If-Range so seeking remains
+# efficient when the player sends a cache validator.
+video_media = WORKER.split('const mediaMatch = path.match', 1)[1].split('const deleteVideoMatch', 1)[0]
+assert 'for (const name of ["Range","If-Range"])' in video_media
+assert 'request.headers.get(name)' in video_media
+print("PASS: video media forwards conditional byte-range headers for efficient seeking.")
