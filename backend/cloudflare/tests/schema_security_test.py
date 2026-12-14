@@ -1087,7 +1087,7 @@ assert 'showVisitors = true' in android_ui_source
 assert 'private fun InboxPage(' in android_ui_source
 assert 'api.notificationsPage()' in android_ui_source
 assert 'api.markNotificationsRead()' in android_ui_source
-assert 'api.sendMessage(conversationId, body, attempt.third)' in android_ui_source
+assert 'api.sendMessage(conversationId, body, clientMessageId)' in android_ui_source
 assert 'api.deleteConversation(conversation.optString("id"))' in android_ui_source
 assert 'if (!api.isConfigured)' in android_ui_source
 assert 'سجّل الدخول حتى تشوف إشعاراتك ومحادثاتك.' in android_ui_source
@@ -1191,7 +1191,7 @@ print("PASS: Android session tokens use Keystore AES-256-GCM and migrate legacy 
 # boundary after the server confirms the send, and expose a manual refresh action.
 conversation_ui_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt").read_text()
 conversation_dialog_source = conversation_ui_source.split("private fun ConversationDialog(", 1)[1]
-send_success = conversation_dialog_source.index("api.sendMessage(conversationId, body, attempt.third)")
+send_success = conversation_dialog_source.index("api.sendMessage(conversationId, body, clientMessageId)")
 draft_clear = conversation_dialog_source.index("draft = \"\"", send_success)
 refresh_after_send = conversation_dialog_source.index("refreshMessages()", send_success)
 assert send_success < draft_clear < refresh_after_send
@@ -1259,9 +1259,9 @@ payment_api_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokA
 payment_ui_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AdvertiserDashboard.kt").read_text()
 assert "idempotencyKey: String" in payment_api_source
 assert '.put("idempotencyKey",idempotencyKey)' in payment_api_source
-assert "paymentAttempts" in payment_ui_source
-assert "java.util.UUID.randomUUID().toString()" in payment_ui_source
-assert "paymentAttempts=paymentAttempts-id" in payment_ui_source
+assert "api.adPaymentIdempotencyKey(id,amountNow,paymentMethod)" in payment_ui_source
+assert "api.clearAdPaymentIdempotencyKey(id,amountNow,paymentMethod,idempotencyKey)" in payment_ui_source
+assert "paymentAttempts" not in payment_ui_source
 payment_worker_source = Path("src/index.ts").read_text()
 payment_worker_source = payment_worker_source.split("const campaignPaymentMatch", 1)[1].split('if (method === "GET" && path === "/admin/overview")', 1)[0]
 assert "WHERE idempotency_key=?" in payment_worker_source
@@ -1306,9 +1306,9 @@ message_api_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokA
 message_ui_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt").read_text().split("private fun ConversationDialog(", 1)[1]
 assert "clientMessageId: String" in message_api_source
 assert '.put("clientMessageId", clientMessageId)' in message_api_source
-assert "pendingMessageAttempt" in message_ui_source
-assert "java.util.UUID.randomUUID().toString()" in message_ui_source
-assert "pendingMessageAttempt = null" in message_ui_source
+assert "api.messageIdempotencyKey(conversationId,body)" in message_ui_source
+assert "api.clearMessageIdempotencyKey(conversationId,body,clientMessageId)" in message_ui_source
+assert "pendingMessageAttempt" not in message_ui_source
 message_worker_source = Path("src/index.ts").read_text().split("const conversationMatch", 1)[1].split('if (method === "GET" && path === "/stories")', 1)[0]
 assert "clientMessageId" in message_worker_source
 assert "MESSAGE_IDEMPOTENCY_KEY_REUSED" in message_worker_source
