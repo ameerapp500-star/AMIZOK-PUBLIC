@@ -369,12 +369,33 @@ class AmizokApiClient(context: Context) {
             .put("businessName",businessName).put("category",category).put("phone",phone)
             .put("contactUrl",contactUrl).put("province",province)))
 
+    fun adCampaignIdempotencyKey(
+        title: String, description: String, mediaType: String, mediaUrl: String,
+        destinationUrl: String, contactPhone: String, targetProvince: String, packageDays: Int
+    ): String = pendingOperationIdempotencyKey(
+        "ad-campaign",
+        listOf(title.trim(),description.trim(),mediaType,mediaUrl.trim(),destinationUrl.trim(),
+            contactPhone.trim(),targetProvince,packageDays.toString()).joinToString("\u0000")
+    )
+
+    fun clearAdCampaignIdempotencyKey(
+        title: String, description: String, mediaType: String, mediaUrl: String,
+        destinationUrl: String, contactPhone: String, targetProvince: String, packageDays: Int, key: String
+    ) = clearPendingOperationIdempotencyKey(
+        "ad-campaign",
+        listOf(title.trim(),description.trim(),mediaType,mediaUrl.trim(),destinationUrl.trim(),
+            contactPhone.trim(),targetProvince,packageDays.toString()).joinToString("\u0000"),
+        key
+    )
+
     suspend fun createAdCampaign(title: String, description: String, mediaType: String, mediaUrl: String,
-        destinationUrl: String, contactPhone: String, targetProvince: String, packageDays: Int): JSONObject =
+        destinationUrl: String, contactPhone: String, targetProvince: String, packageDays: Int,
+        idempotencyKey: String): JSONObject =
         execute("/advertiser/campaigns","POST",jsonBody(JSONObject()
             .put("title",title).put("description",description).put("mediaType",mediaType)
             .put("mediaUrl",mediaUrl).put("destinationUrl",destinationUrl).put("contactPhone",contactPhone)
-            .put("targetProvince",targetProvince).put("packageDays",packageDays)))
+            .put("targetProvince",targetProvince).put("packageDays",packageDays)
+            .put("idempotencyKey",idempotencyKey)))
 
     suspend fun adminAdvertising(): JSONObject = execute("/admin/advertising")
 
