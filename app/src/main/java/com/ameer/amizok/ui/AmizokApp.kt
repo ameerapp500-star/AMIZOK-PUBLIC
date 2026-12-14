@@ -81,6 +81,7 @@ import androidx.media3.transformer.Transformer
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import androidx.compose.ui.viewinterop.AndroidView
@@ -217,6 +218,8 @@ fun AmizokApp() {
     var showCreatorCamera by remember { mutableStateOf(false) }
     var notice by remember { mutableStateOf<String?>(null) }
     var sponsoredAds by remember { mutableStateOf(JSONArray()) }
+    val appPreferences = remember { context.getSharedPreferences("amizok_ui_settings", Context.MODE_PRIVATE) }
+    var dataSaverEnabled by remember { mutableStateOf(appPreferences.getBoolean("data_saver_enabled", false)) }
     var adProvince by remember {
         mutableStateOf(context.getSharedPreferences("amizok_ads", Context.MODE_PRIVATE).getString("province", "all_iraq") ?: "all_iraq")
     }
@@ -471,6 +474,7 @@ fun AmizokApp() {
         when (selectedTab) {
             MainTab.Home -> VideoFeed(
                 videos = if (savedMode) savedFeed else videos, sponsoredAds = sponsoredAds, api = api,
+                dataSaverEnabled = dataSaverEnabled,
                 adProvince = adProvince,
                 onAdProvinceChange = { selected ->
                     adProvince = selected
@@ -605,6 +609,11 @@ fun AmizokApp() {
                 liked.size, followed.size, saved.size, privateAccount, privacyUpdating, bio,
                 account = account,
                 api = api,
+                dataSaverEnabled = dataSaverEnabled,
+                onDataSaverChange = { enabled ->
+                    dataSaverEnabled = enabled
+                    appPreferences.edit().putBoolean("data_saver_enabled", enabled).apply()
+                },
                 apiConfigured = api.isConfigured,
                 onAuthClick = { showAuth = true },
                 onAddFriends = { savedMode = false; selectedTab = MainTab.Discover },
@@ -1371,6 +1380,7 @@ private fun AmizokBrandMark(modifier: Modifier = Modifier) {
 private fun VideoFeed(
     videos: List<VideoItem>, sponsoredAds: JSONArray, api: AmizokApiClient,
     adProvince: String, onAdProvinceChange: (String) -> Unit,
+    dataSaverEnabled: Boolean,
     onAdImpression: (String) -> Unit, onAdClick: (JSONObject) -> Unit,
     liked: List<String>, saved: List<String>, followed: List<String>,
     authorizationToken: String?, followingOnly: Boolean, savedMode: Boolean, onExitSaved: () -> Unit,
@@ -1405,6 +1415,7 @@ private fun VideoFeed(
                 val (video, ad) = feedPages[page]
                 if (video != null) VideoCard(
                     video = video,
+                    dataSaverEnabled = dataSaverEnabled,
                     isActive = pagerState.currentPage == page && !pagerState.isScrollInProgress,
                     api = api,
                     isLiked = video.id in liked,
@@ -1599,7 +1610,7 @@ private fun SponsoredAdCard(ad: JSONObject, api: AmizokApiClient, isActive: Bool
 
 @Composable
 private fun VideoCard(
-    video: VideoItem, api: AmizokApiClient, isActive: Boolean, isLiked: Boolean, isSaved: Boolean, isFollowed: Boolean,
+    video: VideoItem, api: AmizokApiClient, dataSaverEnabled: Boolean, isActive: Boolean, isLiked: Boolean, isSaved: Boolean, isFollowed: Boolean,
     authorizationToken: String?, onView: (Long) -> Unit, onLike: () -> Unit, onSave: () -> Unit, onComment: () -> Unit,
     onFollow: () -> Unit, onShare: () -> Unit, onMore: () -> Unit
 ) {
@@ -1627,14 +1638,20 @@ private fun VideoCard(
                 }
             }
         } else if (video.videoUri != null) {
-            val player = remember(video.videoUri, authorizationToken) {
+            val player = remember(video.videoUri, authorizationToken, dataSaverEnabled) {
+                val trackSelector = DefaultTrackSelector(context)
+                if (dataSaverEnabled) {
+                    trackSelector.setParameters(
+                        trackSelector.buildUponParameters().setMaxVideoSize(854, 480).build()
+                    )
+                }
                 val httpFactory = DefaultHttpDataSource.Factory()
                 if (!authorizationToken.isNullOrBlank()) {
                     httpFactory.setDefaultRequestProperties(mapOf("Authorization" to "Bearer $authorizationToken"))
                 }
                 val dataSourceFactory = DefaultDataSource.Factory(context,httpFactory)
                 val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
-                ExoPlayer.Builder(context).setMediaSourceFactory(mediaSourceFactory).build().apply {
+                ExoPlayer.Builder(context).setTrackSelector(trackSelector).setMediaSourceFactory(mediaSourceFactory).build().apply {
                     setMediaItem(MediaItem.fromUri(video.videoUri))
                     repeatMode = ExoPlayer.REPEAT_MODE_ONE
                     playWhenReady = false
@@ -3197,6 +3214,7 @@ private fun RowScope.ProfileTabItem(
 private fun ProfilePage(
     myVideos: List<VideoItem>, likes: Int, following: Int, saved: Int,
     privateAccount: Boolean, privacyUpdating: Boolean, bio: String, account: JSONObject?, api: AmizokApiClient, apiConfigured: Boolean,
+    dataSaverEnabled: Boolean, onDataSaverChange: (Boolean) -> Unit,
     onAuthClick: () -> Unit, onAddFriends: () -> Unit, onSignOut: () -> Unit,
     onPrivateChange: (Boolean) -> Unit, onProfileSave: (String, String) -> Unit, onSaved: () -> Unit
 ) {
@@ -4502,9 +4520,11 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                                     }
                                     HorizontalDivider(color = Color(0x223F3F3F))
                                     Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Text("◉", color = Color.White, fontSize = 19.sp, modifier = Modifier.width(34.dp))
-                                        Text("توفير البيانات", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
-                                        Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
+                                        Column(Modifier.weight(1f)) {
+                                            Text("توفير البيانات", color = Color.White, fontWeight = FontWeight.SemiBold)
+                                            Text("تقليل جودة الفيديو إلى 480p عند توفرها", color = Color(0xFF9AABB5), fontSize = 10.sp)
+                                        }
+                                        Switch(checked = dataSaverEnabled, onCheckedChange = onDataSaverChange)
                                     }
                                 }
                             }
