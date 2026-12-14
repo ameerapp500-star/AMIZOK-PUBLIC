@@ -1586,6 +1586,41 @@ assert "DELETE FROM conversations WHERE id=? AND NOT EXISTS" in conversation_del
 print("PASS: conversation deletion is safe to retry and only removes the current user's membership.")
 
 
+# Account deletion must reauthenticate and durably queue every owned media type before cascading user deletion.
+account_delete_source = Path("src/index.ts").read_text().split('if (method === "DELETE" && path === "/account")', 1)[1].split('if (method === "GET" && path === "/auth/me")', 1)[0]
+for contract in [
+    "checkPassword(password,user.password_hash)",
+    "verifyGoogleIdToken(idToken,env.GOOGLE_WEB_CLIENT_ID,nonce)",
+    "DELETE FROM google_auth_nonces WHERE nonce=? AND expires_at>=?",
+    "SELECT user_id FROM auth_identities WHERE provider='google' AND provider_subject=?",
+    "INSERT OR IGNORE INTO media_deletion_queue (media_key)",
+    "FROM videos WHERE user_id=? AND media_key IS NOT NULL",
+    "FROM videos WHERE user_id=? AND thumbnail_key IS NOT NULL",
+    "FROM stories WHERE user_id=? AND media_key IS NOT NULL",
+    "FROM users WHERE id=? AND avatar_key IS NOT NULL",
+    "FROM advertiser_media WHERE advertiser_id=? AND media_key IS NOT NULL",
+    "FROM sounds WHERE creator_id=? AND media_key IS NOT NULL",
+    "DELETE FROM users WHERE id=?",
+]:
+    assert contract in account_delete_source, f"Account deletion safety contract missing: {contract}"
+assert account_delete_source.index("INSERT OR IGNORE INTO media_deletion_queue") < account_delete_source.index("DELETE FROM users WHERE id=?")
+assert "if (!reauthenticated) return reply({ error:" in account_delete_source
+print("PASS: account deletion requires fresh identity proof and queues owned media before account cascade.")
+
+# Private-story media and viewer lists must be gated before any media access or analytics response.
+story_route_source = Path("src/index.ts").read_text().split("const storyMatch = path.match", 1)[1].split('if (method === "GET" && path === "/subscription-plans")', 1)[0]
+assert story_route_source.index("const allowed =") < story_route_source.index("if (!allowed) return reply({ error:")
+assert story_route_source.index("if (!allowed) return reply({ error:") < story_route_source.index("storageObjectUrl(env,String(story.media_key))")
+assert "if (!me || me !== story.user_id) return reply({error:" in story_route_source
+print("PASS: private-story media is authorization-gated and story viewer identities remain owner-only.")
+
+# Comment deletion is restricted to the comment author or the owner of its video.
+comment_delete_source = Path("src/index.ts").read_text().split("const commentDeleteMatch", 1)[1].split('if (videoMatch && videoMatch[2] === "comments" && method === "POST")', 1)[0]
+assert "if (comment.user_id !== me && comment.video_owner !== me) return reply({ error:" in comment_delete_source
+assert "WHERE c.id=? AND c.video_id=?" in comment_delete_source
+print("PASS: comment deletion enforces author/video-owner permissions and exact video scope.")
+
+
 # Android retry keys must survive Activity recreation and process death. The
 # client stores only a hashed operation fingerprint and random idempotency key,
 # never the private message body or payment details.
