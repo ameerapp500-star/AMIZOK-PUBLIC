@@ -3253,6 +3253,10 @@ private fun ProfilePage(
     var showOfflineVideos by remember { mutableStateOf(false) }
     var showQrCode by remember { mutableStateOf(false) }
     var showProfileSettings by remember { mutableStateOf(false) }
+    var showStorageManager by remember { mutableStateOf(false) }
+    var storageCacheBytes by remember { mutableStateOf(0L) }
+    var clearingCache by remember { mutableStateOf(false) }
+    var storageError by remember { mutableStateOf<String?>(null) }
     var showPasswordDialog by remember { mutableStateOf(false) }
     var currentPasswordDraft by remember { mutableStateOf("") }
     var newPasswordDraft by remember { mutableStateOf("") }
@@ -4479,9 +4483,21 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                             Text("التخزين واستهلاك البيانات", color = Color(0xFF65E6B8), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
                             Surface(color = Color(0xFF111923), shape = RoundedCornerShape(18.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF263B49))) {
                                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
-                                    Row(Modifier.fillMaxWidth().padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable {
+                                            storageError = null
+                                            storageCacheBytes = runCatching {
+                                                context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                                            }.getOrDefault(0L)
+                                            showStorageManager = true
+                                        }.padding(vertical = 13.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Text("▤", color = Color.White, fontSize = 19.sp, modifier = Modifier.width(34.dp))
-                                        Text("إدارة مساحة التخزين", color = Color.White, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                                        Column(Modifier.weight(1f)) {
+                                            Text("إدارة مساحة التخزين", color = Color.White, fontSize = 14.sp)
+                                            Text("عرض ومسح الملفات المؤقتة فقط", color = Color(0xFF9AABB5), fontSize = 10.sp)
+                                        }
                                         Text("›", color = Color(0xFF888A92), fontSize = 22.sp)
                                     }
                                     HorizontalDivider(color = Color(0x223F3F3F))
@@ -4524,6 +4540,44 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                 }
             }
         }
+        }
+        if (showStorageManager) {
+            AlertDialog(
+                onDismissRequest = { if (!clearingCache) showStorageManager = false },
+                title = { Text("إدارة مساحة التخزين") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("حجم الملفات المؤقتة: " + (storageCacheBytes / (1024L * 1024L)) + " ميغابايت")
+                        Text("مسح الملفات المؤقتة لا يحذف حسابك أو منشوراتك أو الفيديوهات المحفوظة دون إنترنت.", color = Color.LightGray, fontSize = 12.sp)
+                        storageError?.let { Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp) }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !clearingCache && storageCacheBytes > 0L,
+                        onClick = {
+                            if (!clearingCache) profileScope.launch {
+                                clearingCache = true
+                                storageError = null
+                                try {
+                                    withContext(Dispatchers.IO) {
+                                        context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+                                    }
+                                    storageCacheBytes = 0L
+                                    storageError = "تم مسح الملفات المؤقتة."
+                                } catch (failure: Exception) {
+                                    storageError = failure.message ?: "تعذر مسح الملفات المؤقتة."
+                                } finally {
+                                    clearingCache = false
+                                }
+                            }
+                        }
+                    ) { Text(if (clearingCache) "جارٍ المسح..." else "مسح الملفات المؤقتة", color = MaterialTheme.colorScheme.error) }
+                },
+                dismissButton = {
+                    TextButton(enabled = !clearingCache, onClick = { showStorageManager = false }) { Text("إغلاق") }
+                }
+            )
         }
         if (showPasswordDialog) {
             AlertDialog(
