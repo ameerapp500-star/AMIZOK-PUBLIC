@@ -958,9 +958,29 @@ export default {
       const b = await bodyJson(request);
       const password = String(b?.password ?? "");
       const user = await env.AMIZOK_DB.prepare("SELECT password_hash FROM users WHERE id=?").bind(me).first<any>();
-      if (!user?.password_hash || !(await checkPassword(password,user.password_hash))) {
-        return reply({ error:"PASSWORD_INCORRECT" },401);
+      let reauthenticated = !!user?.password_hash && !!password && await checkPassword(password,user.password_hash);
+      // Google-only accounts have no local password. Require a fresh Google ID token
+      // bound to a one-time server nonce and the exact Google identity linked to this user.
+      const idToken = String(b?.idToken ?? "");
+      const nonce = String(b?.nonce ?? "");
+      if (!reauthenticated && idToken && nonce && nonce.length <= 200 && env.GOOGLE_WEB_CLIENT_ID) {
+        let google: { sub: string; email: string; name: string };
+        try {
+          google = await verifyGoogleIdToken(idToken,env.GOOGLE_WEB_CLIENT_ID,nonce);
+        } catch {
+          return reply({ error:"GOOGLE_REAUTH_FAILED",message:"تعذر التحقق من حساب Google. حاول مرة ثانية." },401);
+        }
+        const now = Math.floor(Date.now()/1000);
+        const consumed = await env.AMIZOK_DB.prepare(
+          "DELETE FROM google_auth_nonces WHERE nonce=? AND expires_at>=?"
+        ).bind(nonce,now).run();
+        if (!consumed.meta.changes) return reply({ error:"GOOGLE_NONCE_EXPIRED" },401);
+        const identity = await env.AMIZOK_DB.prepare(
+          "SELECT user_id FROM auth_identities WHERE provider='google' AND provider_subject=?"
+        ).bind(google.sub).first<any>();
+        reauthenticated = identity?.user_id === me;
       }
+      if (!reauthenticated) return reply({ error:"ACCOUNT_REAUTH_REQUIRED",message:"أكد هويتك بكلمة المرور أو بحساب Google المرتبط بهذا الحساب." },401);
       // Queue all owned objects and delete the account in one D1 batch. Storage
       // outages must never strand an account deletion halfway through; queued keys
       // remain durable and the scheduled worker retries them until storage confirms.
