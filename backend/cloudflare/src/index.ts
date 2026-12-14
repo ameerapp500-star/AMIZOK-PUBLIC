@@ -1165,8 +1165,9 @@ export default {
       if (target.id === me) return reply({ error: "CANNOT_FOLLOW_SELF" }, 400);
       const blocked = await env.AMIZOK_DB.prepare("SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)").bind(me,target.id,target.id,me).first();
       if (blocked) return reply({ error: "FOLLOW_UNAVAILABLE" }, 403);
-      const status = target.is_private ? "pending" : "accepted";
       const previousFollow = await env.AMIZOK_DB.prepare("SELECT status FROM follows WHERE follower_id=? AND followed_id=?").bind(me,target.id).first<any>();
+      // Re-tapping Follow on a private account must not downgrade an already accepted relationship.
+      const status = target.is_private && previousFollow?.status !== "accepted" ? "pending" : "accepted";
       await env.AMIZOK_DB.prepare("INSERT INTO follows (follower_id,followed_id,status) VALUES (?,?,?) ON CONFLICT(follower_id,followed_id) DO UPDATE SET status=excluded.status").bind(me,target.id,status).run();
       if (previousFollow?.status !== status) {
         await env.AMIZOK_DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) VALUES (?,?,?,?,?)")
