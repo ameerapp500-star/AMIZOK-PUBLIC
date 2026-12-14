@@ -3281,6 +3281,10 @@ private fun ProfilePage(
     var confirmPasswordDraft by remember { mutableStateOf("") }
     var passwordChangeError by remember { mutableStateOf<String?>(null) }
     var changingPassword by remember { mutableStateOf(false) }
+    var showDeleteAccountDialog by remember { mutableStateOf(false) }
+    var deleteAccountPassword by remember { mutableStateOf("") }
+    var deleteAccountError by remember { mutableStateOf<String?>(null) }
+    var deletingAccount by remember { mutableStateOf(false) }
     var showBlockedAccounts by remember { mutableStateOf(false) }
     var blockedRows by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var blockedAccountsLoading by remember { mutableStateOf(false) }
@@ -4559,6 +4563,17 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                                 Text("↪  تسجيل الخروج")
                             }
                         }
+                        TextButton(
+                            onClick = {
+                                deleteAccountPassword = ""
+                                deleteAccountError = null
+                                showDeleteAccountDialog = true
+                            },
+                            enabled = !deletingAccount,
+                            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp)
+                        ) {
+                            Text("حذف الحساب نهائياً", color = Color(0xFFFF6B78), fontSize = 12.sp)
+                        }
                         Text("AMIZOK • خصوصيتك وهويتك", color = Color(0xFFE2E2E2), fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
                     }
                 }
@@ -4600,6 +4615,71 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                 },
                 dismissButton = {
                     TextButton(enabled = !clearingCache, onClick = { showStorageManager = false }) { Text("إغلاق") }
+                }
+            )
+        }
+        if (showDeleteAccountDialog) {
+            AlertDialog(
+                onDismissRequest = {
+                    if (!deletingAccount) {
+                        showDeleteAccountDialog = false
+                        deleteAccountPassword = ""
+                        deleteAccountError = null
+                    }
+                },
+                title = { Text("حذف حساب AMIZOK") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "هذا الإجراء نهائي ويحذف حسابك وبياناته المرتبطة به. لا يمكن التراجع عنه. أدخل كلمة المرور لتأكيد هويتك.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp
+                        )
+                        OutlinedTextField(
+                            value = deleteAccountPassword,
+                            onValueChange = { deleteAccountPassword = it.take(128) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("كلمة المرور الحالية") },
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                            enabled = !deletingAccount
+                        )
+                        deleteAccountError?.let {
+                            Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !deletingAccount && deleteAccountPassword.isNotBlank(),
+                        onClick = {
+                            if (deletingAccount) return@TextButton
+                            deletingAccount = true
+                            deleteAccountError = null
+                            profileScope.launch {
+                                profileRequest { api.deleteAccount(deleteAccountPassword) }
+                                    .onSuccess {
+                                        deleteAccountPassword = ""
+                                        showDeleteAccountDialog = false
+                                        onSignOut()
+                                    }
+                                    .onFailure {
+                                        deleteAccountError = it.message ?: "تعذر حذف الحساب. تحقق من كلمة المرور وحاول مجدداً."
+                                    }
+                                deletingAccount = false
+                            }
+                        }
+                    ) { Text(if (deletingAccount) "جارٍ حذف الحساب..." else "تأكيد الحذف", color = Color(0xFFFF6B78)) }
+                },
+                dismissButton = {
+                    TextButton(
+                        enabled = !deletingAccount,
+                        onClick = {
+                            showDeleteAccountDialog = false
+                            deleteAccountPassword = ""
+                            deleteAccountError = null
+                        }
+                    ) { Text("إلغاء") }
                 }
             )
         }
