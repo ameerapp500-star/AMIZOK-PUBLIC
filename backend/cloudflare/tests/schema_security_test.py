@@ -38,10 +38,21 @@ db.executescript(Path("migrations/0015_media_deletion_queue.sql").read_text())
 db.executescript(Path("migrations/0016_advertiser_payment_idempotency.sql").read_text())
 db.executescript(Path("migrations/0017_message_send_idempotency.sql").read_text())
 db.executescript(Path("migrations/0018_ad_campaign_idempotency.sql").read_text())
+db.executescript(Path("migrations/0019_report_deduplication.sql").read_text())
 db.execute(
     "INSERT INTO reports (id,reporter_id,target_type,target_id,reason) VALUES ('story_report','viewer','story','story_public','inappropriate_story')"
 )
 assert db.execute("SELECT target_type FROM reports WHERE id='story_report'").fetchone() == ("story",)
+# The same reporter cannot create duplicate reports for the same target and reason.
+db.execute(
+    "INSERT INTO reports (id,reporter_id,target_type,target_id,reason) VALUES ('duplicate_report_1','viewer','video','v_public','inappropriate')"
+)
+db.execute(
+    "INSERT OR IGNORE INTO reports (id,reporter_id,target_type,target_id,reason) VALUES ('duplicate_report_2','viewer','video','v_public','inappropriate')"
+)
+assert db.execute(
+    "SELECT COUNT(*) FROM reports WHERE reporter_id='viewer' AND target_type='video' AND target_id='v_public' AND reason='inappropriate'"
+).fetchone()[0] == 1
 
 # Profile visits are unique per visitor per day and exclude self-visits at the API layer.
 db.execute("INSERT OR IGNORE INTO profile_visits (profile_id,visitor_id,visit_day) VALUES ('owner_public','viewer','2026-12-12')")
