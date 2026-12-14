@@ -933,7 +933,7 @@ assert 'bucket: "ad_events", limit: 120, windowSeconds: 3600' in worker_source
 assert 'bucket: "comment_delete", limit: 30, windowSeconds: 3600' in worker_source
 assert 'const actor = await rateLimitActor(request, policy.byUser ? me : null);' in worker_source
 assert 'const status = await consumeRateLimit(env, policy.bucket, actor, policy.limit, policy.windowSeconds);' in worker_source
-assert 'retryAfter: status.retryAfter' in worker_source
+assert 'headers: { ...headers, "Retry-After": String(status.retryAfter) }' in worker_source
 
 assert 'if (method !== "POST" && method !== "DELETE") return null;' in worker_source
 assert "SELECT id,coins,recipient_id,gift_code FROM wallet_transactions WHERE sender_id=? AND idempotency_key=?" in worker_source
