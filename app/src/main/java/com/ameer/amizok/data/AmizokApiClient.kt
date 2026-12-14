@@ -167,8 +167,19 @@ class AmizokApiClient(context: Context) {
             .put("newPassword", newPassword)))
     }
 
-    suspend fun deleteAccount(password: String): JSONObject =
-        execute("/account", "DELETE", jsonBody(JSONObject().put("password", password))).also { signOut() }
+    suspend fun deleteAccount(password: String): JSONObject {
+        if (password.isBlank()) throw IOException("اكتب كلمة المرور الحالية.")
+        return execute("/account", "DELETE", jsonBody(JSONObject().put("password", password))).also { signOut() }
+    }
+
+    suspend fun deleteAccountWithGoogle(idToken: String, nonce: String): JSONObject {
+        if (idToken.isBlank() || idToken.length > 12000 || nonce.length !in 20..200) {
+            throw IOException("بيانات تحقق Google غير مكتملة. حاول مرة ثانية.")
+        }
+        return execute("/account", "DELETE", jsonBody(
+            JSONObject().put("idToken", idToken).put("nonce", nonce)
+        )).also { signOut() }
+    }
 
     suspend fun uploadAvatar(uri: Uri): JSONObject = withContext(Dispatchers.IO) {
         val mime = appContext.contentResolver.getType(uri)?.lowercase()
