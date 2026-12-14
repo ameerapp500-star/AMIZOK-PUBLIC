@@ -1926,6 +1926,8 @@ export default {
       if (!me) return reply({ error:"UNAUTHORIZED" },401);
       const videoId = decodeURIComponent(videoMatch[1]);
       if (!(await canViewVideo(env,me,videoId))) return reply({ error:"VIDEO_UNAVAILABLE" },404);
+      const videoOwner = await env.AMIZOK_DB.prepare("SELECT user_id FROM videos WHERE id=?").bind(videoId).first<any>();
+      if (videoOwner?.user_id === me) return reply({ ok:true,ignored:true });
       const b = await bodyJson(request);
       const watchedMs = Math.max(0,Math.min(600000,Number(b?.watchedMs ?? 0) || 0));
       if (watchedMs < 1000) return reply({ error:"VIEW_TOO_SHORT" },400);
