@@ -1019,7 +1019,7 @@ assert 'val imagePicker = rememberLauncherForActivityResult' in android_ui_sourc
 assert 'val picker = rememberLauncherForActivityResult' in android_ui_source
 # No visibly empty click callbacks in the primary screen source.
 import re
-assert not re.search(r'onClick\\s*=\\s*\\{\\s*\\}', android_ui_source)
+assert not re.search(r'onClick\s*=\s*\{\s*\}', android_ui_source)
 print("PASS: main navigation, create entry, optimistic action rollback, privacy and media picker UI contracts.")
 
 # Regression contracts for the internal profile, inbox, discovery and moderation screens.
@@ -1050,5 +1050,5 @@ assert 'api.deleteStory(pendingStoryId)' in android_ui_source
 assert 'api.report("story", storyId, "inappropriate_story")' in android_ui_source
 assert 'private fun CommentsDialog(' in android_ui_source
 assert 'api.comments(video.id)' in android_ui_source
-assert 'api.deleteComment(video.id, commentId)' in android_ui_source
+assert 'api.deleteComment(video.id, comment.optString("id"))' in android_ui_source
 print("PASS: profile tools, blocked-account recovery, history, creator stats, inbox, messaging, stories and comments UI contracts.")
