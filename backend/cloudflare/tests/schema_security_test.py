@@ -40,6 +40,24 @@ db.executescript(Path("migrations/0017_message_send_idempotency.sql").read_text(
 db.executescript(Path("migrations/0018_ad_campaign_idempotency.sql").read_text())
 db.executescript(Path("migrations/0019_report_deduplication.sql").read_text())
 db.executescript(Path("migrations/0020_direct_conversation_uniqueness.sql").read_text())
+# A direct pair can own only one active conversation key; clearing it allows a fresh chat.
+db.execute(
+    "INSERT INTO conversations (id,direct_pair_key) VALUES ('direct_chat_1','owner_public:viewer')"
+)
+try:
+    db.execute(
+        "INSERT INTO conversations (id,direct_pair_key) VALUES ('direct_chat_2','owner_public:viewer')"
+    )
+    raise AssertionError("Direct conversation pair keys must be unique.")
+except sqlite3.IntegrityError:
+    pass
+db.execute("UPDATE conversations SET direct_pair_key=NULL WHERE id='direct_chat_1'")
+db.execute(
+    "INSERT INTO conversations (id,direct_pair_key) VALUES ('direct_chat_2','owner_public:viewer')"
+)
+assert db.execute(
+    "SELECT COUNT(*) FROM conversations WHERE direct_pair_key='owner_public:viewer'"
+).fetchone()[0] == 1
 db.execute(
     "INSERT INTO reports (id,reporter_id,target_type,target_id,reason) VALUES ('story_report','viewer','story','story_public','inappropriate_story')"
 )
