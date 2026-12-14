@@ -581,6 +581,8 @@ class AmizokApiClient(context: Context) {
                         "INSUFFICIENT_COINS" -> "رصيد العملات ما يكفي لإرسال هذه الهدية."
                         "IDEMPOTENCY_KEY_REUSED" -> "مفتاح العملية مستخدم مسبقاً لطلب مختلف. حدّث البيانات وحاول مرة ثانية."
                         "MESSAGE_NOT_FOUND", "MESSAGE_NOT_AVAILABLE" -> "الرسالة غير موجودة أو ما عندك صلاحية للإبلاغ عنها."
+                        "MESSAGE_IDEMPOTENCY_KEY_INVALID" -> "تعذر تجهيز إرسال الرسالة. حاول مرة ثانية."
+                        "MESSAGE_IDEMPOTENCY_KEY_REUSED" -> "مفتاح الإرسال مرتبط برسالة مختلفة. حدّث المحادثة وحاول مجدداً."
                         "CANNOT_REPORT_OWN_CONTENT" -> "ما تكدر تبلغ عن محتوى منشور من حسابك."
                         "ADVERTISER_NOT_APPROVED" -> "حساب المعلن بعده ما حاصل موافقة الإدارة."
                         "PAYMENT_DETAILS_INVALID" -> "بيانات الدفعة غير صحيحة. تحقق من المبلغ وطريقة الدفع."
