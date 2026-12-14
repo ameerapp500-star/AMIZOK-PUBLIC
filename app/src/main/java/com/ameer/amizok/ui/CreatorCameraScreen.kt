@@ -287,7 +287,7 @@ internal fun CreatorCameraScreen(
                                     recordingHandle?.stop()
                                 }
                             } else {
-                                val output = File(context.cacheDir, "amizok-video-${System.currentTimeMillis()}.mp4")
+                                val output = File(context.filesDir, "amizok-video-${System.currentTimeMillis()}.mp4")
                                 val options = FileOutputOptions.Builder(output).build()
                                 recording = true
                                 error = null
