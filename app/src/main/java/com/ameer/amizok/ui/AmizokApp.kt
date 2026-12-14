@@ -4735,7 +4735,7 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            "هذا الإجراء نهائي ويحذف حسابك وبياناته المرتبطة به. لا يمكن التراجع عنه. أدخل كلمة المرور لتأكيد هويتك.",
+                            "هذا الإجراء نهائي ويحذف حسابك وبياناته المرتبطة به. لا يمكن التراجع عنه. أكد هويتك بكلمة المرور أو بحساب Google المرتبط.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             fontSize = 12.sp
                         )
@@ -4748,6 +4748,51 @@ Text("المحتوى والنشاط", color = Color(0xFF65E6B8), fontWeight = Fo
                             visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                             enabled = !deletingAccount
                         )
+                        TextButton(
+                            enabled = !deletingAccount,
+                            onClick = {
+                                if (deletingAccount) return@TextButton
+                                deletingAccount = true
+                                deleteAccountError = null
+                                profileScope.launch {
+                                    try {
+                                        if (!api.isConfigured || BuildConfig.AMIZOK_GOOGLE_WEB_CLIENT_ID.isBlank()) {
+                                            throw IllegalStateException("تسجيل Google غير مهيأ حالياً.")
+                                        }
+                                        val activity = context.findActivity()
+                                            ?: throw IllegalStateException("تعذر فتح نافذة حساب Google.")
+                                        val nonce = withTimeout(15_000) { api.googleNonce() }
+                                        val option = GetSignInWithGoogleOption.Builder(
+                                            BuildConfig.AMIZOK_GOOGLE_WEB_CLIENT_ID
+                                        ).setNonce(nonce).build()
+                                        val request = GetCredentialRequest.Builder()
+                                            .addCredentialOption(option)
+                                            .build()
+                                        val credentialResult = withTimeout(45_000) {
+                                            CredentialManager.create(activity).getCredential(activity,request)
+                                        }
+                                        val credential = credentialResult.credential
+                                        if (credential !is CustomCredential ||
+                                            credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                                        ) throw IllegalStateException("لم يتم استلام بيانات حساب Google.")
+                                        val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
+                                        profileRequest { api.deleteAccountWithGoogle(idToken,nonce) }
+                                            .onSuccess {
+                                                deleteAccountPassword = ""
+                                                showDeleteAccountDialog = false
+                                                onSignOut()
+                                            }
+                                            .onFailure {
+                                                deleteAccountError = it.message ?: "تعذر التحقق من حساب Google المرتبط."
+                                            }
+                                    } catch (failure: Exception) {
+                                        deleteAccountError = failure.message ?: "تعذر تأكيد الهوية باستخدام Google."
+                                    } finally {
+                                        deletingAccount = false
+                                    }
+                                }
+                            }
+                        ) { Text("تأكيد الحذف باستخدام Google", color = Color(0xFF9CB2FF)) }
                         deleteAccountError?.let {
                             Text(it, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                         }
