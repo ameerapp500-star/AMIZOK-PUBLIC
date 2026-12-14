@@ -1103,6 +1103,20 @@ assert 'api.recordAdPayment(' in advertiser_ui_source
 assert 'api.recordPlatformExpense(' in advertiser_ui_source
 print("PASS: creator camera recording, permissions, zoom, flash, advertiser applications, campaigns and admin finance UI contracts.")
 
+# API client resilience regression: network outages and common business/API errors
+# must produce actionable Arabic feedback instead of a generic host/HTTP failure.
+api_client_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
+assert "java.net.UnknownHostException" in api_client_source
+assert "java.net.SocketTimeoutException" in api_client_source
+assert "java.net.ConnectException" in api_client_source
+assert "تحقق من اتصال الإنترنت أو حاول لاحقاً" in api_client_source
+assert "انتهت مهلة الاتصال بخادم AMIZOK" in api_client_source
+assert '"ADVERTISER_NOT_APPROVED"' in api_client_source
+assert '"AD_MEDIA_UPLOAD_FAILED"' in api_client_source
+assert '"MESSAGING_UNAVAILABLE"' in api_client_source
+assert '"PAYMENT_PROVIDER_NOT_CONFIGURED"' in api_client_source
+print("PASS: API client gives actionable offline, timeout, advertiser, messaging and payment-provider errors.")
+
 # APK build isolation regression:
 # Deploying the Cloudflare Worker must never dispatch an Android build.
 deploy_workflow = Path("../../.github/workflows/deploy-cloudflare.yml").read_text()
