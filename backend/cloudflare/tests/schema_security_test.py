@@ -1191,7 +1191,7 @@ print("PASS: Android session tokens use Keystore AES-256-GCM and migrate legacy 
 # boundary after the server confirms the send, and expose a manual refresh action.
 conversation_ui_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt").read_text()
 conversation_dialog_source = conversation_ui_source.split("private fun ConversationDialog(", 1)[1]
-send_success = conversation_dialog_source.index("api.sendMessage(conversationId, body)")
+send_success = conversation_dialog_source.index("api.sendMessage(conversationId, body, attempt.third)")
 draft_clear = conversation_dialog_source.index("draft = \"\"", send_success)
 refresh_after_send = conversation_dialog_source.index("refreshMessages()", send_success)
 assert send_success < draft_clear < refresh_after_send
