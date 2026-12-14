@@ -1957,6 +1957,32 @@ export default {
       const targetId = String(b?.targetId ?? "");
       const reason = String(b?.reason ?? "").trim().slice(0,500);
       if (!["user","video","comment","message","story"].includes(type) || !targetId || !reason) return reply({ error: "REPORT_INVALID" }, 400);
+      if (type === "user") {
+        const target = await env.AMIZOK_DB.prepare("SELECT id FROM users WHERE id=?").bind(targetId).first<any>();
+        if (!target) return reply({ error:"USER_NOT_FOUND" },404);
+        if (target.id === me) return reply({ error:"CANNOT_REPORT_OWN_CONTENT" },400);
+      }
+      if (type === "video") {
+        const target = await env.AMIZOK_DB.prepare("SELECT user_id FROM videos WHERE id=? AND status='published'").bind(targetId).first<any>();
+        if (!target) return reply({ error:"VIDEO_NOT_FOUND" },404);
+        if (target.user_id === me) return reply({ error:"CANNOT_REPORT_OWN_CONTENT" },400);
+      }
+      if (type === "comment") {
+        const target = await env.AMIZOK_DB.prepare("SELECT user_id FROM comments WHERE id=?").bind(targetId).first<any>();
+        if (!target) return reply({ error:"COMMENT_NOT_FOUND" },404);
+        if (target.user_id === me) return reply({ error:"CANNOT_REPORT_OWN_CONTENT" },400);
+      }
+      if (type === "message") {
+        const target = await env.AMIZOK_DB.prepare(
+          "SELECT sender_id,conversation_id FROM messages WHERE id=?"
+        ).bind(targetId).first<any>();
+        if (!target) return reply({ error:"MESSAGE_NOT_FOUND" },404);
+        if (target.sender_id === me) return reply({ error:"CANNOT_REPORT_OWN_CONTENT" },400);
+        const participant = await env.AMIZOK_DB.prepare(
+          "SELECT 1 FROM conversation_members WHERE conversation_id=? AND user_id=?"
+        ).bind(target.conversation_id,me).first();
+        if (!participant) return reply({ error:"MESSAGE_NOT_AVAILABLE" },404);
+      }
       if (type === "story") {
         const story = await env.AMIZOK_DB.prepare(
           "SELECT user_id FROM stories WHERE id=? AND expires_at>CURRENT_TIMESTAMP"
