@@ -179,12 +179,15 @@ assert 'الاشتراكات المدفوعة غير متاحة حالياً' in
 print("PASS: paid subscriptions, coin top-ups and cash payouts remain disabled without a verified payment provider.")
 
 
-# Video uploads must enforce the declared and absolute byte limits while
-# streaming from the request. Never trust Content-Length before allocating.
+# Video uploads enforce declared and absolute limits while streaming and
+# copy chunks directly into one bounded destination buffer.
 video_upload = WORKER.split('if (method === "POST" && path === "/videos/upload")', 1)[1].split('const mediaMatch = path.match', 1)[0]
 assert 'request.body!.getReader()' in video_upload
-assert 'receivedBytes > size || receivedBytes > maxSize' in video_upload
+assert 'receivedBytes + chunk.value.byteLength > size' in video_upload
+assert 'receivedBytes + chunk.value.byteLength > maxSize' in video_upload
 assert 'await uploadReader.cancel()' in video_upload
 assert 'if (receivedBytes !== size)' in video_upload
+assert 'const uploadBytes = new Uint8Array(size)' in video_upload
+assert 'uploadBytes.set(chunk.value, receivedBytes)' in video_upload
 assert 'request.arrayBuffer()' not in video_upload
-print("PASS: video upload buffering is bounded during stream reads and rejects declared/actual size mismatches before storage.")
+print("PASS: video uploads enforce streamed size limits and use one bounded buffer without a duplicate full-file copy.")
