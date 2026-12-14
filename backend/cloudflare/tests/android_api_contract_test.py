@@ -114,3 +114,20 @@ assert 'topUpsEnabled:false' in WORKER
 assert 'payoutsEnabled:false' in WORKER
 assert 'creatorPayoutsEnabled: false' in WORKER
 print("PASS: paid checkout, wallet top-ups and creator payouts remain explicitly disabled without provider integration.")
+
+
+# Platform expenses must be retry-safe across Android, Worker and D1.
+expense_api = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
+expense_ui = Path("../../app/src/main/java/com/ameer/amizok/ui/AdvertiserDashboard.kt").read_text()
+expense_worker = Path("src/index.ts").read_text()
+expense_worker = expense_worker.split('if (method === "POST" && path === "/admin/expenses")', 1)[1].split("const advertiserReviewMatch", 1)[0]
+assert "fun platformExpenseIdempotencyKey(" in expense_api
+assert "fun clearPlatformExpenseIdempotencyKey(" in expense_api
+assert '.put("idempotencyKey",idempotencyKey)' in expense_api
+assert "api.platformExpenseIdempotencyKey(" in expense_ui
+assert "api.clearPlatformExpenseIdempotencyKey(" in expense_ui
+assert "WHERE idempotency_key=?" in expense_worker
+assert "IDEMPOTENCY_KEY_REUSED" in expense_worker
+assert "INSERT OR IGNORE INTO platform_expenses" in expense_worker
+assert "platform_expenses_idempotency_unique" in Path("migrations/0021_platform_expense_idempotency.sql").read_text()
+print("PASS: platform expense retries are idempotent across Android, Worker and D1.")
