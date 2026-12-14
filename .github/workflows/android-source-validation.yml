@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: amizok-android-source-\${{ github.ref }}
+  group: amizok-android-source-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
