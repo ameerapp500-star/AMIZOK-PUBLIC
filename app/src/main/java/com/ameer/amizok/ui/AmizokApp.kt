@@ -1382,6 +1382,7 @@ private fun VideoFeed(
                 val (video, ad) = feedPages[page]
                 if (video != null) VideoCard(
                     video = video,
+                    isActive = pagerState.currentPage == page && !pagerState.isScrollInProgress,
                     api = api,
                     isLiked = video.id in liked,
                     isSaved = video.id in saved,
@@ -1395,7 +1396,12 @@ private fun VideoFeed(
                     onShare = { onShare(video) },
                     onMore = { onMore(video) }
                 ) else if (ad != null) {
-                    SponsoredAdCard(ad = ad, api = api, onClick = { onAdClick(ad) })
+                    SponsoredAdCard(
+                        ad = ad,
+                        api = api,
+                        isActive = pagerState.currentPage == page && !pagerState.isScrollInProgress,
+                        onClick = { onAdClick(ad) }
+                    )
                 }
             }
         } else {
@@ -1467,12 +1473,14 @@ private fun VideoFeed(
 
 
 @Composable
-private fun SponsoredAdCard(ad: JSONObject, api: AmizokApiClient, onClick: () -> Unit) {
+private fun SponsoredAdCard(ad: JSONObject, api: AmizokApiClient, isActive: Boolean, onClick: () -> Unit) {
     val context = LocalContext.current
     val mediaPath = ad.optString("media_url")
     val mediaType = ad.optString("media_type")
-    val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, mediaPath) {
-        value = withContext(Dispatchers.IO) {
+    val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, mediaPath, isActive) {
+        if (!isActive) {
+            value = null
+        } else value = withContext(Dispatchers.IO) {
             runCatching {
                 val connection = URL(api.mediaUrl(mediaPath)).openConnection() as HttpURLConnection
                 try {
@@ -1491,10 +1499,13 @@ private fun SponsoredAdCard(ad: JSONObject, api: AmizokApiClient, onClick: () ->
                 setMediaItem(MediaItem.fromUri(api.mediaUrl(mediaPath)))
                 repeatMode = ExoPlayer.REPEAT_MODE_ONE
                 volume = 0f
-                playWhenReady = true
+                playWhenReady = false
                 prepare()
             }
         } else null
+    }
+    LaunchedEffect(player, isActive) {
+        if (isActive) player?.play() else player?.pause()
     }
     DisposableEffect(player) {
         onDispose { player?.release() }
@@ -1543,7 +1554,7 @@ private fun SponsoredAdCard(ad: JSONObject, api: AmizokApiClient, onClick: () ->
 
 @Composable
 private fun VideoCard(
-    video: VideoItem, api: AmizokApiClient, isLiked: Boolean, isSaved: Boolean, isFollowed: Boolean,
+    video: VideoItem, api: AmizokApiClient, isActive: Boolean, isLiked: Boolean, isSaved: Boolean, isFollowed: Boolean,
     authorizationToken: String?, onView: (Long) -> Unit, onLike: () -> Unit, onSave: () -> Unit, onComment: () -> Unit,
     onFollow: () -> Unit, onShare: () -> Unit, onMore: () -> Unit
 ) {
@@ -1581,9 +1592,12 @@ private fun VideoCard(
                 ExoPlayer.Builder(context).setMediaSourceFactory(mediaSourceFactory).build().apply {
                     setMediaItem(MediaItem.fromUri(video.videoUri))
                     repeatMode = ExoPlayer.REPEAT_MODE_ONE
-                    playWhenReady = autoplayEnabled
+                    playWhenReady = false
                     prepare()
                 }
+            }
+            LaunchedEffect(player, isActive, autoplayEnabled) {
+                if (isActive && autoplayEnabled) player.play() else player.pause()
             }
             DisposableEffect(player, video.id) {
                 var recordedView = false
