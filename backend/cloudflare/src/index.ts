@@ -424,9 +424,25 @@ export default {
       await env.AMIZOK_DB.prepare(`
         INSERT INTO advertiser_profiles (user_id,business_name,category,phone,contact_url,province,status)
         VALUES (?,?,?,?,?,?,'pending')
-        ON CONFLICT(user_id) DO UPDATE SET business_name=excluded.business_name,category=excluded.category,
-          phone=excluded.phone,contact_url=excluded.contact_url,province=excluded.province,status='pending',
-          review_note='',reviewed_by=NULL,reviewed_at=NULL,updated_at=CURRENT_TIMESTAMP
+        ON CONFLICT(user_id) DO UPDATE SET
+          status=CASE WHEN advertiser_profiles.business_name=excluded.business_name
+            AND advertiser_profiles.category=excluded.category AND advertiser_profiles.phone=excluded.phone
+            AND advertiser_profiles.contact_url=excluded.contact_url AND advertiser_profiles.province=excluded.province
+            THEN advertiser_profiles.status ELSE 'pending' END,
+          review_note=CASE WHEN advertiser_profiles.business_name=excluded.business_name
+            AND advertiser_profiles.category=excluded.category AND advertiser_profiles.phone=excluded.phone
+            AND advertiser_profiles.contact_url=excluded.contact_url AND advertiser_profiles.province=excluded.province
+            THEN advertiser_profiles.review_note ELSE '' END,
+          reviewed_by=CASE WHEN advertiser_profiles.business_name=excluded.business_name
+            AND advertiser_profiles.category=excluded.category AND advertiser_profiles.phone=excluded.phone
+            AND advertiser_profiles.contact_url=excluded.contact_url AND advertiser_profiles.province=excluded.province
+            THEN advertiser_profiles.reviewed_by ELSE NULL END,
+          reviewed_at=CASE WHEN advertiser_profiles.business_name=excluded.business_name
+            AND advertiser_profiles.category=excluded.category AND advertiser_profiles.phone=excluded.phone
+            AND advertiser_profiles.contact_url=excluded.contact_url AND advertiser_profiles.province=excluded.province
+            THEN advertiser_profiles.reviewed_at ELSE NULL END,
+          business_name=excluded.business_name,category=excluded.category,phone=excluded.phone,
+          contact_url=excluded.contact_url,province=excluded.province,updated_at=CURRENT_TIMESTAMP
       `).bind(me,businessName,category,phone,contactUrl,province).run();
       return reply({ ok:true,status:"pending" },201);
     }
