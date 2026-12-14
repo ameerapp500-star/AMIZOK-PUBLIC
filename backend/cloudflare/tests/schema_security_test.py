@@ -1287,6 +1287,14 @@ for route in [
 print("PASS: creator, messaging, reporting, advertiser and subscription API routes have matching Worker handlers.")
 
 
+# Advertisers cannot inflate their own impression or click metrics.
+ad_event_source = Path("src/index.ts").read_text()
+ad_event_source = ad_event_source.split('const adEventMatch = path.match', 1)[1].split('if (path.startsWith("/admin/")', 1)[0]
+assert 'SELECT c.id,c.advertiser_id FROM ad_campaigns' in ad_event_source
+assert 'if (campaign.advertiser_id === me) return reply({ ok:true,ignored:true });' in ad_event_source
+assert 'INSERT OR IGNORE INTO ad_campaign_events' in ad_event_source
+print("PASS: advertiser self-impressions and self-clicks are excluded; duplicate viewer events remain deduplicated.")
+
 # Report-target authorization regression: every target must exist, own-content
 # reports are rejected, and message reports require the reporter to be a
 # participant in the target conversation.
