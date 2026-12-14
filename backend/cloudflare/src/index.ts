@@ -1781,12 +1781,28 @@ export default {
       let storageStatus = 0;
       let storageError = "";
       try {
-        // Buffer the bounded upload before forwarding it. Passing a streaming
-        // body through another fetch can become chunked without Content-Length;
-        // Supabase Storage upload endpoints may reject that request.
-        const uploadBytes = await request.arrayBuffer();
-        if (uploadBytes.byteLength !== size || uploadBytes.byteLength > maxSize) {
-          throw new Error("VIDEO_UPLOAD_SIZE_MISMATCH");
+        // Buffer only after enforcing the declared and absolute byte limits
+        // while reading. Content-Length is client-controlled; arrayBuffer()
+        // alone could allocate far beyond the accepted upload size.
+        const uploadReader = request.body!.getReader();
+        const uploadChunks: Uint8Array[] = [];
+        let receivedBytes = 0;
+        while (true) {
+          const chunk = await uploadReader.read();
+          if (chunk.done) break;
+          receivedBytes += chunk.value.byteLength;
+          if (receivedBytes > size || receivedBytes > maxSize) {
+            await uploadReader.cancel().catch(() => {});
+            throw new Error("VIDEO_UPLOAD_SIZE_MISMATCH");
+          }
+          uploadChunks.push(chunk.value);
+        }
+        if (receivedBytes !== size) throw new Error("VIDEO_UPLOAD_SIZE_MISMATCH");
+        const uploadBytes = new Uint8Array(receivedBytes);
+        let uploadOffset = 0;
+        for (const chunk of uploadChunks) {
+          uploadBytes.set(chunk, uploadOffset);
+          uploadOffset += chunk.byteLength;
         }
         failureStage = "storage_upload";
         const stored = await fetch(storageObjectUrl(env, mediaKey), {
