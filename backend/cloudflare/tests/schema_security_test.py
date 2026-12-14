@@ -1087,7 +1087,7 @@ assert 'showVisitors = true' in android_ui_source
 assert 'private fun InboxPage(' in android_ui_source
 assert 'api.notificationsPage()' in android_ui_source
 assert 'api.markNotificationsRead()' in android_ui_source
-assert 'api.sendMessage(conversationId, body)' in android_ui_source
+assert 'api.sendMessage(conversationId, body, attempt.third)' in android_ui_source
 assert 'api.deleteConversation(conversation.optString("id"))' in android_ui_source
 assert 'if (!api.isConfigured)' in android_ui_source
 assert 'سجّل الدخول حتى تشوف إشعاراتك ومحادثاتك.' in android_ui_source
