@@ -3044,7 +3044,6 @@ private fun ConversationDialog(
     val conversationId = conversation.optString("id")
     var messages by remember(conversationId) { mutableStateOf<List<JSONObject>>(emptyList()) }
     var draft by remember { mutableStateOf("") }
-    var pendingMessageAttempt by remember(conversationId) { mutableStateOf<Triple<String,String,String>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
     var refreshingMessages by remember { mutableStateOf(false) }
@@ -3193,13 +3192,11 @@ private fun ConversationDialog(
                                     sending = true
                                     error = null
                                     try {
-                                        val attempt = pendingMessageAttempt?.takeIf {
-                                            it.first == conversationId && it.second == body
-                                        } ?: Triple(conversationId,body,java.util.UUID.randomUUID().toString()).also {
-                                            pendingMessageAttempt = it
-                                        }
-                                        api.sendMessage(conversationId, body, attempt.third)
-                                        pendingMessageAttempt = null
+                                        // Persist the idempotency key so an app restart cannot duplicate a message
+                                        // when the server accepted it but the response was lost.
+                                        val clientMessageId = api.messageIdempotencyKey(conversationId,body)
+                                        api.sendMessage(conversationId, body, clientMessageId)
+                                        api.clearMessageIdempotencyKey(conversationId,body,clientMessageId)
                                         draft = ""
                                         onUpdated()
                                         try {
