@@ -1064,6 +1064,16 @@ assert 'deleteMediaObjects(env' not in video_delete_handler
 assert 'purgeQueuedMedia(env)' in video_delete_handler
 print("PASS: video and account deletion include thumbnail objects and keep all SQL bindings aligned.")
 
+
+# Account deletion must durably queue all owned media before cascading the user row.
+account_delete_handler = worker_source.split('if (method === "DELETE" && path === "/account")', 1)[1].split('if (method === "GET" && path === "/auth/me")', 1)[0]
+assert 'INSERT OR IGNORE INTO media_deletion_queue (media_key)' in account_delete_handler
+assert 'env.AMIZOK_DB.batch([' in account_delete_handler
+assert account_delete_handler.index('media_deletion_queue') < account_delete_handler.index('DELETE FROM users WHERE id=?')
+assert 'purgeQueuedMedia(env).catch(error => console.error("ACCOUNT_MEDIA_DELETE_QUEUED"' in account_delete_handler
+assert 'deleteMediaObjects(env, keys)' not in account_delete_handler
+print("PASS: account deletion atomically queues every owned media object with the user deletion and retries storage cleanup.")
+
 assert 'await purgeQueuedMedia(env).catch(error => console.error("VIDEO_MEDIA_DELETE_QUEUED"' in worker_source
 # Video deletion is durable: mark the row removed and enqueue its media key together.
 db.execute(
