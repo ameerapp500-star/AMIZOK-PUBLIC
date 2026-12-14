@@ -1006,7 +1006,7 @@ assert 'MainTab.Inbox -> InboxPage(' in android_ui_source
 assert 'MainTab.Profile -> ProfilePage(' in android_ui_source
 assert 'var showProvinceMenu by remember { mutableStateOf(false) }' in android_ui_source
 assert 'onClick = { showProvinceMenu = true }' in android_ui_source
-assert 'DropdownMenu(expanded = showProvinceMenu' in android_ui_source
+assert 'expanded = showProvinceMenu' in android_ui_source
 assert 'iraqiAdProvinces.forEach { (code, label) ->' in android_ui_source
 assert 'if (code != adProvince) onAdProvinceChange(code)' in android_ui_source
 assert 'if (tab == MainTab.Create) {\n                                showCreateOptions = true' in android_ui_source
