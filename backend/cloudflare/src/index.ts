@@ -967,6 +967,8 @@ export default {
       const ownedMedia = await env.AMIZOK_DB.prepare(`
         SELECT media_key FROM videos WHERE user_id=? AND media_key IS NOT NULL
         UNION ALL
+        SELECT thumbnail_key AS media_key FROM videos WHERE user_id=? AND thumbnail_key IS NOT NULL
+        UNION ALL
         SELECT media_key FROM stories WHERE user_id=? AND media_key IS NOT NULL
         UNION ALL
         SELECT avatar_key AS media_key FROM users WHERE id=? AND avatar_key IS NOT NULL
@@ -1802,7 +1804,7 @@ export default {
       // must not leave a deleted video visible or lose the key needed for cleanup.
       await env.AMIZOK_DB.batch([
         env.AMIZOK_DB.prepare(
-          "INSERT OR IGNORE INTO media_deletion_queue (media_key) SELECT media_key FROM videos WHERE id=? AND user_id=? AND media_key IS NOT NULL"
+          "INSERT OR IGNORE INTO media_deletion_queue (media_key) SELECT media_key FROM videos WHERE id=? AND user_id=? AND media_key IS NOT NULL UNION SELECT thumbnail_key FROM videos WHERE id=? AND user_id=? AND thumbnail_key IS NOT NULL"
         ).bind(videoId,me),
         env.AMIZOK_DB.prepare("UPDATE videos SET status='removed' WHERE id=? AND user_id=?").bind(videoId,me)
       ]);
