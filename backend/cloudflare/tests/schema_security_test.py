@@ -1567,7 +1567,12 @@ assert 'SELECT video_id FROM comments WHERE id=?' in report_handler_source
 assert 'if (!commentVideo || !(await canViewVideo(env,me,String(commentVideo.video_id))))' in report_handler_source
 assert 'SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)' in report_handler_source
 assert 'if (commentBlocked) return reply({ error:"COMMENT_NOT_FOUND" },404);' in report_handler_source
-print("PASS: video/comment reports are restricted to visible content and hidden blocked-comment authors.");
+print("PASS: video/comment reports are restricted to visible content and hidden blocked-comment authors.")
+# Reply creation must not target comments omitted from the feed because either user blocked the other.
+comment_write_source = Path("src/index.ts").read_text().split('if (videoMatch && videoMatch[2] === "comments" && method === "POST")', 1)[1].split('if (method === "POST" && path === "/reports")', 1)[0]
+assert 'SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)' in comment_write_source
+assert 'if (parentBlocked) return reply({ error:"PARENT_COMMENT_NOT_FOUND" },404);' in comment_write_source
+print("PASS: replies cannot target comments hidden by a block in either direction.");
 assert 'SELECT is_private FROM users WHERE id=?' in report_handler_source
 assert 'if (storyBlocked || (Number(storyOwner?.is_private ?? 0) === 1 && !storyFollow))' in report_handler_source
 assert 'return reply({ error:"STORY_NOT_FOUND" },404);' in report_handler_source
