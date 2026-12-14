@@ -260,8 +260,9 @@ class AmizokApiClient(context: Context) {
     suspend fun messages(conversationId: String): JSONArray =
         execute("/conversations/${enc(conversationId)}/messages").optJSONArray("messages") ?: JSONArray()
 
-    suspend fun sendMessage(conversationId: String, body: String): JSONObject =
-        execute("/conversations/${enc(conversationId)}/messages", "POST", jsonBody(JSONObject().put("body", body)))
+    suspend fun sendMessage(conversationId: String, body: String, clientMessageId: String): JSONObject =
+        execute("/conversations/${enc(conversationId)}/messages", "POST", jsonBody(JSONObject()
+            .put("body", body).put("clientMessageId", clientMessageId)))
 
     suspend fun report(targetType: String, targetId: String, reason: String): JSONObject =
         execute("/reports", "POST", jsonBody(JSONObject()
