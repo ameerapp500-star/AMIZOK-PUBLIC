@@ -722,10 +722,12 @@ export default {
       }
 
       const prior = await env.AMIZOK_DB.prepare(
-        "SELECT id,campaign_id,amount_iqd,method FROM advertiser_payments WHERE idempotency_key=?"
+        "SELECT id,campaign_id,amount_iqd,method,reference,note,received_by FROM advertiser_payments WHERE idempotency_key=?"
       ).bind(idempotencyKey).first<any>();
       if (prior) {
-        if (prior.campaign_id !== campaignId || Number(prior.amount_iqd) !== amount || prior.method !== methodValue) {
+        if (prior.campaign_id !== campaignId || Number(prior.amount_iqd) !== amount ||
+            prior.method !== methodValue || prior.reference !== reference ||
+            prior.note !== note || prior.received_by !== me) {
           return reply({ error:"IDEMPOTENCY_KEY_REUSED",message:"مفتاح العملية مستخدم مسبقاً لدفعة مختلفة." },409);
         }
         const [paid, current] = await Promise.all([
