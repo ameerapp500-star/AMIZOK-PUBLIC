@@ -3707,6 +3707,26 @@ private fun ProfilePage(
                 ) {
                     Text(if (refreshingCreatorStats) "جارٍ التحديث..." else "تحديث الإحصائيات", color = Color(0xFF36E8E3))
                 }
+                TextButton(
+                    enabled = !refreshingCreatorStats,
+                    onClick = {
+                        profileScope.launch {
+                            visitorError = null
+                            try {
+                                val rows = api.creatorVisitors()
+                                visitorRows = (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+                                showVisitors = true
+                            } catch (failure: kotlinx.coroutines.CancellationException) {
+                                throw failure
+                            } catch (failure: Exception) {
+                                visitorError = failure.message ?: "تعذر تحميل زوار الملف الشخصي."
+                                showVisitors = true
+                            }
+                        }
+                    }
+                ) {
+                    Text("زوار الملف", color = Color(0xFF36E8E3))
+                }
             }
             creatorStatsError?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, fontSize = 11.sp)
