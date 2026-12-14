@@ -414,10 +414,18 @@ except sqlite3.IntegrityError:
     pass
 assert db.execute("SELECT COUNT(*) FROM messages WHERE sender_id='viewer' AND client_message_id='client-message-key-001'").fetchone()[0] == 1
 notice_rows = db.execute(
-    "SELECT n.id,n.kind,n.entity_id,n.is_read,n.created_at,u.handle,u.display_name FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.recipient_id=? ORDER BY n.created_at DESC LIMIT ?",
+    "SELECT n.id,n.kind,n.entity_id,n.is_read,n.created_at,u.handle,u.display_name FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.recipient_id=? AND (n.actor_id IS NULL OR NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=n.recipient_id AND b.blocked_id=n.actor_id) OR (b.blocker_id=n.actor_id AND b.blocked_id=n.recipient_id))) ORDER BY n.created_at DESC LIMIT ?",
     ("viewer",30),
 ).fetchall()
 assert len(notice_rows) == 1 and notice_rows[0][1] == "message", notice_rows
+
+db.execute("INSERT INTO blocks (blocker_id,blocked_id) VALUES ('viewer','owner_public')")
+blocked_notices = db.execute(
+    "SELECT n.id,n.kind,n.entity_id,u.handle FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.recipient_id=? AND (n.actor_id IS NULL OR NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=n.recipient_id AND b.blocked_id=n.actor_id) OR (b.blocker_id=n.actor_id AND b.blocked_id=n.recipient_id)))",
+    ("viewer",),
+).fetchall()
+assert blocked_notices == [], blocked_notices
+db.execute("DELETE FROM blocks WHERE blocker_id='viewer' AND blocked_id='owner_public'")
 db.execute(
     "INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) VALUES ('notice_owner','owner_public','viewer','follow','viewer')"
 )
@@ -425,6 +433,13 @@ db.execute("DELETE FROM notifications WHERE recipient_id=?",("viewer",))
 assert db.execute("SELECT COUNT(*) FROM notifications WHERE recipient_id='viewer'").fetchone()[0] == 0
 assert db.execute("SELECT COUNT(*) FROM notifications WHERE recipient_id='owner_public'").fetchone()[0] == 1
 print("PASS: conversation, message, and notification query smoke tests, including account-scoped clear-all.")
+
+notification_worker_source = Path("src/index.ts").read_text().split('if (method === "GET" && path === "/notifications")', 1)[1].split('if (method === "POST" && path === "/notifications/read")', 1)[0]
+assert "n.actor_id IS NULL OR NOT EXISTS" in notification_worker_source
+assert "b.blocker_id=n.recipient_id AND b.blocked_id=n.actor_id" in notification_worker_source
+assert "b.blocker_id=n.actor_id AND b.blocked_id=n.recipient_id" in notification_worker_source
+print("PASS: notifications hide actors when either participant blocks the other.")
+
 
 # Exercise discovery search ranking: exact handles and prefixes precede partial matches.
 db.execute(
