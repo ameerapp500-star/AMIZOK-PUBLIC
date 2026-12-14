@@ -191,3 +191,12 @@ assert 'const uploadBytes = new Uint8Array(size)' in video_upload
 assert 'uploadBytes.set(chunk.value, receivedBytes)' in video_upload
 assert 'request.arrayBuffer()' not in video_upload
 print("PASS: video uploads enforce streamed size limits and use one bounded buffer without a duplicate full-file copy.")
+
+
+# Comment reads must respect either-direction blocks just like feeds, profiles,
+# notifications and media access. Anonymous public reads remain supported.
+comments_read = WORKER.split('if (videoMatch && videoMatch[2] === "comments" && method === "GET")', 1)[1].split('const commentDeleteMatch', 1)[0]
+assert 'b.blocker_id=? AND b.blocked_id=c.user_id' in comments_read
+assert 'b.blocker_id=c.user_id AND b.blocked_id=?' in comments_read
+assert ').bind(videoId,me,me,me).all()' in comments_read
+print("PASS: video comment reads hide authors who are blocked in either direction while preserving anonymous public reads.")
