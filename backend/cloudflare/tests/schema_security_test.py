@@ -74,11 +74,22 @@ assert db.execute(
     "SELECT COUNT(*) FROM reports WHERE reporter_id='viewer' AND target_type='video' AND target_id='v_public' AND reason='inappropriate'"
 ).fetchone()[0] == 1
 
+
+# Creator/public profile view totals count daily visits, not only lifetime unique people.
+assert "(SELECT COUNT(*) FROM profile_visits WHERE profile_id=?) AS profile_views" in Path("src/index.ts").read_text()
+assert "(SELECT COUNT(*) FROM profile_visits WHERE profile_id=?) profile_views" in Path("src/index.ts").read_text()
+print("PASS: profile visit totals count repeat visits on separate days.")
+
 # Profile visits are unique per visitor per day and exclude self-visits at the API layer.
 db.execute("INSERT OR IGNORE INTO profile_visits (profile_id,visitor_id,visit_day) VALUES ('owner_public','viewer','2026-12-12')")
 db.execute("INSERT OR IGNORE INTO profile_visits (profile_id,visitor_id,visit_day) VALUES ('owner_public','viewer','2026-12-12')")
 assert db.execute("SELECT COUNT(*) FROM profile_visits WHERE profile_id='owner_public'").fetchone() == (1,)
 db.execute("INSERT OR IGNORE INTO profile_visits (profile_id,visitor_id,visit_day) VALUES ('owner_public','owner_private','2026-12-12')")
+# The same visitor on another day is a new profile visit, but still one unique visitor.
+db.execute("INSERT OR IGNORE INTO profile_visits (profile_id,visitor_id,visit_day) VALUES ('owner_public','viewer','2026-12-13')")
+assert db.execute("SELECT COUNT(*) FROM profile_visits WHERE profile_id='owner_public'").fetchone() == (3,)
+assert db.execute("SELECT COUNT(DISTINCT visitor_id) FROM profile_visits WHERE profile_id='owner_public'").fetchone() == (2,)
+
 db.execute("INSERT OR IGNORE INTO blocks (blocker_id,blocked_id) VALUES ('owner_public','viewer')")
 visible_profile_visitors = db.execute("""
     SELECT pv.visitor_id,MAX(pv.created_at)
