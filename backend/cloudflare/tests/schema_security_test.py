@@ -1058,3 +1058,25 @@ assert 'private fun CommentsDialog(' in android_ui_source
 assert 'api.comments(video.id)' in android_ui_source
 assert 'api.deleteComment(video.id, comment.optString("id"))' in android_ui_source
 print("PASS: profile tools, blocked-account recovery, history, creator stats, inbox, messaging, stories and comments UI contracts.")
+
+# Camera and advertiser business workflows are wired to their actual platform actions.
+camera_ui_source = Path("../../app/src/main/java/com/ameer/amizok/ui/CreatorCameraScreen.kt").read_text()
+assert 'ActivityResultContracts.RequestMultiplePermissions()' in camera_ui_source
+assert 'controller.startRecording(' in camera_ui_source
+assert 'VideoRecordEvent.Finalize' in camera_ui_source
+assert 'onVideoReady(Uri.fromFile(output))' in camera_ui_source
+assert 'controller.setZoomRatio(zoom)' in camera_ui_source
+assert 'controller.enableTorch(flashEnabled)' in camera_ui_source
+assert 'selectedDurationSeconds = seconds' in camera_ui_source
+
+advertiser_ui_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AdvertiserDashboard.kt").read_text()
+assert 'api.advertiserProfile()' in advertiser_ui_source
+assert 'api.applyAdvertiser(' in advertiser_ui_source
+assert 'api.uploadAdvertiserMedia(uri)' in advertiser_ui_source
+assert 'api.createAdCampaign(' in advertiser_ui_source
+assert 'api.adminAdvertising()' in advertiser_ui_source
+assert 'api.reviewAdvertiser(' in advertiser_ui_source
+assert 'api.reviewAdCampaign(' in advertiser_ui_source
+assert 'api.recordAdPayment(' in advertiser_ui_source
+assert 'api.recordPlatformExpense(' in advertiser_ui_source
+print("PASS: creator camera recording, permissions, zoom, flash, advertiser applications, campaigns and admin finance UI contracts.")
