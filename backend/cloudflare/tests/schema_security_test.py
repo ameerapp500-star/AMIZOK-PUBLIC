@@ -952,6 +952,23 @@ android_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt"
 api_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
 assert '"UNAUTHORIZED", "SIGN_IN_REQUIRED"' in api_source
 assert "انتهت جلسة الدخول أو لم تعد صالحة" in api_source
+# Common media, social and account failures must be presented in Arabic rather than raw API codes.
+for error_code, arabic_message in [
+    ("MEDIA_STORAGE_NOT_CONFIGURED", "خدمة حفظ الصور والفيديو غير مهيأة حالياً"),
+    ("MEDIA_UPLOAD_INVALID", "ملف الصورة أو الفيديو غير صالح"),
+    ("FREE_STORAGE_LIMIT_REACHED", "وصل التطبيق إلى حد التخزين المتاح حالياً"),
+    ("VIDEO_UPLOAD_FAILED", "تعذر رفع الفيديو وحفظه"),
+    ("STORY_UPLOAD_INVALID", "ملف القصة غير مدعوم"),
+    ("STORY_UPLOAD_FAILED", "تعذر رفع القصة"),
+    ("AVATAR_UPLOAD_FAILED", "تعذر تحديث صورة الملف الشخصي"),
+    ("COMMENT_NOT_FOUND", "التعليق غير موجود"),
+    ("VIDEO_UNAVAILABLE", "هذا الفيديو غير متاح"),
+    ("STORY_UNAVAILABLE", "هذه القصة غير متاحة"),
+    ("LOGIN_FAILED", "بيانات تسجيل الدخول غير صحيحة"),
+    ("ACCOUNT_EXISTS", "هذا الحساب أو البريد الإلكتروني مستخدم مسبقاً"),
+]:
+    assert f'"{error_code}" ->' in api_source, error_code
+    assert arabic_message in api_source, error_code
 assert '"/wallet?before=${enc(beforeCreatedAt)}&beforeId=${enc(beforeId)}"' in api_source
 assert '"/notifications?before=${enc(beforeCreatedAt)}&beforeId=${enc(beforeId)}"' in api_source
 assert "val notificationPage = api.notificationsPage()" in android_source
