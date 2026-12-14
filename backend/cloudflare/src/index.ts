@@ -1784,26 +1784,24 @@ export default {
         // Buffer only after enforcing the declared and absolute byte limits
         // while reading. Content-Length is client-controlled; arrayBuffer()
         // alone could allocate far beyond the accepted upload size.
+        // Allocate exactly the already-validated declared size, then copy
+        // each chunk directly into it. This avoids retaining a second full
+        // copy of the upload in an array of chunks.
         const uploadReader = request.body!.getReader();
-        const uploadChunks: Uint8Array[] = [];
+        const uploadBytes = new Uint8Array(size);
         let receivedBytes = 0;
         while (true) {
           const chunk = await uploadReader.read();
           if (chunk.done) break;
-          receivedBytes += chunk.value.byteLength;
-          if (receivedBytes > size || receivedBytes > maxSize) {
+          if (receivedBytes + chunk.value.byteLength > size ||
+              receivedBytes + chunk.value.byteLength > maxSize) {
             await uploadReader.cancel().catch(() => {});
             throw new Error("VIDEO_UPLOAD_SIZE_MISMATCH");
           }
-          uploadChunks.push(chunk.value);
+          uploadBytes.set(chunk.value, receivedBytes);
+          receivedBytes += chunk.value.byteLength;
         }
         if (receivedBytes !== size) throw new Error("VIDEO_UPLOAD_SIZE_MISMATCH");
-        const uploadBytes = new Uint8Array(receivedBytes);
-        let uploadOffset = 0;
-        for (const chunk of uploadChunks) {
-          uploadBytes.set(chunk, uploadOffset);
-          uploadOffset += chunk.byteLength;
-        }
         failureStage = "storage_upload";
         const stored = await fetch(storageObjectUrl(env, mediaKey), {
           method: "POST",
