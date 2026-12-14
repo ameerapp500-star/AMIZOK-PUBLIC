@@ -45,3 +45,5 @@ jobs:
           ruby -e 'require "yaml"; YAML.load_file("../../.github/workflows/deploy-cloudflare.yml"); YAML.load_file("../../.github/workflows/android.yml")'
       - name: D1 schema and privacy regression tests
         run: python tests/schema_security_test.py
+      - name: Android-to-Worker API contract regression tests
+        run: python tests/android_api_contract_test.py
