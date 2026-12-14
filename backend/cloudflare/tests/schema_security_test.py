@@ -1056,6 +1056,14 @@ assert "async function purgeQueuedMedia(env: Env)" in worker_source
 assert "purgeQueuedMedia(env).catch(error => console.error(\"MEDIA_DELETION_QUEUE_FAILED\"" in worker_source
 assert "INSERT OR IGNORE INTO media_deletion_queue (media_key) SELECT media_key FROM stories WHERE id=? AND user_id=?" in worker_source
 assert 'SELECT thumbnail_key FROM videos WHERE id=? AND user_id=? AND thumbnail_key IS NOT NULL' in worker_source
+assert 'SELECT thumbnail_key AS media_key FROM videos WHERE user_id=? AND thumbnail_key IS NOT NULL' in worker_source
+assert '.bind(me,me,me,me,me,me).all<any>()' in worker_source
+assert '.bind(videoId,me,videoId,me)' in worker_source
+video_delete_handler = worker_source.split('const deleteVideoMatch = path.match', 1)[1].split('if (method === "GET" && path === "/profile/content")', 1)[0]
+assert 'deleteMediaObjects(env' not in video_delete_handler
+assert 'purgeQueuedMedia(env)' in video_delete_handler
+print("PASS: video and account deletion include thumbnail objects and keep all SQL bindings aligned.")
+
 assert 'await purgeQueuedMedia(env).catch(error => console.error("VIDEO_MEDIA_DELETE_QUEUED"' in worker_source
 # Video deletion is durable: mark the row removed and enqueue its media key together.
 db.execute(
