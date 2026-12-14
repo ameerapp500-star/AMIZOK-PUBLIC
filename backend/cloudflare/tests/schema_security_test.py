@@ -1255,3 +1255,27 @@ print("PASS: manual advertiser payments are retry-safe across UI, API, Worker an
 
 assert "الدفعة محفوظة" in payment_ui_source
 assert "تعذر تحديث التقرير حالياً" in payment_ui_source
+
+
+# Administrative route authorization regression: every advertising and platform
+# finance mutation/read path must require a session, a configured allowlist,
+# and a server-side admin identity check.
+admin_route_markers = [
+    'path === "/admin/advertising"',
+    'path === "/admin/expenses"',
+    'const advertiserReviewMatch =',
+    'const campaignReviewMatch =',
+    'const campaignPaymentMatch =',
+    'path === "/admin/overview"',
+    'const adminUserMatch =',
+    'const adminReportMatch =',
+    'const adminVideoMatch =',
+]
+for marker in admin_route_markers:
+    route_start = worker_source.index(marker)
+    route_guard = worker_source[route_start:route_start + 1400]
+    assert "if (!me)" in route_guard, f"Missing authenticated-session guard for {marker}"
+    assert "ADMIN_NOT_CONFIGURED" in route_guard, f"Missing admin allowlist configuration guard for {marker}"
+    assert "isAdminAccount(env" in route_guard, f"Missing server-side admin authorization for {marker}"
+    assert "FORBIDDEN" in route_guard, f"Missing forbidden response for {marker}"
+print("PASS: all administrative dashboards, moderation and advertiser finance routes enforce server-side admin authorization.")
