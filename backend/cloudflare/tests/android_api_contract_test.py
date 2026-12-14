@@ -200,3 +200,16 @@ assert 'b.blocker_id=? AND b.blocked_id=c.user_id' in comments_read
 assert 'b.blocker_id=c.user_id AND b.blocked_id=?' in comments_read
 assert ').bind(videoId,me,me,me).all()' in comments_read
 print("PASS: video comment reads hide authors who are blocked in either direction while preserving anonymous public reads.")
+
+
+# Avatar uploads must enforce actual streamed bytes instead of forwarding an
+# untrusted request stream based only on Content-Length.
+avatar_upload = WORKER.split('if (method === "POST" && path === "/profile/avatar")', 1)[1].split('if (method === "GET" && path === "/profile/avatar")', 1)[0]
+assert 'request.body!.getReader()' in avatar_upload
+assert 'receivedBytes + chunk.value.byteLength > size' in avatar_upload
+assert 'receivedBytes + chunk.value.byteLength > 5 * 1024 * 1024' in avatar_upload
+assert 'await avatarReader.cancel()' in avatar_upload
+assert 'if (receivedBytes !== size)' in avatar_upload
+assert 'body:avatarBytes' in avatar_upload
+assert 'body:request.body' not in avatar_upload
+print("PASS: avatar uploads enforce the actual streamed byte count and the 5 MiB cap.")
