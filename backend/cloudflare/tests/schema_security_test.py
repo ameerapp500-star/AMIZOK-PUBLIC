@@ -420,6 +420,10 @@ assert all(row[0] != "v_blocked" for row in trending), trending
 print("PASS: discovery search and trending SQL smoke tests.")
 
 # Verify per-user daily view de-duplication and creator analytics aggregation.
+view_handler_source = Path("src/index.ts").read_text().split('if (videoMatch && videoMatch[2] === "view" && method === "POST")', 1)[1].split('if (videoMatch && videoMatch[2] === "like" && method === "POST")', 1)[0]
+assert 'SELECT user_id FROM videos WHERE id=?' in view_handler_source
+assert 'if (videoOwner?.user_id === me) return reply({ ok:true,ignored:true });' in view_handler_source
+assert view_handler_source.index("videoOwner?.user_id === me") < view_handler_source.index("INSERT INTO video_views")
 db.execute(
     "INSERT INTO video_views (video_id,viewer_id,view_day,watched_ms) VALUES (?,?,date('now'),?) ON CONFLICT(video_id,viewer_id,view_day) DO UPDATE SET watched_ms=MAX(video_views.watched_ms,excluded.watched_ms),created_at=CURRENT_TIMESTAMP",
     ("v_public","viewer",12000),
