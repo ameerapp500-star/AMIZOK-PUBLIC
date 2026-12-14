@@ -319,8 +319,15 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
                             val result=api.recordAdPayment(id,amountNow,paymentMethod,attempt.first)
                             paymentAttempts=paymentAttempts-id
                             paymentAmounts=paymentAmounts-id
-                            message=if(result.optBoolean("duplicate")) "هذه الدفعة مسجلة مسبقاً؛ لم نكررها." else if(result.optString("status")=="active") "اكتمل الدفع وتفعّلت الحملة." else "تم تسجيل الدفعة. المتبقي "+result.optInt("remainingIqd")+" د.ع."
-                            refresh()
+                            val paymentMessage=if(result.optBoolean("duplicate")) "هذه الدفعة مسجلة مسبقاً؛ لم نكررها." else if(result.optString("status")=="active") "اكتمل الدفع وتفعّلت الحملة." else "تم تسجيل الدفعة. المتبقي "+result.optInt("remainingIqd")+" د.ع."
+                            message=paymentMessage
+                            try {
+                                refresh()
+                            } catch(refreshFailure: CancellationException) {
+                                throw refreshFailure
+                            } catch(refreshFailure: Exception) {
+                                message=paymentMessage+" تعذر تحديث التقرير حالياً؛ الدفعة محفوظة، اضغط تحديث البيانات."
+                            }
                         } catch(error: CancellationException) { throw error } catch(error: Exception) { message=error.message ?: "تعذر تسجيل الدفع." } finally { busy=false } }
                     }) { Text("تسجيل الدفعة") }
                 }
