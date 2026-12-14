@@ -1039,6 +1039,10 @@ assert 'api.clearHistory()' in android_ui_source
 assert 'api.profileContent(profileTab, profileSort)' in android_ui_source
 assert 'api.creatorAnalytics()' in android_ui_source
 assert 'api.creatorVisitors()' in android_ui_source
+assert 'var showStorageManager by remember { mutableStateOf(false) }' in android_ui_source
+assert 'عرض ومسح الملفات المؤقتة فقط' in android_ui_source
+assert 'context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }' in android_ui_source
+assert 'مسح الملفات المؤقتة لا يحذف حسابك أو منشوراتك أو الفيديوهات المحفوظة دون إنترنت.' in android_ui_source
 assert 'showVisitors = true' in android_ui_source
 
 assert 'private fun InboxPage(' in android_ui_source
