@@ -2120,7 +2120,17 @@ export default {
     if (videoMatch && videoMatch[2] === "comments" && method === "GET") {
       const videoId = decodeURIComponent(videoMatch[1]);
       if (!(await canViewVideo(env, me, videoId))) return reply({ error: "VIDEO_UNAVAILABLE" }, 404);
-      const rows = await env.AMIZOK_DB.prepare("SELECT c.id,c.parent_id,c.body,c.created_at,u.handle,u.display_name FROM comments c JOIN users u ON u.id=c.user_id WHERE c.video_id=? ORDER BY c.created_at ASC LIMIT 100").bind(videoId).all();
+      const rows = await env.AMIZOK_DB.prepare(`
+        SELECT c.id,c.parent_id,c.body,c.created_at,u.handle,u.display_name
+        FROM comments c JOIN users u ON u.id=c.user_id
+        WHERE c.video_id=?
+          AND (? IS NULL OR NOT EXISTS (
+            SELECT 1 FROM blocks b
+            WHERE (b.blocker_id=? AND b.blocked_id=c.user_id)
+               OR (b.blocker_id=c.user_id AND b.blocked_id=?)
+          ))
+        ORDER BY c.created_at ASC LIMIT 100
+      `).bind(videoId,me,me,me).all();
       return reply({ comments: rows.results ?? [] });
     }
     const commentDeleteMatch = path.match(/^\/videos\/([^/]+)\/comments\/([^/]+)$/);
