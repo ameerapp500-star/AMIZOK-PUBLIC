@@ -69,6 +69,7 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
     var targetProvinceExpanded by remember { mutableStateOf(false) }
     var packageDays by remember { mutableIntStateOf(7) }
     var paymentAmounts by remember { mutableStateOf(mapOf<String,String>()) }
+    var paymentAttempts by remember { mutableStateOf(mapOf<String,Triple<String,Int,String>>()) }
     var campaignPrices by remember { mutableStateOf(mapOf<String,String>()) }
     var expenseAmount by remember { mutableStateOf("") }
     var expenseCategory by remember { mutableStateOf("") }
@@ -311,9 +312,14 @@ internal fun AdvertiserDashboard(api: AmizokApiClient, enabled: Boolean, isAdmin
                     val remaining=(row.optInt("price_iqd")-row.optInt("paid_iqd")).coerceAtLeast(0)
                     Button(enabled=!busy && amountNow>0 && amountNow<=remaining,onClick={
                         scope.launch { if(busy) return@launch; busy=true; try {
-                            val result=api.recordAdPayment(id,amountNow,paymentMethod)
+                            val attempt = paymentAttempts[id]?.takeIf { it.second == amountNow && it.third == paymentMethod }
+                                ?: Triple(java.util.UUID.randomUUID().toString(),amountNow,paymentMethod).also {
+                                    paymentAttempts = paymentAttempts + (id to it)
+                                }
+                            val result=api.recordAdPayment(id,amountNow,paymentMethod,attempt.first)
+                            paymentAttempts=paymentAttempts-id
                             paymentAmounts=paymentAmounts-id
-                            message=if(result.optString("status")=="active") "اكتمل الدفع وتفعّلت الحملة." else "تم تسجيل الدفعة. المتبقي "+result.optInt("remainingIqd")+" د.ع."
+                            message=if(result.optBoolean("duplicate")) "هذه الدفعة مسجلة مسبقاً؛ لم نكررها." else if(result.optString("status")=="active") "اكتمل الدفع وتفعّلت الحملة." else "تم تسجيل الدفعة. المتبقي "+result.optInt("remainingIqd")+" د.ع."
                             refresh()
                         } catch(error: CancellationException) { throw error } catch(error: Exception) { message=error.message ?: "تعذر تسجيل الدفع." } finally { busy=false } }
                     }) { Text("تسجيل الدفعة") }
