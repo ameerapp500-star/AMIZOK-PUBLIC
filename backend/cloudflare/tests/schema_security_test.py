@@ -1560,6 +1560,15 @@ for contract in [
     assert contract in report_handler_source, f"Report authorization contract missing: {contract}"
 print("PASS: report endpoints validate target existence, reject own content, and restrict message reports to conversation participants.")
 
+# Reports for videos/comments must obey the same visibility rules as their feeds.
+# Private/follower-only or blocked content cannot be reported by guessing an ID.
+assert 'if (!(await canViewVideo(env,me,targetId))) return reply({ error:"VIDEO_NOT_AVAILABLE" },404);' in report_handler_source
+assert 'SELECT video_id FROM comments WHERE id=?' in report_handler_source
+assert 'if (!commentVideo || !(await canViewVideo(env,me,String(commentVideo.video_id))))' in report_handler_source
+assert 'SELECT 1 FROM blocks WHERE (blocker_id=? AND blocked_id=?) OR (blocker_id=? AND blocked_id=?)' in report_handler_source
+assert 'if (commentBlocked) return reply({ error:"COMMENT_NOT_AVAILABLE" },404);' in report_handler_source
+print("PASS: video/comment reports are restricted to visible content and hidden blocked-comment authors.");
+
 
 # Manual advertiser-payment retry safety must be consistent across Android and Worker.
 payment_api_source = Path("../../app/src/main/java/com/ameer/amizok/data/AmizokApiClient.kt").read_text()
