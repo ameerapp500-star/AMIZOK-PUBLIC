@@ -655,6 +655,7 @@ class AmizokApiClient(context: Context) {
                 if (!response.isSuccessful) {
                     val code = json.optString("error")
                     val message = when (code) {
+                        "UNAUTHORIZED", "SIGN_IN_REQUIRED" -> "انتهت جلسة الدخول أو لم تعد صالحة. سجّل الدخول من جديد ثم حاول مرة ثانية."
                         "ACCOUNT_SUSPENDED" -> "تم إيقاف هذا الحساب من الإدارة. تواصل مع الدعم للمراجعة."
                         "CURRENT_PASSWORD_INCORRECT", "PASSWORD_INCORRECT" -> "كلمة المرور غير صحيحة."
                         "NEW_PASSWORD_INVALID" -> "كلمة المرور الجديدة يجب أن تكون بين 8 و128 حرفاً."
