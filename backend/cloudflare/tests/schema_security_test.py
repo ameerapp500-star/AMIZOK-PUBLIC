@@ -1072,7 +1072,13 @@ assert 'env.AMIZOK_DB.batch([' in account_delete_handler
 assert account_delete_handler.index('media_deletion_queue') < account_delete_handler.index('DELETE FROM users WHERE id=?')
 assert 'purgeQueuedMedia(env).catch(error => console.error("ACCOUNT_MEDIA_DELETE_QUEUED"' in account_delete_handler
 assert 'deleteMediaObjects(env, keys)' not in account_delete_handler
-print("PASS: account deletion atomically queues every owned media object with the user deletion and retries storage cleanup.")
+# Google-only accounts must reauthenticate with a fresh one-time nonce and the exact linked provider subject.
+assert 'verifyGoogleIdToken(idToken,env.GOOGLE_WEB_CLIENT_ID,nonce)' in account_delete_handler
+assert 'DELETE FROM google_auth_nonces WHERE nonce=? AND expires_at>=?' in account_delete_handler
+assert "SELECT user_id FROM auth_identities WHERE provider='google' AND provider_subject=?" in account_delete_handler
+assert 'ACCOUNT_REAUTH_REQUIRED' in account_delete_handler
+assert 'api.deleteAccountWithGoogle(idToken,nonce)' in android_source
+print("PASS: account deletion atomically queues owned media and supports password or fresh linked-Google reauthentication.")
 
 assert 'await purgeQueuedMedia(env).catch(error => console.error("VIDEO_MEDIA_DELETE_QUEUED"' in worker_source
 # Video deletion is durable: mark the row removed and enqueue its media key together.
