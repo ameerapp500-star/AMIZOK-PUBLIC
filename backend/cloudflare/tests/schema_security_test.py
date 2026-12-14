@@ -1055,6 +1055,24 @@ assert "CREATE TABLE IF NOT EXISTS media_deletion_queue" in Path("migrations/001
 assert "async function purgeQueuedMedia(env: Env)" in worker_source
 assert "purgeQueuedMedia(env).catch(error => console.error(\"MEDIA_DELETION_QUEUE_FAILED\"" in worker_source
 assert "INSERT OR IGNORE INTO media_deletion_queue (media_key) SELECT media_key FROM stories WHERE id=? AND user_id=?" in worker_source
+assert 'INSERT OR IGNORE INTO media_deletion_queue (media_key) SELECT media_key FROM videos WHERE id=? AND user_id=? AND media_key IS NOT NULL' in worker_source
+assert 'await purgeQueuedMedia(env).catch(error => console.error("VIDEO_MEDIA_DELETE_QUEUED"' in worker_source
+# Video deletion is durable: mark the row removed and enqueue its media key together.
+db.execute(
+    "INSERT INTO videos (id,user_id,caption,media_key,status) VALUES ('video_delete_retry','owner_public','delete me','videos/owner_public/retry.mp4','published')"
+)
+db.execute(
+    "INSERT OR IGNORE INTO media_deletion_queue (media_key) SELECT media_key FROM videos WHERE id=? AND user_id=? AND media_key IS NOT NULL",
+    ("video_delete_retry","owner_public"),
+)
+db.execute(
+    "UPDATE videos SET status='removed' WHERE id=? AND user_id=?",
+    ("video_delete_retry","owner_public"),
+)
+assert db.execute("SELECT status FROM videos WHERE id='video_delete_retry'").fetchone()[0] == "removed"
+assert db.execute("SELECT COUNT(*) FROM media_deletion_queue WHERE media_key='videos/owner_public/retry.mp4'").fetchone()[0] == 1
+print("PASS: video deletion hides the video and retains its media key for retryable cleanup.")
+
 assert "await purgeQueuedMedia(env).catch(error => console.error(\"STORY_MEDIA_DELETE_QUEUED\"" in worker_source
 # Message reporting is wired from the conversation UI to the authenticated reports API.
 android_source = Path("../../app/src/main/java/com/ameer/amizok/ui/AmizokApp.kt").read_text()
