@@ -923,11 +923,11 @@ assert '"/notifications": { bucket: "notification_delete", limit: 10, windowSeco
 assert 'bucket: "story_views", limit: 240, windowSeconds: 3600' in worker_source
 
 # Additional high-risk mutations must remain throttled per actor.
-assert '"\\/reports": { bucket: "reports", limit: 10, windowSeconds: 3600' in worker_source
-assert '"\\/blocks": { bucket: "block_changes", limit: 30, windowSeconds: 3600' in worker_source
-assert '"\\/follow": { bucket: "follow_change", limit: 50, windowSeconds: 3600' in worker_source
-assert '"\\/videos/upload": { bucket: "video_upload", limit: 15, windowSeconds: 3600' in worker_source
-assert '"\\/stories/upload": { bucket: "story_upload", limit: 20, windowSeconds: 3600' in worker_source
+assert '"/reports": { bucket: "reports", limit: 10, windowSeconds: 3600' in worker_source
+assert '"/blocks": { bucket: "block_changes", limit: 30, windowSeconds: 3600' in worker_source
+assert '"/follow": { bucket: "follow_change", limit: 50, windowSeconds: 3600' in worker_source
+assert '"/videos/upload": { bucket: "video_upload", limit: 15, windowSeconds: 3600' in worker_source
+assert '"/stories/upload": { bucket: "story_upload", limit: 20, windowSeconds: 3600' in worker_source
 assert 'bucket: "video_views", limit: 240, windowSeconds: 3600' in worker_source
 assert 'bucket: "ad_events", limit: 120, windowSeconds: 3600' in worker_source
 assert 'bucket: "comment_delete", limit: 30, windowSeconds: 3600' in worker_source
