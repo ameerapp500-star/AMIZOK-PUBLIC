@@ -1344,6 +1344,8 @@ for contract in [
     'fun clearMessageIdempotencyKey(conversationId: String, body: String, key: String)',
     'fun adPaymentIdempotencyKey(campaignId: String, amountIqd: Int, method: String)',
     'fun clearAdPaymentIdempotencyKey(campaignId: String, amountIqd: Int, method: String, key: String)',
+    'fun giftIdempotencyKey(recipientHandle: String, giftCode: String)',
+    'fun clearGiftIdempotencyKey(recipientHandle: String, giftCode: String, key: String)',
 ]:
     assert contract in api_client_source, f"Persistent retry-key contract missing: {contract}"
 assert 'api.messageIdempotencyKey(conversationId,body)' in message_ui_source
@@ -1352,4 +1354,7 @@ assert 'pendingMessageAttempt' not in message_ui_source
 assert 'api.adPaymentIdempotencyKey(id,amountNow,paymentMethod)' in advertiser_ui_source
 assert 'api.clearAdPaymentIdempotencyKey(id,amountNow,paymentMethod,idempotencyKey)' in advertiser_ui_source
 assert 'paymentAttempts' not in advertiser_ui_source
-print("PASS: Android message and advertiser-payment idempotency keys persist across app restarts without persisting message text or payment details.")
+assert 'api.giftIdempotencyKey(giftRecipient,selectedGift)' in message_ui_source
+assert 'api.clearGiftIdempotencyKey(giftRecipient,selectedGift,giftRequestId)' in message_ui_source
+assert 'java.util.UUID.randomUUID().toString()' not in message_ui_source[message_ui_source.find('api.sendGift(')-250:message_ui_source.find('api.sendGift(')+250]
+print("PASS: Android message, advertiser-payment and wallet-gift idempotency keys persist across app restarts without persisting private request details.")
