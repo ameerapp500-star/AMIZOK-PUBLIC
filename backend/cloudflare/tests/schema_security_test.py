@@ -912,6 +912,8 @@ assert "function rateLimitPolicyFor(path: string, method: string)" in worker_sou
 assert "const policy = rateLimitPolicyFor(path, method);" in worker_source
 assert 'bucket: "comments", limit: 30, windowSeconds: 3600' in worker_source
 assert 'bucket: "messages", limit: 80, windowSeconds: 600' in worker_source
+assert 'bucket: "conversation_delete", limit: 30, windowSeconds: 3600' in worker_source
+assert 'method === "DELETE" && /^\\/conversations\\/[^/]+$/' in worker_source
 assert 'bucket: "video_engagement", limit: 180, windowSeconds: 3600' in worker_source
 assert 'bucket: "wallet_gifts", limit: 30, windowSeconds: 3600' in worker_source
 assert '"/auth/change-password": { bucket: "password_change", limit: 5, windowSeconds: 900' in worker_source
