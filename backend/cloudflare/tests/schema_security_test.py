@@ -1042,6 +1042,9 @@ assert 'api.creatorVisitors()' in android_ui_source
 assert 'var showStorageManager by remember { mutableStateOf(false) }' in android_ui_source
 assert 'عرض ومسح الملفات المؤقتة فقط' in android_ui_source
 assert 'context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }' in android_ui_source
+assert 'data_saver_enabled' in android_ui_source
+assert 'setMaxVideoSize(854, 480)' in android_ui_source
+assert 'Switch(checked = dataSaverEnabled, onCheckedChange = onDataSaverChange)' in android_ui_source
 assert 'مسح الملفات المؤقتة لا يحذف حسابك أو منشوراتك أو الفيديوهات المحفوظة دون إنترنت.' in android_ui_source
 assert 'showVisitors = true' in android_ui_source
 
