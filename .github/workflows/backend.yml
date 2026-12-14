@@ -5,11 +5,15 @@ on:
     branches: [ main, final-release-bundle, amizok-comprehensive-development ]
     paths:
       - 'backend/cloudflare/**'
+      - 'app/src/main/java/com/ameer/amizok/data/**'
+      - 'app/src/main/java/com/ameer/amizok/ui/**'
       - '.github/workflows/backend.yml'
   pull_request:
     branches: [ main ]
     paths:
       - 'backend/cloudflare/**'
+      - 'app/src/main/java/com/ameer/amizok/data/**'
+      - 'app/src/main/java/com/ameer/amizok/ui/**'
       - '.github/workflows/backend.yml'
   workflow_dispatch:
 
