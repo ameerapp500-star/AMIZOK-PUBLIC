@@ -168,3 +168,12 @@ assert 'if (blocked) return reply({ error: "MESSAGING_UNAVAILABLE" }, 403);' in 
 assert message_post.index('if (blocked) return reply({ error: "MESSAGING_UNAVAILABLE" }, 403);') < message_post.index('INSERT INTO messages')
 assert message_post.index('if (blocked) return reply({ error: "MESSAGING_UNAVAILABLE" }, 403);') < message_post.index('INSERT INTO notifications')
 print("PASS: direct-message writes reject either-direction blocks before creating messages or notifications.")
+
+# Money-in and cash-out must remain fail-closed until a real payment provider
+# and signed webhook lifecycle are implemented; balances cannot be self-funded.
+assert 'PAYMENT_PROVIDER_NOT_CONFIGURED' in WORKER
+assert 'topUpsEnabled:false,payoutsEnabled:false' in WORKER
+assert 'creator_earnings_coins' in WORKER
+assert 'if (method === "POST" && path === "/subscriptions/checkout")' in WORKER
+assert 'الاشتراكات المدفوعة غير متاحة حالياً' in WORKER
+print("PASS: paid subscriptions, coin top-ups and cash payouts remain disabled without a verified payment provider.")
