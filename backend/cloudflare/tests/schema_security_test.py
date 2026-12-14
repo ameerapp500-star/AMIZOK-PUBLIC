@@ -205,6 +205,18 @@ db.execute(
 db.execute(
     "INSERT INTO ad_campaigns (id,advertiser_id,title,media_type,media_url,package_days,status,price_iqd) VALUES ('ad_campaign_1','viewer','Test campaign','image','https://example.test/ad.jpg',7,'pending_payment',100000)"
 )
+# Campaign creation retries must preserve the original campaign and reject key reuse.
+db.execute(
+    "INSERT INTO ad_campaigns (id,advertiser_id,title,media_type,media_url,package_days,idempotency_key) VALUES ('ad_campaign_retry_1','viewer','Retry-safe campaign','image','https://example.test/retry.jpg',7,'campaign-retry-key-0001')"
+)
+try:
+    db.execute(
+        "INSERT INTO ad_campaigns (id,advertiser_id,title,media_type,media_url,package_days,idempotency_key) VALUES ('ad_campaign_retry_2','viewer','Different campaign','image','https://example.test/other.jpg',7,'campaign-retry-key-0001')"
+    )
+    raise AssertionError("Campaign idempotency keys must be unique per advertiser.")
+except sqlite3.IntegrityError:
+    pass
+assert db.execute("SELECT COUNT(*) FROM ad_campaigns WHERE advertiser_id='viewer' AND idempotency_key='campaign-retry-key-0001'").fetchone()[0] == 1
 db.execute(
     "INSERT INTO advertiser_payments (id,campaign_id,advertiser_id,amount_iqd,method,received_by,idempotency_key) VALUES ('ad_payment_1','ad_campaign_1','viewer',40000,'zain_cash','owner_public','payment-retry-key-0001')"
 )
