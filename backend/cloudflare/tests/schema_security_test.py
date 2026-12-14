@@ -1312,6 +1312,8 @@ assert "pendingMessageAttempt = null" in message_ui_source
 message_worker_source = Path("src/index.ts").read_text().split("const conversationMatch", 1)[1].split('if (method === "GET" && path === "/stories")', 1)[0]
 assert "clientMessageId" in message_worker_source
 assert "MESSAGE_IDEMPOTENCY_KEY_REUSED" in message_worker_source
+assert "duplicate:true" in message_worker_source
+assert message_worker_source.index("if (prior)") < message_worker_source.index("INSERT INTO notifications")
 assert "SELECT id,conversation_id,body FROM messages WHERE sender_id=? AND client_message_id=?" in message_worker_source
 assert "client_message_id) VALUES" in message_worker_source
 assert "client_message_id TEXT" in Path("migrations/0017_message_send_idempotency.sql").read_text()
