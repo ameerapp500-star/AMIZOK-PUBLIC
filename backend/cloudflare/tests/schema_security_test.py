@@ -1081,6 +1081,19 @@ assert 'if (method === "DELETE" && path === "/notifications")' in worker_source
 assert 'const conversationDeleteMatch = path.match(/^\\/conversations\\/([^/]+)$/)' in worker_source
 assert 'if (conversationDeleteMatch && method === "DELETE")' in worker_source
 assert 'if (method === "GET" && path === "/blocks")' in worker_source
+# The blocked-user list must select the real avatar_key column, then expose only a safe avatar URL.
+db.execute("UPDATE users SET avatar_key='avatars/blocked_owner.jpg' WHERE id='blocked_owner'")
+db.execute("INSERT OR IGNORE INTO blocks (blocker_id,blocked_id) VALUES ('viewer','blocked_owner')")
+blocked_rows = db.execute(
+    "SELECT u.id,u.handle,u.display_name,u.avatar_key,b.created_at FROM blocks b JOIN users u ON u.id=b.blocked_id WHERE b.blocker_id=? ORDER BY b.created_at DESC LIMIT 200",
+    ("viewer",),
+).fetchall()
+assert blocked_rows and blocked_rows[0][3] == "avatars/blocked_owner.jpg"
+assert 'u.avatar_key, b.created_at FROM blocks b JOIN users u' in worker_source
+assert 'avatar_url: avatar_key ? "/users/" + user.handle + "/avatar" : null' in worker_source
+assert 'u.avatar_url' not in worker_source
+print("PASS: blocked-user list uses the existing avatar_key schema and returns a safe avatar URL.")
+
 assert 'if (method === "DELETE" && path === "/blocks")' in worker_source
 assert 'const beforeCreatedAt=String(url.searchParams.get("before") ?? "")' in worker_source
 assert 'const beforeId=String(url.searchParams.get("beforeId") ?? "")' in worker_source
