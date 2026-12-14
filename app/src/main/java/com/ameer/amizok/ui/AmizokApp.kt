@@ -3044,6 +3044,7 @@ private fun ConversationDialog(
     val conversationId = conversation.optString("id")
     var messages by remember(conversationId) { mutableStateOf<List<JSONObject>>(emptyList()) }
     var draft by remember { mutableStateOf("") }
+    var pendingMessageAttempt by remember(conversationId) { mutableStateOf<Triple<String,String,String>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
     var refreshingMessages by remember { mutableStateOf(false) }
@@ -3192,7 +3193,13 @@ private fun ConversationDialog(
                                     sending = true
                                     error = null
                                     try {
-                                        api.sendMessage(conversationId, body)
+                                        val attempt = pendingMessageAttempt?.takeIf {
+                                            it.first == conversationId && it.second == body
+                                        } ?: Triple(conversationId,body,java.util.UUID.randomUUID().toString()).also {
+                                            pendingMessageAttempt = it
+                                        }
+                                        api.sendMessage(conversationId, body, attempt.third)
+                                        pendingMessageAttempt = null
                                         draft = ""
                                         onUpdated()
                                         try {
