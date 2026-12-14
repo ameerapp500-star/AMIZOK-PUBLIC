@@ -295,7 +295,7 @@ fun AmizokApp() {
         }
     }
 
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         uri?.let { selectedUri ->
             runCatching { context.contentResolver.takePersistableUriPermission(selectedUri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             if (api.isConfigured && !api.isSignedIn) {
@@ -309,7 +309,7 @@ fun AmizokApp() {
         }
     }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         uri?.let { selectedUri ->
             runCatching { context.contentResolver.takePersistableUriPermission(selectedUri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             if (api.isConfigured && !api.isSignedIn) {
@@ -741,9 +741,9 @@ fun AmizokApp() {
                                     }
                                 } else {
                                     hasSavedDraft = false
-                                    picker.launch(arrayOf("video/*"))
+                                    picker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
                                 }
-                            } else picker.launch(arrayOf("video/*"))
+                            } else picker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
                         },
                         modifier = Modifier.fillMaxWidth().height(54.dp),
                         shape = RoundedCornerShape(16.dp)
@@ -762,10 +762,10 @@ fun AmizokApp() {
                                     }.onFailure { notice = "تعذر استرجاع مسودة الصورة." }
                                 } else {
                                     hasSavedImageDraft = false
-                                    imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
+                                    imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                                 }
                             } else {
-                                imagePicker.launch(arrayOf("image/jpeg", "image/png", "image/webp"))
+                                imagePicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                             }
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -787,7 +787,7 @@ fun AmizokApp() {
             onClose = { showCreatorCamera = false },
             onGallery = {
                 showCreatorCamera = false
-                picker.launch(arrayOf("video/*"))
+                picker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
             },
             onVideoReady = { capturedUri ->
                 showCreatorCamera = false
@@ -955,6 +955,17 @@ fun AmizokApp() {
                         if (isPublishing || isTrimming) return@TextButton
                         isPublishing = true
                         val caption = publishCaption.trim()
+                        context.getSharedPreferences("amizok_publish_draft", Context.MODE_PRIVATE).edit()
+                            .putString("video_uri", selectedUri.toString())
+                            .putString("caption", publishCaption)
+                            .putString("visibility", publishVisibility)
+                            .putBoolean("mute_original_audio", muteOriginalAudio)
+                            .putInt("rotation_degrees", rotationDegrees)
+                            .putFloat("video_zoom", videoZoom)
+                            .putFloat("trim_start_seconds", trimStartSeconds)
+                            .putFloat("trim_end_seconds", trimEndSeconds)
+                            .apply()
+                        hasSavedDraft = true
                         scope.launch {
                             try {
                                 if (api.isConfigured) {
@@ -1048,6 +1059,12 @@ fun AmizokApp() {
                     if (isPublishing) return@TextButton
                     isPublishing = true
                     val caption = publishCaption.trim()
+                    context.getSharedPreferences("amizok_image_draft", Context.MODE_PRIVATE).edit()
+                        .putString("image_uri", selectedUri.toString())
+                        .putString("caption", publishCaption)
+                        .putString("visibility", publishVisibility)
+                        .apply()
+                    hasSavedImageDraft = true
                     scope.launch {
                         try {
                             if (api.isConfigured) {
