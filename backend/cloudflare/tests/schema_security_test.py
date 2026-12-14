@@ -1180,6 +1180,8 @@ assert "تم إرسال الرسالة، لكن تعذر تحديث المحاد
 assert "اضغط تحديث لإظهار الرسائل الجديدة" in conversation_dialog_source
 assert 'Icon(Icons.Default.Refresh, "تحديث الرسائل"' in conversation_dialog_source
 assert "var refreshingMessages by remember" in conversation_dialog_source
+assert "kotlinx.coroutines.delay(12_000)" in conversation_dialog_source
+assert "while (true)" in conversation_dialog_source
 print("PASS: message send success is preserved across refresh failures and the conversation exposes manual retry.")
 
 # Cross-layer creator, messaging, reporting and advertiser route contracts.
