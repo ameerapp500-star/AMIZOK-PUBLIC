@@ -426,6 +426,13 @@ blocked_notices = db.execute(
 ).fetchall()
 assert blocked_notices == [], blocked_notices
 db.execute("DELETE FROM blocks WHERE blocker_id='viewer' AND blocked_id='owner_public'")
+db.execute("INSERT INTO blocks (blocker_id,blocked_id) VALUES ('owner_public','viewer')")
+reverse_blocked_notices = db.execute(
+    "SELECT n.id,n.kind,n.entity_id,u.handle FROM notifications n LEFT JOIN users u ON u.id=n.actor_id WHERE n.recipient_id=? AND (n.actor_id IS NULL OR NOT EXISTS (SELECT 1 FROM blocks b WHERE (b.blocker_id=n.recipient_id AND b.blocked_id=n.actor_id) OR (b.blocker_id=n.actor_id AND b.blocked_id=n.recipient_id)))",
+    ("viewer",),
+).fetchall()
+assert reverse_blocked_notices == [], reverse_blocked_notices
+db.execute("DELETE FROM blocks WHERE blocker_id='owner_public' AND blocked_id='viewer'")
 db.execute(
     "INSERT INTO notifications (id,recipient_id,actor_id,kind,entity_id) VALUES ('notice_owner','owner_public','viewer','follow','viewer')"
 )
