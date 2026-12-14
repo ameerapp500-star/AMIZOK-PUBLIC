@@ -121,6 +121,9 @@ function rateLimitPolicyFor(path: string, method: string): RateLimitPolicy | nul
   const exact = policies[path];
   if (exact) return exact;
 
+  if (method === "DELETE" && path.startsWith("/conversations/") && !path.endsWith("/messages")) {
+    return { bucket: "conversation_delete", limit: 30, windowSeconds: 3600, byUser: true };
+  }
   if (method === "POST" && /^\/conversations\/[^/]+\/messages$/.test(path)) {
     return { bucket: "messages", limit: 80, windowSeconds: 600, byUser: true };
   }
