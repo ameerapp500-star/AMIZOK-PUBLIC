@@ -583,11 +583,13 @@ export default {
       const campaignId = decodeURIComponent(adEventMatch[1]);
       const eventType = adEventMatch[2];
       const campaign = await env.AMIZOK_DB.prepare(`
-        SELECT c.id FROM ad_campaigns c JOIN advertiser_profiles a ON a.user_id=c.advertiser_id AND a.status='approved'
+        SELECT c.id,c.advertiser_id FROM ad_campaigns c JOIN advertiser_profiles a ON a.user_id=c.advertiser_id AND a.status='approved'
         WHERE c.id=? AND c.status='active' AND c.starts_at<=CURRENT_TIMESTAMP AND c.ends_at>CURRENT_TIMESTAMP
       `).bind(campaignId).first<any>();
       if (!campaign) return reply({ error:"AD_NOT_AVAILABLE" },404);
       if (!me) return reply({ error:"SIGN_IN_REQUIRED" },401);
+      // Advertisers must not inflate their own campaign performance metrics.
+      if (campaign.advertiser_id === me) return reply({ ok:true,ignored:true });
       await env.AMIZOK_DB.prepare(`
         INSERT OR IGNORE INTO ad_campaign_events (id,campaign_id,viewer_id,event_type)
         VALUES (?,?,?,?)
