@@ -280,7 +280,7 @@ fun AmizokApp() {
         liked.addAll(remote.filter { it.likedByMe }.map { it.id })
     }
 
-    val storyUploadPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+    val storyUploadPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         uri?.let { selectedUri ->
             if (api.isConfigured && !api.isSignedIn) {
                 showAuth = true
@@ -772,7 +772,7 @@ fun AmizokApp() {
                         shape = RoundedCornerShape(16.dp)
                     ) { Text(if (hasSavedImageDraft) "استكمال مسودة الصورة" else "نشر صورة في الصفحة الرئيسية") }
                     OutlinedButton(
-                        onClick = { showCreateOptions = false; storyUploadPicker.launch(arrayOf("image/*", "video/*")) },
+                        onClick = { showCreateOptions = false; storyUploadPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         shape = RoundedCornerShape(16.dp)
                     ) { Text("نشر قصة صورة أو فيديو") }
@@ -3211,7 +3211,7 @@ private fun ProfilePage(
     var avatarPath by remember(account?.optString("id")) { mutableStateOf(account?.optString("avatar_url").orEmpty().takeUnless { it == "null" } ?: "") }
     var uploadingAvatar by remember { mutableStateOf(false) }
     val qrBitmap = remember(currentHandle) { makeProfileQr("AMIZOK:@$currentHandle") }
-    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) {
             profileScope.launch {
                 if (uploadingAvatar) return@launch
@@ -3353,7 +3353,7 @@ private fun ProfilePage(
                 Box(
                     Modifier.size(104.dp)
                         .clickable(enabled = account != null && api.isSignedIn && !uploadingAvatar) {
-                            avatarPicker.launch(arrayOf("image/*"))
+                            avatarPicker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }
                         .background(
                             Brush.sweepGradient(
